@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Rotisseur pre-commit guard. Enabled by `just setup` (git config core.hooksPath .githooks).
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+# Tools come from mise.toml; hooks launched by GUI clients may not have the shims on PATH.
+run() {
+  if command -v "$1" >/dev/null 2>&1; then
+    "$@"
+  elif command -v mise >/dev/null 2>&1; then
+    mise exec -- "$@"
+  else
+    echo "pre-commit: $1 not found. Run 'just setup'." >&2
+    exit 1
+  fi
+}
+
+email="$(git config --get user.email || true)"
+if [[ ! "$email" =~ @users\.noreply\.github\.com$ ]]; then
+  echo "pre-commit: commit with your GitHub noreply e-mail address in this repository:" >&2
+  echo "  git config user.email '<id>+<login>@users.noreply.github.com'" >&2
+  exit 1
+fi
+
+scripts/check-repository-hygiene.sh --staged
+run gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml

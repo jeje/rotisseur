@@ -1,0 +1,6 @@
+# Secret scanning: gitleaks default rules. Add a narrow allowlist entry only for a proven false
+# positive, with a comment saying why.
+title = "Rotisseur"
+
+[extend]
+useDefault = true

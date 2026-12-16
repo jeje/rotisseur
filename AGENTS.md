@@ -1,0 +1,70 @@
+# AGENTS.md
+
+Canonical instructions for coding agents working on Rotisseur. `CLAUDE.md` only points here.
+
+## What this is
+
+Rotisseur follows wireless cooking probes, starting with the Thermomix® Sensor, from one Android
+app, an ESPHome gateway and later a macOS menu bar app. The probe protocol was reverse-engineered
+read-only; [`docs/PROTOCOL.md`](docs/PROTOCOL.md) holds what is established and what is not.
+
+## Stack and paths
+
+| Path | Contents | Status |
+| --- | --- | --- |
+| `docs/` | Protocol, research logs, roadmap, decisions, workflow | active |
+| `openspec/` | What Rotisseur must do: specs, and changes under review | active |
+| `probes/` | Probe descriptions and golden fixtures, the source of truth for every decoder | stage 1 |
+| `tools/ble-lab/` | Mac bench: read-only Bluetooth agent driven over JSON (Python, Swift) | active |
+| `core/`, `android/`, `esphome/`, `macos/` | Shared core, app, gateway component, Mac app | roadmap stages 2-6 |
+
+Tool versions are pinned in `mise.toml`; `just setup` installs them and enables the git hooks.
+
+## Hard rules
+
+1. **No personal data, ever**: no home, person, network address, device serial or identifier,
+   schedule or inventory of someone's devices. Raw captures stay outside the repository. A
+   fixture enters `probes/` only after the maintainer has reviewed it. Unsure: do not commit, ask.
+2. **Read-only towards probes.** Never write to a probe characteristic outside a documented
+   driver, never bond. See [`docs/PROTOCOL.md` § 5](docs/PROTOCOL.md#5-safety-rules-for-any-experiment).
+3. **Clean room.** No vendor SDK, proprietary documentation or decompiled code (Vorwerk, Apption
+   Labs or any other vendor). Community projects may be read for identifiers and formats; code is
+   reused only under a compatible licence, with attribution in `NOTICE`.
+4. **English** for everything in the repository: code, comments, docs, file names, commits.
+5. **Behaviour changes go through OpenSpec**: a change under `openspec/changes/`, reviewed before
+   any code. Fixes, docs and CI go straight to a pull request.
+6. **One branch and one pull request per change** into `main`, Conventional Commits, squash merge.
+7. **Human gates**: merge to `main`, force-push or history rewrite, tags and releases, repository
+   visibility, anything touching a secret. Stop and ask.
+
+## Before you edit
+
+- Read the documents the "read when" table points to for your topic.
+- Behaviour change: find or propose the OpenSpec change first (`openspec list`).
+- Protocol claim: say whether it is established or a hypothesis, with its evidence.
+
+## Read when
+
+| You are about to… | Read |
+| --- | --- |
+| Decode, display or document a probe value | `docs/PROTOCOL.md`, then `docs/research/` for evidence |
+| Pick what to work on next | `docs/ROADMAP.md` |
+| Question a technical choice | `docs/decisions/` |
+| Change what Rotisseur does | `openspec/specs/`, `openspec/changes/` |
+| Commit anything | `docs/commit-hygiene.md` |
+| Split work between agents | `docs/WORKFLOW.md` |
+| Use the Bluetooth bench | `tools/ble-lab/README.md` |
+
+## Tests
+
+- Test at contract boundaries: a decoder against recorded frames in `probes/*/fixtures/`, a
+  display rule against a deterministic clock. No sleeps, no tests of private helpers or call order.
+- A test that flakes twice is quarantined the same day, with an issue.
+
+## Verify
+
+```bash
+just check   # hygiene, typos, Markdown, links, EditorConfig, workflows, shell, OpenSpec, secrets
+```
+
+CI runs the same `just check`; its single required check is **CI gate**.

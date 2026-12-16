@@ -1,0 +1,6 @@
+{
+  "Exclude": ["^\\.agents/", "^\\.claude/", "^LICENSE$"],
+  "Disable": {
+    "IndentSize": true
+  }
+}

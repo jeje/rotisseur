@@ -1,0 +1,235 @@
+# Thermomix® Sensor BLE protocol
+
+> **Version 0.2, 2026-12-16.** Everything was observed **read-only** (no characteristic write)
+> from a Mac with `bleak`. Hardware: TSNP probe, firmware "1.3.17_5"; TSNC charger,
+> firmware "03|00.01.05.02", hardware "01|00"; Thermomix TM7 as the other central.
+> Evidence: [`research/2026-12-16-first-analysis.md`](research/2026-12-16-first-analysis.md)
+> (desk session) and [`research/2026-12-16-tm7-cook.md`](research/2026-12-16-tm7-cook.md)
+> (real oven cook driven by the TM7).
+>
+> Each line says whether it is **established** (measured and cross-checked) or a **hypothesis**.
+
+## 1. Radio architecture
+
+| Fact | Status | Source |
+| --- | --- | --- |
+| The probe talks to the **charger**, which relays to the TM or the phone | established | Vorwerk FAQ ("the charger acts as a repeater") and what the charger exposes (`M+Battery`, `ChargerTemp`, `ProbeRssi`) |
+| Only the charger is visible over BLE (name "TM Sensor") when the probe is out and the charger is next to it | established | scan 2 |
+| Probe docked and charger lid closed: nothing advertises | established | scan 1 |
+| When the probe goes back into the charger, the charger reports it, then drops the link **≈ 6 s** later | established | first analysis and TM7 cook, both times |
+| **The charger accepts 2 centrals at once**: a TM7 driving a Sensor cook and a second client, both receiving notifications | **established** | TM7 cook: Mac connected while the TM7 was connected, 28 min without a drop |
+| The charger still advertises while one central (the TM7) is connected | established | the Mac found and connected to it during the TM7 cook |
+| Link through a closed oven door, charger < 1 m from the oven | established: −88 to −51 dBm on the probe → charger link, no drop in 28 min | TM7 cook |
+| Does the probe advertise on its own when the charger is far away or closed? | unknown | to test |
+| **The Sensor is supplied to Vorwerk by Apption Labs, the maker of MEATER**, and derives from MEATER hardware and firmware | **established** | Vorwerk support page "Thermomix® Sensor Patents and Patent Applications" ("patents of our supplier ApptionLabs Ltd."); § 1.1 |
+
+### 1.1 MEATER lineage — established
+
+**Not a relabelled MEATER.** The Sensor has its own Bluetooth identity: name "TM Sensor", service
+`89145240-…`, Vorwerk company ID 0x086E (MEATER uses Apption Labs' 0x037B and the services
+`a75cc7fc-…` and `c9e2746c-…`). Its FCC filings are under Vorwerk's grantee code (2AGEL; Apption
+Labs files under 2AI5I). It has one internal sensor, and Thermomix-specific characteristics. A
+MEATER app or integration does not find it.
+
+**Inside, a MEATER derivative.** Comparison with community MEATER projects
+([R00S/meater-in-local-haos](https://github.com/R00S/meater-in-local-haos),
+[Emkraan/homeassistant-meater](https://github.com/Emkraan/homeassistant-meater)), identifiers and
+formats only:
+
+| Sensor | MEATER counterpart |
+| --- | --- |
+| `ProbeTemp` `7edda774…`: 12 bytes, 6 × int16 LE, 1/32 °C, word 0 tip, word 5 ambient | **identical to the MEATER Pro / MEATER 2 Plus**. The Sensor fills words 1-4 with `0xFC00` where the Pro carries its four other internal sensors |
+| `ProbeBattery` `2adb4877…`, 2 bytes | same UUID; 2 bytes like the first-generation MEATER, where the Pro sends 5 |
+| `ProbeLogState`, `ProbeCookSetup` | same UUIDs as MEATER probe characteristics (both generations) |
+| `ProbeInfo`, `M+Battery`, `StatusCmd`, `ProbeRssi`, `ChargerTemp` | same UUIDs as the MEATER+ repeater charger |
+| `EstimatorCookSetup`, `EstimatorCookStatus`, `ProbeTempHistory`, `Signature` | not found in the community MEATER projects: Vorwerk-specific, or undocumented MEATER parts |
+
+⚠️ The first-generation MEATER format (1/16 °C, ambient computed from raw values) does not apply;
+the second-generation one does. A MEATER Pro driver would share the `ProbeTemp` decoder.
+
+⚠️ With the TM7 connected, **only one more client fits**. Two phones plus the TM7 need a gateway
+(one BLE client that republishes the data).
+
+## 2. Advertising
+
+| Field | Value | Status |
+| --- | --- | --- |
+| Local name | `TM Sensor` | established |
+| Advertised service UUID | `89145240-0c04-4713-96a4-0c88f15d6120` | established |
+| Manufacturer data | company ID **0x086E** (Vorwerk Elektrowerke GmbH & Co. KG, Bluetooth SIG registry) + 6 bytes `00 01 xx xx xx xx`, **constant** for a given charger | established |
+| Meaning of the 6 bytes | `0001` = version? + 4-byte device identifier? | hypothesis |
+| Measurements in the advertisement | **none**: reading a temperature requires a connection | established |
+
+Scan filter for the app: service UUID `89145240-…` (or company ID 0x086E).
+
+## 3. GATT table
+
+Negotiated MTU: 185. Handles are the ones seen on macOS. **An app must look up UUIDs, never
+handles.** Names come from the charger's own 0x2901 descriptors (user descriptions).
+
+### Device Information (0x180A)
+
+| UUID | Name | Value read |
+| --- | --- | --- |
+| 0x2A25 | Serial Number | 17 digits (not reproduced here) |
+| 0x2A26 | Firmware Revision | `03\|00.01.05.02` |
+| 0x2A27 | Hardware Revision | `01\|00` |
+| 0x2A28 | Software Revision | empty |
+| 0x2A29 | Manufacturer Name | `Vorwerk Elektrowerke` |
+
+### Vorwerk service `89145240-0c04-4713-96a4-0c88f15d6120`
+
+| h | UUID | Properties | Name | At rest | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| 25 | `575d3bf1-2757-45ad-94d9-875c2f6120d3` | read, write | ProbeLogState | `00` | ? — stayed `00` during the TM7 cook — ⛔ do not write |
+| 29 | `7edda774-045e-4bbf-909b-45d1991a2876` | read, notify | **ProbeTemp** | 12 bytes | **temperatures, see § 4.1** |
+| 33 | `2adb4877-68d8-4884-bd3c-d83853bf27b8` | read, notify | ProbeBattery | `0800` | probe battery, see § 4.4 |
+| 37 | `caf28e64-3b17-4cb4-bb0a-2eaa33c47af7` | read, write, write w/o resp | ProbeCookSetup | empty | stayed empty during the TM7 cook: **not used by the TM7** — ⛔ |
+| 40 | `b3e02c20-85be-4d1e-8da8-30cd88aaf0d4` | read | ProbeTempHistory | empty | stayed empty during the TM7 cook |
+| 43 | `1cbff55e-9a06-4721-a178-1e2d84246dd1` | read | ProbeInfo | 24 bytes | see § 4.6 |
+| 46 | `22db81c4-d125-4e8f-99a4-3609e4c9a017` | read, notify | M+Battery | `50000f` | charger battery and state, see § 4.4 |
+| 50 | `e03c6ccc-2aa7-40a4-8a66-c98b599b737a` | read, write, notify | StatusCmd | `00` | command channel; stayed `00` during the TM7 cook — ⛔ do not write |
+| 54 | `370aabe7-4837-4bee-aadc-cd1836dbce53` | read, notify | ProbeRssi | `cd` | int8, dBm of the probe → charger link |
+| 58 | `bb9b2404-fcfb-4b73-8acd-b1b08da3749d` | read, notify | ChargerTemp | `6002` | int16 LE, 1/32 °C? See § 4.9 |
+| 62 | `00002a05-…` | read, indicate | Service Changed | `0100ffff` | standard; subscription refused (ATT error 0x80), harmless |
+| 66 | `42b01798-5e6e-49dd-9a30-2bd98eaa95d5` | read, write, notify | **EstimatorCookSetup** | `00000000000000` (7 B) | **cook target and state, written by the TM7, see § 4.7** |
+| 70 | `eebdfbf7-3125-495f-9a70-7e36799c9a65` | read, notify | **EstimatorCookStatus** | 31 bytes | **cook status with remaining time, see § 4.2** |
+| 74 | `56ea92d4-095d-4779-9a45-b433c4242833` | read | Signature | 128 bytes | proof of authenticity? Not needed to read |
+
+## 4. Formats
+
+### 4.1 `ProbeTemp`: notification every ≈ 2 s — established
+
+12 bytes = **6 × little-endian int16, unit 1/32 °C**.
+
+| Word | Bytes | Meaning |
+| --- | --- | --- |
+| 0 | 0-1 | **core** (sensor 2 cm from the tip) |
+| 1-4 | 2-9 | always `0xFC00` = −1024: absent sensor slots |
+| 5 | 10-11 | **ambient** (ceramic end); **never below core** (computed ambient, as in MEATER). ⚠️ Not the oven temperature, see § 4.8 |
+
+Example: `80 02 00 fc 00 fc 00 fc 00 fc 8c 02` → core 0x0280 = 640 / 32 = **20.00 °C**,
+ambient 0x028C = 652 / 32 = **20.375 °C**.
+
+Evidence: hand test (core 20 → 32 °C with the tip in a hand, ambient up to 34 °C with the
+ceramic end in a hand), then the TM7 cook: core 5.2 → 65.0 °C, and the TM7 screen showed the
+same core values at five checkpoints (11, 13, 14, 30 and 40 °C). Not yet
+calibrated against a reference thermometer.
+
+### 4.2 `EstimatorCookStatus`: notification every ≈ 1 s — mostly established
+
+31 bytes. All multi-byte fields are little-endian.
+
+| Bytes | Type | Meaning | Status |
+| --- | --- | --- | --- |
+| 0 | u8 | always `00` so far | unknown |
+| 1 | u8 | **cook state**, see § 4.7 (`00` idle, `01` target set, `02` cooking, `06` target reached) | established for these four values |
+| 2-3 | i16, 1/32 °C | **core**, identical to `ProbeTemp` word 0 | established |
+| 4-5 | i16, 1/32 °C | **ambient**, identical to `ProbeTemp` word 5 | established |
+| 6-7 | i16, 1/32 °C? | 0 at rest and in state 01; in state 02 a core-like value a few 1/32 °C below bytes 8-9; froze at 64.6 °C when the target was reached | hypothesis: smoothed or predicted core |
+| 8-9 | i16, 1/32 °C? | 0 at rest; 372 (11.6 °C) in state 01; in state 02 tracks the current core | hypothesis: estimator's core input |
+| 10-13 | u32, seconds | **estimated remaining time**; `0xFFFFFFFF` = no estimate yet; 0 once the target is reached | **established**: matched the TM7 screen three times (45, 40, 16 min) |
+| 14-17 | u32 | `0xFFFFFFFF` before the first estimate, then 0 for the whole fish cook | hypothesis: resting time (none for fish) |
+| 18-21 | u32, seconds | **time since state 02 began**; `0xFFFFFFFF` before | established |
+| 22-25 | u32, seconds | **time since the cook was set up** (state 01); `00000000` at rest | established |
+| 26 | u8 | `0x50` = 80 throughout | hypothesis: probe battery % |
+| 27 | u8 | `0x50` = 80 throughout | hypothesis: charger battery % |
+| 28 | i8, dBm | **probe → charger signal strength**, equal to `ProbeRssi` | established (1,200 of 1,200 frames) |
+| 29-30 | u16 | **CRC-16/XMODEM** (poly 0x1021, init 0x0000, no reflection, xorout 0) over bytes 0-28 | established (50 of 50 frames) |
+
+Real frame at rest: `0000 9402 e002 000000000000000000000000 ffffffff 00000000 50 50 d5 1aa6`
+→ core 20.625 °C, ambient 23.0 °C, signal −43 dBm.
+
+**The remaining-time estimate is computed by the charger, not by the TM7.** The TM7 displays it:
+its "no time estimate" matched the `0xFFFFFFFF` value, and its 45, 40 and 16 min matched the
+field rounded down to the minute. Behaviour seen during the TM7 cook:
+
+- **First estimate** 7 min after state 02 began, with the core at 13 °C.
+- **Recomputed every 32 s** (median; between 32 and 58 s), not counted down in between.
+- **Pessimistic at first, then converging**: the predicted end time was 25 min late at the first
+  estimate, 4 min late with 17 min to go, under 1 min off in the last 9 min, and 7 s early in
+  the last 2.5 min.
+
+⭐ This single characteristic is enough for the app: state, core, ambient, remaining time,
+elapsed time, signal and batteries, once per second, with a checksum to reject a damaged frame.
+
+### 4.3 `ProbeRssi`: notification every ≈ 1 s — established
+
+1 byte, int8, dBm. Between −70 and −37 dBm with the probe next to the charger on a desk; between
+−88 and −51 dBm with the probe in a closed oven and the charger less than 1 m away. The signal
+drops when a hand covers the ceramic end (the antenna is probably there).
+
+### 4.4 Batteries — hypotheses
+
+- `ProbeBattery` = `08 00`: 8 tenths, i.e. 80 % (MEATER formula `(b0 + b1) × 10`)? Consistent
+  with byte 26 of § 4.2. Unchanged after a 30 min cook.
+- `M+Battery` = 3 bytes: byte 0 = `0x50` = 80 % (charger)? Byte 2 = state:
+  `0x0f` with the probe out, then `0x80` → `0x85` when the probe is docked again (probe present, charging?).
+
+### 4.5 Docking the probe — established
+
+`M+Battery` `50000f` → `500080` → `500085`, `StatusCmd` notifies `01`, then the charger
+disconnects about 6 s later.
+
+### 4.6 `ProbeInfo`
+
+24 bytes: 10 bytes that vary per probe + ASCII `1.3.17_5` (probe firmware) + zeros.
+The first 10 bytes may be the probe identifier (hypothesis).
+
+### 4.7 `EstimatorCookSetup` and cook states — partly established
+
+7 bytes, written by the TM7 when a Sensor cook starts (seen by polling, then mirrored as the
+state changed):
+
+| Bytes | Type | Meaning | Status |
+| --- | --- | --- | --- |
+| 0 | u8 | **cook state**, same value as byte 1 of `EstimatorCookStatus` | established |
+| 1-2 | i16, 1/32 °C | **target core temperature**: `0x0820` = 2080 / 32 = **65.0 °C** | established (target set to 65 °C on the TM7) |
+| 3-6 | — | zeros for a fish target | unknown (resting time? cook profile?) |
+
+| State | When | Seen at |
+| --- | --- | --- |
+| `00` | idle, no cook set | at rest |
+| `01` | target set on the TM7, probe not yet in the heat | T+0:00 |
+| `02` | cooking: started when the ambient passed ≈ 40 °C, 1 min 30 s after the probe went into the oven | T+2:09 |
+| `06` | **target reached** (core 65.00 °C, remaining time 0) | T+28:43 |
+| `00` again | cook ended: total-time counter reset, target kept in `EstimatorCookSetup` bytes 1-2 | T+31:23, 2.5 min after the target, cause to confirm |
+| `03`-`05` | not seen; probably resting phases of meat profiles | hypothesis |
+
+Whether the charger or the TM7 moves the state forward is not known: both characteristics
+changed within one second.
+
+### 4.8 The ambient value is not the oven temperature — established
+
+The oven had been preheating for about 22 min, at a setting that delivers about 200 °C (measured
+independently with a reference air probe), when the probe went in. The Sensor's ambient started at
+19 °C, rose by about 14 °C/min, and only reached 162 °C after 16 min and 179 °C after 28 min. The
+ceramic end has to heat up, and the stem conducts heat into the cold food. MEATER probes are known
+for the same under-reading.
+
+App consequence: label the value "ambient (probe)", never "oven".
+
+### 4.9 `ChargerTemp`
+
+`6002` = 19.0 °C on the desk. During the oven cook it alternated between `0002` (16.0 °C) and
+`6002` (19.0 °C) a few times per minute. The 1/32 °C scale is a guess; the toggling is not
+explained.
+
+## 5. Safety rules for any experiment
+
+1. **Read and subscribe only.** Subscribing writes the standard 0x2902 descriptor, which is safe.
+2. ⛔ **No write** to `ProbeLogState`, `ProbeCookSetup`, `StatusCmd` or `EstimatorCookSetup`
+   until their format is fully known. The target format of `EstimatorCookSetup` is now known,
+   but writing it from a client would compete with the TM7: not needed for a read-only app.
+3. ⛔ **No encrypted pairing ("bond")** from a phone or the Mac: reading does not need it, and it
+   could take one of the 2 slots or break the pairing with the TM7.
+
+## 6. Open questions
+
+1. Meat profiles: states `03`-`05`, bytes 14-17 (resting time?), bytes 3-6 of `EstimatorCookSetup`.
+2. Meaning of bytes 0 and 6-9 of `EstimatorCookStatus`.
+3. What happens without a TM7: does a cook set up from a phone (Cooking Center) use the same characteristics?
+4. Does the probe talk directly when the charger is far away?
+5. Battery scales, over a long cook or a low battery.
+6. Calibration of core and ambient against a reference thermometer with an air probe (water,
+   oven), and the ambient lag.

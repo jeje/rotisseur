@@ -1,0 +1,23 @@
+name: New probe
+description: Ask for, or help with, support for another probe.
+labels: [probe]
+body:
+  - type: input
+    id: probe
+    attributes:
+      label: Probe brand and model
+    validations:
+      required: true
+  - type: textarea
+    id: known
+    attributes:
+      label: What is known about its protocol
+      description: >-
+        Links to public documentation or community projects. No vendor SDK, proprietary
+        document or decompiled code, please.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I own this probe and can record read-only sessions with the bench in tools/ble-lab

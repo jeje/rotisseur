@@ -1,0 +1,160 @@
+# Roadmap
+
+Rotisseur is built in stages. Each stage ends with an exit check that must pass before the next
+one starts. Dates are not promised.
+
+## Principles
+
+- **One app for every supported probe.** A probe is supported by adding a driver, never a new app.
+- **One protocol description per probe.** The layout of every frame lives once, in
+  machine-readable form under `probes/`, next to real recorded frames (golden fixtures). Every
+  decoder in the project is checked against the same fixtures.
+- **Decode once per path.** In direct Bluetooth mode the app decodes. In gateway mode the gateway
+  decodes and every client receives values, not frames.
+- **Read-only by default.** A driver writes to a probe only when the probe requires it and the
+  write is documented (see `docs/PROTOCOL.md`, safety rules).
+- **No personal data in the repository**: no home, person, network, device serial or schedule.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  probe["Probe and charger"]
+  app["Android app<br/>direct mode: decodes"]
+  gw["ESP32 gateway<br/>ESPHome component: decodes"]
+  ha["Home Assistant"]
+  mqtt["MQTT broker"]
+  sse["HTTP event stream<br/>/events"]
+  clients["Android app, macOS app<br/>gateway mode: values only"]
+
+  probe -- "Bluetooth LE" --> app
+  probe -- "Bluetooth LE" --> gw
+  gw -- "native API" --> ha
+  gw --> mqtt
+  gw --> sse
+  mqtt --> clients
+  sse --> clients
+```
+
+A Thermomix Sensor charger accepts two Bluetooth clients. With a TM7 connected, only one slot is
+left: either one phone in direct mode, or the gateway for everyone.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `probes/` | Probe descriptions and golden fixtures: the single source of truth for every decoder |
+| `core/` | Shared core: brand-free model, drivers, sources, estimator |
+| `android/` | The Android app |
+| `esphome/components/rotisseur/` | Generic ESPHome gateway component |
+| `macos/` | Menu bar app and widget |
+| `tools/` | Reverse-engineering bench, code generators |
+| `docs/` | Protocol, research logs, roadmap, UX, release |
+
+One repository: the app, the gateway and the docs share the same specs and fixtures, and
+ESPHome loads `esphome/components/` from a git repository natively
+(`external_components: source: github://<owner>/rotisseur@<tag>`).
+
+## Stage 0 — Protocol discovery ✅
+
+- Thermomix Sensor read protocol: core, ambient, signal, CRC.
+- Coexistence with a TM7, target, cook state, remaining time computed by the charger.
+- Exit check met: [`PROTOCOL.md`](PROTOCOL.md) version 0.2, two research logs.
+
+## Stage 1 — Repository foundation
+
+Practices and their origin: [`decisions/0001-repository-practices.md`](decisions/0001-repository-practices.md).
+
+- Git repository, private for now, Apache-2.0 license file ready for publication.
+- `AGENTS.md` as the canonical instruction file, `CLAUDE.md` as a pointer only. Hard rules: no
+  probe writes outside documented drivers, no personal data, captures never committed.
+- `justfile` for every task: `just check` now, `just core-test` and `just android-check` with
+  their stages. Tool versions pinned in `mise.toml`.
+- OpenSpec: `openspec/` initialised, one change per upcoming stage (2, 3, 4) holding the decisions
+  taken so far as requirements with scenarios; `openspec validate --all --strict` in `just check`.
+- Conventional Commits, one branch and one pull request per change, pull request and issue templates.
+- CI on every pull request: gitleaks, typos, markdownlint, link check, EditorConfig, actionlint,
+  shellcheck, OpenSpec validation. A pre-commit hook runs gitleaks and the hygiene check, with a
+  private personal-data denylist kept outside the repository.
+- `probes/thermomix-sensor/fixtures/`: anonymized frames extracted from the two recorded sessions.
+- Exit check: CI green on `main`; the denylist check passes on the whole history.
+
+## Stage 2 — Core library
+
+- Opens with a short spike that decides the core technology, recorded in `docs/decisions/`:
+  - **Rust core**: one implementation, exposed to Kotlin and Swift through UniFFI, and to the
+    ESPHome component as a C library. Classic ESP32 and ESP32-S3 chips (Xtensa) need Espressif's
+    Rust toolchain, so the component would ship prebuilt libraries per chip family.
+  - **Kotlin Multiplatform core**, with the ESPHome C++ decoder generated from `probes/`.
+  - Decision criteria: one fixture-checked implementation, ease of use of the ESPHome component
+    for other users, build complexity in CI.
+- Brand-free model: a device has channels (core, ambient, food probe, oven air), an optional cook
+  status (state, target, remaining and elapsed time), battery and signal, and declared capabilities.
+- Driver interface: discovery filter, connection script, frame decoding, capabilities.
+- First driver: Thermomix Sensor (`ProbeTemp`, `EstimatorCookStatus`, `EstimatorCookSetup`,
+  batteries, signal, CRC check).
+- Display logic: local countdown between estimate updates, smoothing of corrections.
+- Tests at contract boundaries only, driven by the golden fixtures, deterministic clocks.
+  An architecture test forbids the shared model from importing any driver.
+- Exit check: `just core-test` green on every fixture.
+
+## Stage 3 — Android app v1, direct mode
+
+- First-run pairing wizard: scan filtered on supported probes, select, continue; then a list of
+  saved probes. Android Companion Device Manager for the system pairing dialog and background start.
+- Foreground service of type `connectedDevice` holding the Bluetooth link.
+- Live Update notification (Android 16 and later, `ProgressStyle`): core against target, remaining
+  time, progress from start to target. Classic ongoing notification as a fallback.
+- Alerts: target reached, probe disconnected, cook ended.
+- Dark interface with one accent color, a geometric typeface and tabular figures for readouts.
+  The ambient value is labelled "ambient (probe)", never "oven".
+- Release: signed sideload APK attached to a GitHub release after each merge that changes the app.
+- Exit check: a complete real cook followed on a physical phone, with the notification and alerts.
+
+## Stage 4 — Gateway
+
+- ESPHome external component `rotisseur`, generic: one platform per probe type, standard entity
+  names, outputs through the ESPHome native API, MQTT and the web server event stream.
+- One decoding implementation, per the stage 2 decision: the component either links the Rust
+  core, or uses a C++ decoder generated from `probes/` (CI fails when generated code is out of
+  date). Either way, it is tested against the same fixtures as the app.
+- Example configurations with placeholder values only, plus a package that an existing device
+  configuration imports with `packages:` next to `external_components:`. Remote packages cannot
+  look up secrets, so the package takes substitutions that the local configuration sets from its
+  own `secrets.yaml`.
+- Builds with the ESP-IDF framework.
+- Coexistence with `bluetooth_proxy` on the same board, a common setup: `esp32_ble.max_connections`
+  is shared between proxy slots and the probe client, so the docs give the budget; default scan
+  parameters are kept, since Wi-Fi and Bluetooth share one radio. The examples enable the `debug`
+  component's heap sensors.
+- App gateway mode: MQTT source and ESPHome event-stream source, with discovery on the local network.
+- Exit check: one ESP32 board serves Home Assistant, an MQTT client and the app at the same time
+  during a real cook, with its free memory measured.
+
+## Stage 5 — Second probe
+
+- Driver and ESPHome platform for the ThermoPro TP90x family (community-documented protocol;
+  licences checked before any reuse).
+- Remaining-time estimator in the core for probes that do not compute one.
+- Exit check: the same app and the same gateway follow both probes.
+
+## Stage 6 — macOS
+
+- Menu bar app with a widget, client of the gateway (values only, no decoding).
+- Exit check: a real cook followed from a Mac out of Bluetooth range.
+
+## Stage 7 — Publication
+
+- Repository made public under Apache-2.0, with `SECURITY.md`, `CONTRIBUTING.md`, code of conduct,
+  third-party notices.
+- CodeRabbit on request only (`@coderabbitai review`), advisory, never blocking a merge.
+- Documentation site; Google Play closed testing.
+- iOS left to a contributor with an iPhone: the core is already multiplatform, and the fixtures
+  define the expected behaviour.
+
+## Protocol follow-ups (any time)
+
+- A meat cook: states `03`-`05`, resting time.
+- Calibration of core and ambient against a reference thermometer with an air probe.
+- The probe without its charger.
+- Cooking Center APK, only if a question cannot be answered by captures.

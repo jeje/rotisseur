@@ -1,0 +1,22 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Rotisseur follows wireless cooking probes, starting with the Thermomix Sensor, from one Android
+  app, an ESPHome gateway and later a macOS menu bar app.
+  Device facts live in docs/PROTOCOL.md. Specs describe what Rotisseur does and refer to the
+  protocol; they never restate frame layouts.
+  One app for every probe: probe-specific behaviour lives in drivers, shared behaviour is brand-free.
+  Read-only by default: no write to a probe outside a documented driver, no bonding.
+  No personal data in any artifact: no home, person, network address, device serial or schedule.
+  All artifacts are written in English.
+
+rules:
+  proposal:
+    - Name the roadmap stage (docs/ROADMAP.md) the change belongs to.
+    - State what is out of scope.
+  specs:
+    - Every scenario must be checkable against recorded fixtures or a deterministic clock.
+    - Shared capabilities stay brand-free; a probe is named only in its driver's capability.
+  tasks:
+    - End with `just check` and the stage exit check from docs/ROADMAP.md.

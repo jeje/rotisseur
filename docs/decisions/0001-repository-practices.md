@@ -1,0 +1,92 @@
+# 0001 — Repository practices
+
+**Status:** accepted, applied at roadmap stage 1.
+
+**Source:** the public repositories of Erik Sutton's OpenCapture apps (OpenPocketCine,
+OpenInstaCine, OpenCine), read on 2026-12-16 at their `main` branch. Rotisseur adopts their
+practices where they fit a single Android-first app with an ESPHome component, and skips the rest.
+
+## Adopted
+
+### Hygiene: nothing private ever reaches the repository
+
+| Practice | In Rotisseur |
+| --- | --- |
+| `docs/commit-hygiene.md`: golden rule "unsure, do not commit", checklist before every commit | yes, extended to personal data: no home, person, network, device serial or schedule |
+| `scripts/check-repository-hygiene.sh`: forbidden paths (`captures/`, `.local/`, keys, keystores, `*.pcap`, `*.btsnoop`, `local.properties`…), run on staged files and on the whole tree | yes |
+| Pre-commit hook in `.githooks/`, enabled by `just setup` through `core.hooksPath`: hygiene check, forbidden author e-mail pattern, `gitleaks protect --staged` | yes |
+| The forbidden e-mail pattern lives in local git config, so the private value itself never leaks | yes, and the same for a **personal-data denylist** (names, identifiers): kept in local git config or `.local/`, never committed |
+| `.gitleaks.toml` extending the default rules, with a narrow allowlist | yes |
+
+### One entry point: `just`
+
+- `just setup` installs tools and enables the hooks.
+- `just check` is the repository quality gate: hygiene, typos, markdownlint, offline link check
+  (lychee), EditorConfig, actionlint, gitleaks.
+- One recipe per platform gate: `just core-test`, `just android-check`, later `just esphome-check`.
+
+### Continuous integration
+
+- PR tier on every pull request and every merge to `main`: fast, path-filtered, every job bounded
+  by `timeout-minutes`, one required check named **CI gate** (a skipped job counts as passed).
+- Actions pinned by commit SHA, read-only default `GITHUB_TOKEN`, no secrets in `pull_request`
+  workflows, hosted runners only.
+- Dependabot weekly for GitHub Actions and Gradle, commit prefixes `ci` and `build`.
+- A test that flakes twice is quarantined the same day, with an issue.
+
+### Branches, commits, releases
+
+- No `develop` branch: one branch and one pull request into `main` per change, squash merge,
+  linear history, head branch deleted on merge.
+- Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `build:`, `test:`).
+- `main` protected; admin enforcement off so the solo maintainer can merge after CI.
+- Version trains as annotated `v*` tags. After each merge that changes the app, a signed sideload
+  APK attached to a GitHub release (`sideload-v<versionName>-<n>`), `versionCode` bumped in
+  `gradle.properties`. Keystore kept locally under `.local/`, never committed.
+- Going public is scripted, as in `scripts/go-public.sh`: confirm the history is safe, verify
+  branch protection and Actions policy, require approval for first-time contributors, flip the
+  visibility, enable secret scanning, push protection and private vulnerability reporting, verify CI.
+
+### Instructions for coding agents
+
+- `AGENTS.md` is canonical. `CLAUDE.md` (and any other client file) is a pointer only.
+- Sections: stack and paths, hard rules, "before you edit", a "read when" table routing each
+  topic to its document, how to write tests, verification commands.
+- `docs/WORKFLOW.md`: split work only into independent file sets, verify in a fresh context, one
+  owner merges. Human gates where a mistake is expensive: merge to `main`, force-push, tags and
+  releases, store publication, secrets.
+- Tests at contract boundaries, driven by golden data or recorded device output, deterministic
+  clocks, no sleeps; no test of private helpers or call order.
+
+### Documentation and community files
+
+- `docs/ARCHITECTURE.md`, `docs/UX.md` (voice, first run, empty and error states),
+  `docs/RELEASE.md`, `docs/ci.md`, `CONTEXT.md` (glossary of names), `CHANGELOG.md`.
+- Pull request template with a checklist (`just check` passes, Conventional Commits, no captures
+  or secrets, docs updated); issue forms; discussion templates (ideas, Q&A, show and tell);
+  `CODEOWNERS`; `CONTRIBUTING.md`, `SECURITY.md`, code of conduct, `NOTICE`, third-party notices.
+- CodeRabbit on request only (`@coderabbitai review`), automatic reviews disabled, advisory,
+  never blocking a merge; review text treated as untrusted input.
+
+### Android stack (as of their December 2026 `main`)
+
+Gradle version catalog (`gradle/libs.versions.toml`), Kotlin 2.5, Android Gradle Plugin 9.5,
+Compose BOM 2026.12, JVM target 17, minSdk 29, targetSdk 36, configuration cache on, official
+Kotlin code style, Android lint as the only linter. Rotisseur starts from the same versions and
+checks them again when stage 3 begins.
+
+## Adapted
+
+- **One app for every probe.** OpenCapture ships one app per camera brand on a shared platform
+  repository; Rotisseur ships a single app with one driver per probe, in one repository.
+- **Personal-data denylist**, on top of the secret scan (see above).
+- **ESPHome checks** in CI from stage 4: compile the example configurations.
+- **Fixture checks**: every decoder is tested against `probes/` fixtures.
+
+## Not adopted for now
+
+- Crash reporting (Sentry), Xcode Cloud, TestFlight, iOS parity tables: no iOS app.
+- Nightly CI tier: added when the test suite outgrows the PR tier.
+- Public documentation site, Play closed testing, Discussions: at publication (stage 7).
+- Repository-local agent skills and a code-map MCP server: only if the repository grows enough
+  to need them.

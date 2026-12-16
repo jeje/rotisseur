@@ -1,0 +1,20 @@
+# Raw data: serial number, charger signature, test logs
+captures/
+.local/
+
+# Test bench: built app and agent logs
+tools/ble-lab/app/SensorBLE.app/
+tools/ble-lab/*.log
+tools/ble-lab/agent.stderr
+tools/ble-lab/*.jsonl
+
+# macOS
+.DS_Store
+
+# Local-only files: keystores, private notes, denylists
+*.keystore
+*.jks
+local.properties
+
+# Tooling
+node_modules/

@@ -1,0 +1,12 @@
+# Tool versions for every contributor and for CI. `just setup` installs them.
+[tools]
+node = "24.22.2"
+"npm:@fission-ai/openspec" = "2.4.1"
+"npm:markdownlint-cli2" = "0.24.2"
+just = "1.59.0"
+gitleaks = "8.30.1"
+typos = "1.53.0"
+lychee = "0.24.2"
+editorconfig-checker = "4.0.2"
+actionlint = "1.7.12"
+shellcheck = "0.12.0"

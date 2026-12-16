@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please remove anything personal before posting: serial numbers, device addresses,
+        network addresses, names.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you saw.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rotisseur version
+    validations:
+      required: true
+  - type: input
+    id: probe
+    attributes:
+      label: Probe and firmware
+      placeholder: Thermomix Sensor, probe firmware 1.3.17_5
+  - type: input
+    id: platform
+    attributes:
+      label: Phone or gateway
+      placeholder: Android 17, or ESPHome 2026.11 on an ESP32

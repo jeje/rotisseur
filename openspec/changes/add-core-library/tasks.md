@@ -1,0 +1,35 @@
+# Tasks
+
+## 1. Core technology
+
+- [ ] 1.1 Spike, Rust: Thermomix Sensor decoder exposed through UniFFI to Kotlin, and linked into
+  an ESPHome external component built for a classic ESP32 — verify: both decode the rest frame
+  of the fixtures to 20.625 °C and 23.0 °C
+- [ ] 1.2 Spike, Kotlin Multiplatform: the same decoder, with the C++ decoder generated from
+  `probes/thermomix-sensor/` — verify: same check as 1.1
+- [ ] 1.3 Record the choice in `docs/decisions/0002-core-technology.md` — verify: maintainer
+  approval on the pull request
+
+## 2. Model and driver contract
+
+- [ ] 2.1 Brand-free model with channels, cook status and capabilities — verify: tests for every
+  `probe-model` scenario, including the architecture test
+- [ ] 2.2 Driver contract: discovery filter, connection script, decoding, checksum rejection —
+  verify: tests for every `probe-drivers` scenario
+
+## 3. Thermomix Sensor driver
+
+- [ ] 3.1 Probe description in `probes/thermomix-sensor/` — verify: it covers every established
+  field of `docs/PROTOCOL.md` § 4.1, § 4.2 and § 4.7
+- [ ] 3.2 Driver: discovery, temperatures, states, remaining time, target, checksum, docking —
+  verify: fixture tests for every `thermomix-sensor-driver` scenario
+
+## 4. Cook progress
+
+- [ ] 4.1 Countdown, smoothing, estimating, end time, target reached — verify: deterministic-clock
+  tests for every `cook-progress` scenario
+
+## 5. Integration
+
+- [ ] 5.1 `just core-test` added to `just check` and CI — verify: CI gate green on the pull request
+- [ ] 5.2 Stage 2 exit check: `just core-test` green on every fixture, and `just check` passes
