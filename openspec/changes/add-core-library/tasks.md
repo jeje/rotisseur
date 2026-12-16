@@ -19,15 +19,18 @@
 
 ## 3. Thermomix Sensor driver
 
-- [ ] 3.1 Probe description in `probes/thermomix-sensor/` — verify: it covers every established
-  field of `docs/PROTOCOL.md` § 4.1, § 4.2 and § 4.7
-- [ ] 3.2 Driver: discovery, temperatures, states, remaining time, target, checksum, docking —
-  verify: fixture tests for every `thermomix-sensor-driver` scenario
+- [ ] 3.1 If the spike chose Kotlin Multiplatform: probe description in `probes/thermomix-sensor/`
+  covering every established field of `docs/PROTOCOL.md` § 4.1, § 4.2 and § 4.7; with Rust: a
+  README there pointing to the driver — verify: maintainer review
+- [ ] 3.2 Driver: discovery, temperatures, states, remaining and elapsed time, target, checksum,
+  docking — verify: fixture tests for every `thermomix-sensor-driver` scenario, and every frame of
+  `expected.json`
 
 ## 4. Cook progress
 
-- [ ] 4.1 Countdown, smoothing, estimating, end time, target reached — verify: deterministic-clock
-  tests for every `cook-progress` scenario
+- [ ] 4.1 Countdown, approximate and precise modes, smoothing, estimating, end time, target
+  reached — verify: deterministic-clock tests for every `cook-progress` scenario, including the
+  replay of the recorded cook
 
 ## 5. Integration
 

@@ -47,6 +47,7 @@ Tool versions are pinned in `mise.toml`; `just setup` installs them and enables 
 
 | You are about to… | Read |
 | --- | --- |
+| Name anything (code, spec, doc) | `CONTEXT.md` |
 | Decode, display or document a probe value | `docs/PROTOCOL.md`, then `docs/research/` for evidence |
 | Pick what to work on next | `docs/ROADMAP.md` |
 | Question a technical choice | `docs/decisions/` |

@@ -1,6 +1,7 @@
 # 0001 — Repository practices
 
-**Status:** accepted, applied at roadmap stage 1.
+**Status:** accepted. Each practice arrives with the roadmap stage that needs it: see "When each
+practice arrives" at the end.
 
 **Source:** the public repositories of Erik Sutton's OpenCapture apps (OpenPocketCine,
 OpenInstaCine, OpenCine), read on 2026-12-16 at their `main` branch. Rotisseur adopts their
@@ -90,3 +91,16 @@ checks them again when stage 3 begins.
 - Public documentation site, Play closed testing, Discussions: at publication (stage 7).
 - Repository-local agent skills and a code-map MCP server: only if the repository grows enough
   to need them.
+
+## When each practice arrives
+
+| Stage | Practices |
+| --- | --- |
+| 1 (done) | Hygiene script, pre-commit hook, noreply e-mail, private denylist, gitleaks; `just setup` and `just check`; CI with one CI gate, pinned actions, read-only token, timeouts; Dependabot for actions; squash merge only, branch deleted on merge; Conventional Commits; `AGENTS.md`, `CLAUDE.md`, `docs/WORKFLOW.md`, `docs/commit-hygiene.md`, `CONTEXT.md`; pull request template, issue forms, `CODEOWNERS`, `NOTICE`, licence |
+| 2 | `docs/ARCHITECTURE.md`, with the core technology decision; `docs/ci.md` once CI has more than one job; `just core-test` |
+| 3 | `docs/UX.md`, `docs/RELEASE.md`, `CHANGELOG.md`, version tags, sideload APK releases, Dependabot for Gradle; `just android-check` |
+| 4 | `just esphome-check` |
+| 7 | `main` protected with CI gate required (not available on a free private repository), `scripts/go-public.sh`, Discussions and their templates, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct, CodeRabbit on request, automatic tool updates for `mise.toml` (Renovate reads it, Dependabot does not) |
+
+Until stage 7, the CI gate is required by convention only: no pull request is merged while it is
+red.

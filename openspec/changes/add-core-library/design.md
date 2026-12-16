@@ -34,17 +34,37 @@ choice in `docs/decisions/0002-core-technology.md`:
 Criteria: one fixture-checked implementation; ease of use of the ESPHome component for other
 people; build complexity in CI.
 
-### Probe descriptions and fixtures
+### Fixtures
 
-`probes/<probe>/` holds a machine-readable description of each frame (characteristic, fields,
-scale, checksum) and `fixtures/`: recorded frames as JSON Lines, one frame per line with its time
-relative to the start of the session, its characteristic and its bytes in hexadecimal, plus the
-values each frame must decode to. Unit identifiers are masked before a fixture is committed.
+`probes/<probe>/fixtures/` holds:
+
+- one JSON Lines file per recorded session: one line per frame, with its time in seconds relative
+  to the start of the session, its characteristic and its bytes in hexadecimal; and one line per
+  link event (`{"t": …, "event": "disconnected"}`), so that docking can be replayed;
+- recorded advertisements with unit identifiers masked, and synthetic ones for devices that must
+  be ignored, marked as synthetic (real neighbouring devices are personal data);
+- `expected.json`: the values a handful of key frames must decode to, written from
+  `docs/PROTOCOL.md` and cross-checked against what the Thermomix screen showed. Expected values
+  are not generated for every frame: a generator would only repeat the decoder under test.
+
+### Probe descriptions
+
+A machine-readable description of each frame (characteristic, fields, scale, checksum) in
+`probes/<probe>/` is needed only if the spike chooses Kotlin Multiplatform, to generate the C++
+decoder. With a Rust core, the Rust driver is the single implementation and `probes/<probe>/`
+keeps the fixtures and a README pointing to it.
 
 ### Cook progress lives in the core
 
 Countdown, smoothing and end time are computed once in the core, so the app notification, the
 gateway outputs and the Mac show the same time.
+
+The display has two modes. Replaying the recorded cook showed why: the charger's first estimates
+are pessimistic (the first one by 25 minutes) and drop by 2 to 4 minutes every 32 seconds for the
+first 3 minutes; after that, corrections stay under 2 minutes. An approximate mode ("about 45
+min") avoids false precision while estimates settle; the precise mode then smooths the small
+corrections. Smoothing the large ones instead would make the countdown run up to 9 times faster
+than the clock.
 
 ## Risks / Trade-offs
 
@@ -53,3 +73,5 @@ gateway outputs and the Mac show the same time.
 - [Kotlin Multiplatform: generated C++ drifts from the description] → CI regenerates and compares.
 - [Few fixtures: one fish cook, one desk session] → meat cooks are a protocol follow-up; their
   frames join the fixtures as they come.
+- [The 2-minute and 5-minute thresholds rest on one cook] → replay every new recorded cook through
+  the display rules, and revisit the thresholds in a later change if they misbehave.

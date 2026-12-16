@@ -93,7 +93,8 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - Driver interface: discovery filter, connection script, frame decoding, capabilities.
 - First driver: Thermomix Sensor (`ProbeTemp`, `EstimatorCookStatus`, `EstimatorCookSetup`,
   batteries, signal, CRC check).
-- Display logic: local countdown between estimate updates, smoothing of corrections.
+- Display logic: an approximate time while the charger's estimates settle, then a local
+  countdown between estimate updates that smooths small corrections.
 - Tests at contract boundaries only, driven by the golden fixtures, deterministic clocks.
   An architecture test forbids the shared model from importing any driver.
 - Exit check: `just core-test` green on every fixture.

@@ -25,6 +25,7 @@ Rotisseur reads the probe over Bluetooth Low Energy, through its charger, which 
 | `docs/research/` | Dated log of each analysis session: method and evidence |
 | `docs/ROADMAP.md` | Stages, each with its exit check |
 | `docs/decisions/` | Why each lasting technical choice was made |
+| `CONTEXT.md` | Glossary: one meaning per word |
 | `openspec/` | What Rotisseur must do: specs, and changes under review |
 | `probes/` | Probe descriptions and golden fixtures (stage 1) |
 | `tools/ble-lab/` | Mac test bench: read-only BLE agent driven over JSON |

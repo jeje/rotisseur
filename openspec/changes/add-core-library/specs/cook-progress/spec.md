@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Turns a probe's remaining-time estimates into what a person sees: a time that counts down
-smoothly, identical on every client.
+Turns a probe's remaining-time estimates into what a person sees: an approximate time while the
+estimates settle, then a time that counts down smoothly, identical on every client.
 
 ## ADDED Requirements
 
@@ -13,27 +13,51 @@ Between two estimates, the displayed remaining time SHALL count down with the cl
 
 #### Scenario: No new estimate for 30 seconds
 
-- **GIVEN** an estimate of 10 min 00 s received at time T
+- **GIVEN** a precise display of 10 min 00 s at time T
 - **WHEN** the clock reaches T + 30 s without a new estimate
-- **THEN** the displayed remaining time is 9 min 30 s
+- **THEN** the display shows 9 min 30 s
 
-### Requirement: Smoothed corrections
+### Requirement: Approximate while estimates settle
 
-A new estimate that differs from the countdown by at most 2 minutes SHALL be reached gradually
-over the next 30 seconds; a larger difference SHALL be applied at once.
+From the first estimate until an estimate lands within 2 minutes of the countdown, and again after
+any larger correction, clients SHALL show the remaining time as approximate: "about", rounded to
+the nearest 5 minutes and never below 5, without seconds.
 
-#### Scenario: Small correction
+#### Scenario: First estimate
 
-- **GIVEN** a countdown showing 8 min 00 s
-- **WHEN** an estimate of 7 min 00 s arrives
-- **THEN** the display never jumps by more than the elapsed time plus 2 s per second, and shows
-  the estimate counted down 30 s later
+- **GIVEN** a cook with no estimate yet
+- **WHEN** a first estimate of 44 min 31 s arrives
+- **THEN** the display shows about 45 min
 
-#### Scenario: Large correction
+#### Scenario: Recorded cook settling
 
-- **GIVEN** a countdown showing 30 min 00 s
-- **WHEN** an estimate of 20 min 00 s arrives
-- **THEN** the display shows 20 min 00 s at once
+- **GIVEN** the estimates of the recorded cook, replayed on the test clock
+- **WHEN** the display is computed after each estimate
+- **THEN** it is approximate from the first estimate, 547 s after setup, until the estimate at
+  739 s, and precise from then on
+
+#### Scenario: Large correction during a precise display
+
+- **GIVEN** a precise display of 20 min 00 s
+- **WHEN** an estimate of 15 min 00 s arrives
+- **THEN** the display shows about 15 min
+
+### Requirement: Smoothed small corrections
+
+During a precise display, an estimate within 2 minutes of the countdown SHALL be reached over the
+next 30 seconds, the display moving faster or slower than the clock and never going up.
+
+#### Scenario: Estimate lower than the countdown
+
+- **GIVEN** a precise display of 8 min 00 s at time T
+- **WHEN** an estimate of 7 min 00 s arrives at T
+- **THEN** the display decreases at every second and shows 6 min 30 s at T + 30 s
+
+#### Scenario: Estimate higher than the countdown
+
+- **GIVEN** a precise display of 5 min 00 s at time T
+- **WHEN** an estimate of 5 min 20 s arrives at T
+- **THEN** the display never goes up and shows 4 min 50 s at T + 30 s
 
 ### Requirement: Estimating
 
@@ -48,14 +72,20 @@ never a number.
 
 ### Requirement: Estimated end time
 
-The core SHALL give the estimated end as a clock time, the current time plus the displayed
-remaining time, for clients that count down to a time.
+During a precise display, the core SHALL give the estimated end as a clock time, the current time
+plus the displayed remaining time; during an approximate display it SHALL give none.
 
 #### Scenario: End time
 
-- **GIVEN** a displayed remaining time of 12 min 00 s at 18:00:00 on the test clock
+- **GIVEN** a precise display of 12 min 00 s at 18:00:00 on the test clock
 - **WHEN** the end time is requested
 - **THEN** it is 18:12:00
+
+#### Scenario: No end time while approximate
+
+- **GIVEN** an approximate display of about 45 min
+- **WHEN** the end time is requested
+- **THEN** none is given
 
 ### Requirement: Target reached
 
@@ -64,6 +94,6 @@ is done.
 
 #### Scenario: Target reached during a countdown
 
-- **GIVEN** a countdown showing 0 min 40 s
+- **GIVEN** a precise display of 0 min 40 s
 - **WHEN** a frame in the target reached state arrives
 - **THEN** the display shows done and no longer counts

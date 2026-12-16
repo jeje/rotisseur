@@ -49,12 +49,14 @@ elapsed cooking time.
 ### Requirement: Declared capabilities
 
 The model SHALL expose which values a probe provides (ambient, target, remaining time, battery,
-signal), so that clients hide what a probe cannot provide instead of showing empty values.
+signal), so that clients hide what a probe cannot provide instead of showing empty values. A
+driver SHALL declare a value only once `docs/PROTOCOL.md` establishes its scale.
 
 #### Scenario: Thermomix Sensor capabilities
 
 - **WHEN** a client asks the Thermomix Sensor driver for its capabilities
-- **THEN** it lists core, ambient, target, remaining time, elapsed time, battery and signal
+- **THEN** it lists core, ambient, target, remaining time, elapsed time and signal, and not the
+  battery, whose scale is still a hypothesis
 
 ### Requirement: Model independent from drivers
 

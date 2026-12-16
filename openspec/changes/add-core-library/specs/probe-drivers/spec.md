@@ -20,7 +20,7 @@ lists supported probes only.
 
 #### Scenario: Unrelated device ignored
 
-- **GIVEN** a recorded advertisement of a device no driver supports
+- **GIVEN** the synthetic advertisement of a device no driver supports
 - **WHEN** the discovery filters are applied
 - **THEN** no driver claims it
 
@@ -44,13 +44,3 @@ match and keep the last good values.
 - **GIVEN** a valid fixture frame with one byte altered
 - **WHEN** it is decoded after a valid frame
 - **THEN** it is rejected and the values of the previous frame remain
-
-### Requirement: One decoder, every client
-
-Every client SHALL decode a given probe with the same implementation, checked against the same
-fixtures.
-
-#### Scenario: Fixture suite on every build
-
-- **WHEN** the fixture suite runs against the app core and against the gateway decoder
-- **THEN** both produce the expected values for every fixture frame

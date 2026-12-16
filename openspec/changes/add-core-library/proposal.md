@@ -11,8 +11,8 @@ builds the shared core they all rely on, starting with the Thermomix Sensor.
 - A brand-free probe model: channels, optional cook status, battery, signal, capabilities.
 - A driver contract: discovery, read-only connection, decoding, damaged-frame rejection.
 - The first driver: Thermomix Sensor, as documented in `docs/PROTOCOL.md`.
-- Cook progress rules shared by every client: countdown between estimates, smoothing of
-  corrections, "estimating" before the first estimate.
+- Cook progress rules shared by every client: "estimating" before the first estimate, an
+  approximate time while estimates settle, then a countdown that smooths small corrections.
 - Tests driven by the golden fixtures in `probes/thermomix-sensor/fixtures/`.
 - The core technology is chosen by a short spike, recorded in `docs/decisions/`.
 

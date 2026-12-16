@@ -25,6 +25,12 @@ cooking to the target.
 - **WHEN** the notification content is built
 - **THEN** it shows "estimating" with the elapsed cooking time
 
+#### Scenario: Estimates still settling
+
+- **GIVEN** fixture frames of a cook right after the charger's first estimate
+- **WHEN** the notification content is built
+- **THEN** it shows the approximate time ("about 45 min") and no countdown to an end time
+
 ### Requirement: Live Update where supported
 
 On Android versions that support promoted ongoing notifications, the app SHALL request promotion

@@ -19,8 +19,9 @@ The driver SHALL recognise the charger by the service it advertises (`docs/PROTO
 
 ### Requirement: Core and ambient temperatures
 
-The driver SHALL decode the core and ambient temperatures from `ProbeTemp` and
-`EstimatorCookStatus` (`docs/PROTOCOL.md` § 4.1 and § 4.2).
+The driver SHALL take the core and ambient temperatures from `EstimatorCookStatus` frames that
+pass their checksum, and from `ProbeTemp` only when the connection delivers no
+`EstimatorCookStatus` frames (`docs/PROTOCOL.md` § 4.1 and § 4.2).
 
 #### Scenario: Frame at rest
 
@@ -28,11 +29,17 @@ The driver SHALL decode the core and ambient temperatures from `ProbeTemp` and
 - **WHEN** it is decoded
 - **THEN** the core is 20.625 °C and the ambient 23.0 °C
 
-#### Scenario: Both characteristics agree
+#### Scenario: Status frames first
 
-- **GIVEN** a `ProbeTemp` frame and an `EstimatorCookStatus` frame recorded within one second
-- **WHEN** both are decoded
-- **THEN** they give the same core and ambient values
+- **GIVEN** the recorded cook, with `ProbeTemp` and `EstimatorCookStatus` frames interleaved
+- **WHEN** it is replayed
+- **THEN** every reported temperature comes from the latest valid `EstimatorCookStatus` frame
+
+#### Scenario: Fallback on ProbeTemp
+
+- **GIVEN** the recorded cook with its `EstimatorCookStatus` frames removed
+- **WHEN** it is replayed
+- **THEN** the core and ambient come from `ProbeTemp`, starting at 5.625 °C and 19.0625 °C
 
 ### Requirement: Cook state mapping
 
@@ -41,20 +48,50 @@ cooking and target reached; any other value SHALL map to unknown.
 
 #### Scenario: Target reached
 
-- **GIVEN** the fixture frame recorded when the target was reached
+- **GIVEN** the first fixture frame recorded in state `06`
 - **WHEN** it is decoded
-- **THEN** the state is target reached and the remaining time is zero
+- **THEN** the state is target reached, the core 65.0 °C and the remaining time zero
 
 ### Requirement: Remaining time from the charger
 
-The driver SHALL report the remaining time computed by the charger, and no estimate while the
-charger reports none.
+The driver SHALL report the remaining time computed by the charger in the cooking and target
+reached states only, and no estimate while the charger reports none.
 
 #### Scenario: Before the first estimate
 
-- **GIVEN** a fixture frame recorded while cooking, before the charger's first estimate
+- **GIVEN** the first fixture frame recorded in state `02`
 - **WHEN** it is decoded
-- **THEN** the remaining time is absent and the elapsed cooking time is present
+- **THEN** the remaining time is absent and the elapsed cooking time is zero
+
+#### Scenario: First estimate
+
+- **GIVEN** the fixture frame recorded 547 s after the cook was set up
+- **WHEN** it is decoded
+- **THEN** the remaining time is 2,671 s
+
+#### Scenario: Idle charger
+
+- **GIVEN** the fixture frame recorded at rest, whose remaining-time field holds zero
+- **WHEN** it is decoded
+- **THEN** no remaining time is reported, so no client shows a finished cook
+
+### Requirement: Elapsed cooking time
+
+The driver SHALL read the elapsed cooking time as a signed number of seconds and report none when
+it is negative (`docs/PROTOCOL.md` § 4.2).
+
+#### Scenario: Time to target
+
+- **GIVEN** the first fixture frame recorded in state `06`
+- **WHEN** it is decoded
+- **THEN** the elapsed cooking time is 1,594 s
+
+#### Scenario: Cook reset after the target
+
+- **GIVEN** the first fixture frame recorded in state `00` after the target, whose elapsed field
+  reads `0xFFFFFF7F`
+- **WHEN** it is decoded
+- **THEN** no elapsed cooking time is reported
 
 ### Requirement: Cook target
 
@@ -63,9 +100,9 @@ The driver SHALL read the target core temperature that the Thermomix wrote to
 
 #### Scenario: Target set on the Thermomix
 
-- **GIVEN** the `EstimatorCookSetup` fixture frame recorded after a 65 °C target was set
-- **WHEN** it is decoded
-- **THEN** the target is 65.0 °C
+- **GIVEN** the `EstimatorCookSetup` fixture frames of the recorded cook
+- **WHEN** they are decoded
+- **THEN** each gives a target of 65.0 °C
 
 ### Requirement: Checksum verified
 
@@ -82,11 +119,10 @@ The driver SHALL verify the checksum of every `EstimatorCookStatus` frame (`docs
 The driver SHALL leave the charger's other connection slot and the Thermomix's cook untouched:
 no write, no bonding.
 
-#### Scenario: Cook driven by a Thermomix
+#### Scenario: Connection script audit
 
-- **GIVEN** the fixture session recorded while a Thermomix drove the cook
-- **WHEN** the driver replays its connection script against it
-- **THEN** it issues no write other than notification subscriptions
+- **WHEN** the test lists every operation in the Thermomix Sensor connection script
+- **THEN** it finds only reads and notification subscriptions, and no bonding request
 
 ### Requirement: Probe docked
 
@@ -95,6 +131,7 @@ The driver SHALL report the probe as docked when the charger signals it (`docs/P
 
 #### Scenario: End of a cook
 
-- **GIVEN** the fixture sequence recorded when the probe went back into its charger
+- **GIVEN** the end of the recorded cook: the docking report, then the charger's disconnection
+  about 5.5 s later
 - **WHEN** it is replayed
-- **THEN** the driver reports the probe as docked before the link closes, and raises no error
+- **THEN** the driver reports the probe as docked before the disconnection, and raises no error

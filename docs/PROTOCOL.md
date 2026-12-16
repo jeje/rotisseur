@@ -16,7 +16,7 @@
 | The probe talks to the **charger**, which relays to the TM or the phone | established | Vorwerk FAQ ("the charger acts as a repeater") and what the charger exposes (`M+Battery`, `ChargerTemp`, `ProbeRssi`) |
 | Only the charger is visible over BLE (name "TM Sensor") when the probe is out and the charger is next to it | established | scan 2 |
 | Probe docked and charger lid closed: nothing advertises | established | scan 1 |
-| When the probe goes back into the charger, the charger reports it, then drops the link **≈ 6 s** later | established | first analysis and TM7 cook, both times |
+| When the probe goes back into the charger, the charger reports it, then drops the link **≈ 5.5 s** later | established | first analysis and TM7 cook, both times |
 | **The charger accepts 2 centrals at once**: a TM7 driving a Sensor cook and a second client, both receiving notifications | **established** | TM7 cook: Mac connected while the TM7 was connected, 28 min without a drop |
 | The charger still advertises while one central (the TM7) is connected | established | the Mac found and connected to it during the TM7 cook |
 | Link through a closed oven door, charger < 1 m from the oven | established: −88 to −51 dBm on the probe → charger link, no drop in 28 min | TM7 cook |
@@ -128,9 +128,9 @@ calibrated against a reference thermometer.
 | 4-5 | i16, 1/32 °C | **ambient**, identical to `ProbeTemp` word 5 | established |
 | 6-7 | i16, 1/32 °C? | 0 at rest and in state 01; in state 02 a core-like value a few 1/32 °C below bytes 8-9; froze at 64.6 °C when the target was reached | hypothesis: smoothed or predicted core |
 | 8-9 | i16, 1/32 °C? | 0 at rest; 372 (11.6 °C) in state 01; in state 02 tracks the current core | hypothesis: estimator's core input |
-| 10-13 | u32, seconds | **estimated remaining time**; `0xFFFFFFFF` = no estimate yet; 0 once the target is reached | **established**: matched the TM7 screen three times (45, 40, 16 min) |
+| 10-13 | u32, seconds | **estimated remaining time**; `0xFFFFFFFF` = no estimate yet; 0 once the target is reached, and 0 in state `00` (at rest or after a cook), which means none | **established**: matched the TM7 screen three times (45, 40, 16 min) |
 | 14-17 | u32 | `0xFFFFFFFF` before the first estimate, then 0 for the whole fish cook | hypothesis: resting time (none for fish) |
-| 18-21 | u32, seconds | **time since state 02 began**; `0xFFFFFFFF` before | established |
+| 18-21 | i32, seconds | **time since state 02 began**; negative means none: `0xFFFFFFFF` (−1) before state 02, `0xFFFFFF7F` (−129) after the cook was reset | established. Hypothesis: computed as time since setup minus the setup-to-cooking delay (129 s in this cook), so it goes negative when the setup counter resets |
 | 22-25 | u32, seconds | **time since the cook was set up** (state 01); `00000000` at rest | established |
 | 26 | u8 | `0x50` = 80 throughout | hypothesis: probe battery % |
 | 27 | u8 | `0x50` = 80 throughout | hypothesis: charger battery % |
@@ -142,7 +142,8 @@ Real frame at rest: `0000 9402 e002 000000000000000000000000 ffffffff 00000000 5
 
 **The remaining-time estimate is computed by the charger, not by the TM7.** The TM7 displays it:
 its "no time estimate" matched the `0xFFFFFFFF` value, and its 45, 40 and 16 min matched the
-field rounded down to the minute. Behaviour seen during the TM7 cook:
+field (2,671, 2,382 and 960 s) rounded to the nearest or upper minute; three readings cannot tell
+which. Behaviour seen during the TM7 cook:
 
 - **First estimate** 7 min after state 02 began, with the core at 13 °C.
 - **Recomputed every 32 s** (median; between 32 and 58 s), not counted down in between.
@@ -169,7 +170,8 @@ drops when a hand covers the ceramic end (the antenna is probably there).
 ### 4.5 Docking the probe — established
 
 `M+Battery` `50000f` → `500080` → `500085`, `StatusCmd` notifies `01`, then the charger
-disconnects about 6 s later.
+disconnects: about 5.5 s after `500080` and 4 s after `StatusCmd`, in both sessions (the bench
+logs disconnections to the second).
 
 ### 4.6 `ProbeInfo`
 
