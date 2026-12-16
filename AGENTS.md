@@ -14,7 +14,7 @@ read-only; [`docs/PROTOCOL.md`](docs/PROTOCOL.md) holds what is established and 
 | --- | --- | --- |
 | `docs/` | Protocol, research logs, roadmap, decisions, workflow | active |
 | `openspec/` | What Rotisseur must do: specs, and changes under review | active |
-| `probes/` | Probe descriptions and golden fixtures, the source of truth for every decoder | active |
+| `probes/` | Golden fixtures that every decoder is tested against, one folder per probe | active |
 | `tools/ble-lab/` | Mac bench: read-only Bluetooth agent driven over JSON (Python, Swift) | active |
 | `core/`, `android/`, `esphome/`, `macos/` | Shared core, app, gateway component, Mac app | roadmap stages 2-6 |
 
