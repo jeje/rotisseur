@@ -37,6 +37,10 @@ within minutes. Deleting it later does not unpublish it.
   addresses, e-mail addresses other than noreply);
 - `gitleaks` on the staged changes.
 
+A pre-push hook refuses direct pushes to `main`: changes reach it through a pull request. GitHub
+cannot protect `main` while the repository is private on a free plan; the hook stands in until
+publication.
+
 CI runs the same checks on the whole tree, and `gitleaks` on the whole history.
 
 ### Your private denylist
