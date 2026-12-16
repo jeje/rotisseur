@@ -43,12 +43,12 @@ left: either one phone in direct mode, or the gateway for everyone.
 
 | Path | Contents |
 | --- | --- |
-| `probes/` | Probe descriptions and golden fixtures: the single source of truth for every decoder |
+| `probes/` | Golden fixtures that every decoder is tested against, one folder per probe |
 | `core/` | Shared core: brand-free model, drivers, sources, estimator |
 | `android/` | The Android app |
 | `esphome/components/rotisseur/` | Generic ESPHome gateway component |
 | `macos/` | Menu bar app and widget |
-| `tools/` | Reverse-engineering bench, code generators |
+| `tools/` | Reverse-engineering bench |
 | `docs/` | Protocol, research logs, roadmap, UX, release |
 
 One repository: the app, the gateway and the docs share the same specs and fixtures, and
@@ -82,13 +82,10 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 
 ## Stage 2 — Core library
 
-- Opens with a short spike that decides the core technology, recorded in `docs/decisions/`:
-  - **Rust core**: one implementation, exposed to Kotlin and Swift through UniFFI, and to the
-    ESPHome component as a C library. Classic ESP32 and ESP32-S3 chips (Xtensa) need Espressif's
-    Rust toolchain, so the component would ship prebuilt libraries per chip family.
-  - **Kotlin Multiplatform core**, with the ESPHome C++ decoder generated from `probes/`.
-  - Decision criteria: one fixture-checked implementation, ease of use of the ESPHome component
-    for other users, build complexity in CI.
+- Opens with a short spike that decided the core technology: a **Rust core**, exposed to Kotlin
+  through UniFFI and to the ESPHome component as a C library prebuilt per chip family. The other
+  option was Kotlin Multiplatform with a generated C++ decoder. See
+  [`docs/decisions/0002-core-technology.md`](decisions/0002-core-technology.md).
 - Brand-free model: a device has channels (core, ambient, food probe, oven air), an optional cook
   status (state, target, remaining and elapsed time), battery and signal, and declared capabilities.
 - Driver interface: discovery filter, connection script, frame decoding, capabilities.

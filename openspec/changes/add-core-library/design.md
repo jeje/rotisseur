@@ -35,6 +35,8 @@ sessions for both options together; its code is thrown away once the choice is r
 Criteria: one fixture-checked implementation; ease of use of the ESPHome component for other
 people; build complexity in CI.
 
+Decided: **Rust core**, recorded in `docs/decisions/0002-core-technology.md`.
+
 ### Fixtures
 
 `probes/<probe>/fixtures/` holds:
