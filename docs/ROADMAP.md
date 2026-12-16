@@ -61,7 +61,7 @@ ESPHome loads `esphome/components/` from a git repository natively
 - Coexistence with a TM7, target, cook state, remaining time computed by the charger.
 - Exit check met: [`PROTOCOL.md`](PROTOCOL.md) version 0.2, two research logs.
 
-## Stage 1 — Repository foundation
+## Stage 1 — Repository foundation ✅
 
 Practices and their origin: [`decisions/0001-repository-practices.md`](decisions/0001-repository-practices.md).
 
@@ -77,7 +77,8 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   shellcheck, OpenSpec validation. A pre-commit hook runs gitleaks and the hygiene check, with a
   private personal-data denylist kept outside the repository.
 - `probes/thermomix-sensor/fixtures/`: anonymized frames extracted from the two recorded sessions.
-- Exit check: CI green on `main`; the denylist check passes on the whole history.
+- Exit check: CI green on `main`; the denylist check passes on the whole history. Met on
+  2026-12-16 with the fixtures merged.
 
 ## Stage 2 — Core library
 

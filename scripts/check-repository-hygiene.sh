@@ -29,6 +29,10 @@ excluded_pathspecs=(':!.agents/' ':!.claude/')
 
 is_forbidden_path() {
   case "$1" in
+    # Reviewed fixtures are the only recordings allowed in the repository.
+    probes/*/fixtures/*.jsonl) return 1 ;;
+  esac
+  case "$1" in
     captures | captures/* | */captures/* | .local | .local/*) return 0 ;;
     *.pcap | *.pcapng | *.btsnoop | *.jsonl | *.log) return 0 ;;
     .env | .env.* | */.env | */.env.* | secrets.* | */secrets.* | *.secret) return 0 ;;
