@@ -23,7 +23,8 @@ gateway runs on ESP32 boards, including classic ESP32 chips (Xtensa) with 520 KB
 ### Core technology: decided by a spike
 
 The change opens with a spike that builds the Thermomix Sensor decoder both ways and records the
-choice in `docs/decisions/0002-core-technology.md`:
+choice in `docs/decisions/0002-core-technology.md`. The spike is time-boxed to two working
+sessions for both options together; its code is thrown away once the choice is recorded.
 
 - **Rust core**: exposed to Kotlin and Swift through UniFFI, and to the ESPHome component as a C
   library. Xtensa chips need Espressif's Rust toolchain, so the component would ship prebuilt
