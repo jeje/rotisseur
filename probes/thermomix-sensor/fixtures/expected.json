@@ -1,0 +1,161 @@
+{
+  "note": "Expected values for key frames, from the rules of docs/PROTOCOL.md. On the Thermomix screen, the first estimate (2,671 s) showed as 45 min (docs/research/2026-12-16-tm7-cook.md).",
+  "frames": [
+    {
+      "file": "2026-12-16-desk.jsonl",
+      "t": 1064.247,
+      "char": "EstimatorCookStatus",
+      "hex": "00009402e002000000000000000000000000ffffffff000000005050d75886",
+      "expect": {
+        "state": "idle",
+        "core_c": 20.625,
+        "ambient_c": 23.0,
+        "remaining_s": null,
+        "cooking_elapsed_s": null,
+        "since_setup_s": 0,
+        "signal_dbm": -41,
+        "checksum_ok": true
+      },
+      "why": "At rest: the charger sends a zero remaining time, which means none outside a cook."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 36.428,
+      "char": "EstimatorCookStatus",
+      "hex": "0001b400620200007401ffffffffffffffffffffffff240000005050be10b9",
+      "expect": {
+        "state": "target set",
+        "core_c": 5.625,
+        "ambient_c": 19.0625,
+        "remaining_s": null,
+        "cooking_elapsed_s": null,
+        "since_setup_s": 36,
+        "signal_dbm": -66,
+        "checksum_ok": true
+      },
+      "why": "Target set on the Thermomix, probe not yet in the heat."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 129.161,
+      "char": "EstimatorCookStatus",
+      "hex": "0002a80002050000a800ffffffffffffffff00000000810000005050b8ee9f",
+      "expect": {
+        "state": "cooking",
+        "core_c": 5.25,
+        "ambient_c": 40.0625,
+        "remaining_s": null,
+        "cooking_elapsed_s": 0,
+        "since_setup_s": 129,
+        "signal_dbm": -72,
+        "checksum_ok": true
+      },
+      "why": "Cooking has started; no estimate yet."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 547.215,
+      "char": "EstimatorCookStatus",
+      "hex": "0002a801dc0f9e01a8016f0a000000000000a2010000230200005050b898a8",
+      "expect": {
+        "state": "cooking",
+        "core_c": 13.25,
+        "ambient_c": 126.875,
+        "remaining_s": 2671,
+        "cooking_elapsed_s": 418,
+        "since_setup_s": 547,
+        "signal_dbm": -72,
+        "checksum_ok": true
+      },
+      "why": "First estimate of the charger."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 1723.583,
+      "char": "EstimatorCookStatus",
+      "hex": "0006200854161408200800000000000000003a060000bb0600005050ba6e52",
+      "expect": {
+        "state": "target reached",
+        "core_c": 65.0,
+        "ambient_c": 178.625,
+        "remaining_s": 0,
+        "cooking_elapsed_s": 1594,
+        "since_setup_s": 1723,
+        "signal_dbm": -70,
+        "checksum_ok": true
+      },
+      "why": "Target reached; the cooking time stops counting at the target."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 1887.353,
+      "char": "EstimatorCookStatus",
+      "hex": "00007804520e4405ba0800000000000000007fffffff000000005050b91fcc",
+      "expect": {
+        "state": "idle",
+        "core_c": 35.75,
+        "ambient_c": 114.5625,
+        "remaining_s": null,
+        "cooking_elapsed_s": null,
+        "since_setup_s": 0,
+        "signal_dbm": -71,
+        "checksum_ok": true
+      },
+      "why": "Cook reset after the target: the elapsed field reads 0xFFFFFF7F (-129 as a signed value), which means none."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 129.161,
+      "char": "EstimatorCookSetup",
+      "hex": "02200800000000",
+      "expect": {
+        "state_raw": 2,
+        "target_c": 65.0
+      },
+      "why": "Cook setup written by the Thermomix (target 65 °C)."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 1723.582,
+      "char": "EstimatorCookSetup",
+      "hex": "06200800000000",
+      "expect": {
+        "state_raw": 6,
+        "target_c": 65.0
+      },
+      "why": "Cook setup written by the Thermomix (target 65 °C)."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 1887.353,
+      "char": "EstimatorCookSetup",
+      "hex": "00200800000000",
+      "expect": {
+        "state_raw": 0,
+        "target_c": 65.0
+      },
+      "why": "Cook setup written by the Thermomix (target 65 °C)."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 35.11,
+      "char": "ProbeTemp",
+      "hex": "b40000fc00fc00fc00fc6202",
+      "expect": {
+        "core_c": 5.625,
+        "ambient_c": 19.0625
+      },
+      "why": "First ProbeTemp of the cook; words 1-4 are empty slots."
+    },
+    {
+      "file": "2026-12-16-tm7-cook.jsonl",
+      "t": 2734.35,
+      "char": "M+Battery",
+      "hex": "500080",
+      "expect": {
+        "probe": "docked"
+      },
+      "why": "Probe back in its charger; the charger disconnects about 5.5 s later."
+    }
+  ]
+}

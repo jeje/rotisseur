@@ -1,0 +1,10 @@
+{
+  "name": "Unrelated Device",
+  "service_uuids": [
+    "0000180f-0000-1000-8000-00805f9b34fb"
+  ],
+  "manufacturer_data": {
+    "0xFFFF": "0102"
+  },
+  "note": "Synthetic, not recorded: an unrelated device advertising the standard Battery service. 0xFFFF is the company identifier the Bluetooth SIG reserves for tests."
+}

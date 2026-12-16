@@ -14,6 +14,8 @@ Rotisseur reads the probe over Bluetooth Low Energy, through its charger, which 
 | --- | --- |
 | Read protocol: core, ambient, signal strength, CRC | ✅ established on 2026-12-16, read-only ([`docs/PROTOCOL.md`](docs/PROTOCOL.md)) |
 | Coexistence with the TM7, target, cook state, remaining time | ✅ established on 2026-12-16 during a real TM7 cook |
+| Repository foundation: checks, CI, golden fixtures | ✅ 2026-12-16 |
+| Shared core (stage 2), specified in `openspec/changes/add-core-library/` | 🔲 next |
 | Android app | 🔲 not started |
 | iOS app | 🔲 later, needs a contributor with an iPhone |
 
@@ -27,7 +29,7 @@ Rotisseur reads the probe over Bluetooth Low Energy, through its charger, which 
 | `docs/decisions/` | Why each lasting technical choice was made |
 | `CONTEXT.md` | Glossary: one meaning per word |
 | `openspec/` | What Rotisseur must do: specs, and changes under review |
-| `probes/` | Probe descriptions and golden fixtures (stage 1) |
+| `probes/` | Golden fixtures: recorded frames every decoder is tested against |
 | `tools/ble-lab/` | Mac test bench: read-only BLE agent driven over JSON |
 
 Contributing, for people and coding agents: [`AGENTS.md`](AGENTS.md),
