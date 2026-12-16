@@ -96,7 +96,7 @@ checks them again when stage 3 begins.
 
 | Stage | Practices |
 | --- | --- |
-| 1 (done) | Hygiene script, pre-commit hook, noreply e-mail, private denylist, gitleaks; `just setup` and `just check`; CI with one CI gate, pinned actions, read-only token, timeouts; Dependabot for actions; squash merge only, branch deleted on merge; Conventional Commits; `AGENTS.md`, `CLAUDE.md`, `docs/WORKFLOW.md`, `docs/commit-hygiene.md`, `CONTEXT.md`; pull request template, issue forms, `CODEOWNERS`, `NOTICE`, licence |
+| 1 (done) | Hygiene script, pre-commit hook, pre-push hook refusing direct pushes to `main`, noreply e-mail, private denylist, gitleaks; `just setup` and `just check`; CI with one CI gate, pinned actions, read-only token, timeouts; Actions limited to GitHub's own and `jdx/mise-action`, SHA pinning required by GitHub; Dependabot for actions, Dependabot alerts and security updates; squash merge only, branch deleted on merge; Conventional Commits; `AGENTS.md`, `CLAUDE.md`, `docs/WORKFLOW.md`, `docs/commit-hygiene.md`, `CONTEXT.md`; pull request template, issue forms, `CODEOWNERS`, `NOTICE`, licence |
 | 2 | `docs/ARCHITECTURE.md`, with the core technology decision; `docs/ci.md` once CI has more than one job; `just core-test` |
 | 3 | `docs/UX.md`, `docs/RELEASE.md`, `CHANGELOG.md`, version tags, sideload APK releases, Dependabot for Gradle; `just android-check` |
 | 4 | `just esphome-check` |

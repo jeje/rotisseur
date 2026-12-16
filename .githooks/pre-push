@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Rotisseur pre-push guard. Enabled by `just setup` (git config core.hooksPath .githooks).
+#
+# Changes reach main through a pull request (docs/WORKFLOW.md). GitHub cannot protect main while
+# the repository is private on a free plan, so this hook refuses direct pushes to it until the
+# branch is protected at publication (roadmap stage 7). Pull requests are merged on GitHub, which
+# this hook does not see.
+set -euo pipefail
+
+# Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
+while read -r _ _ remote_ref _; do
+  if [[ "$remote_ref" == "refs/heads/main" ]]; then
+    echo "pre-push: direct pushes to main are refused; open a pull request (docs/WORKFLOW.md)." >&2
+    exit 1
+  fi
+done
