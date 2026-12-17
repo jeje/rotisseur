@@ -172,6 +172,22 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - iOS left to a contributor with an iPhone: the core is already multiplatform, and the fixtures
   define the expected behaviour.
 
+## Later — Probes brought by other people
+
+An idea kept for after stage 7, once both probe families work in the app and the gateway and the
+repository is public. Someone who owns an unsupported probe, not necessarily a developer, gives
+everything needed to write its driver, without sending personal data.
+
+- A guide to what to record with nRF Connect for Mobile: the advertising packet and the scan
+  response apart, from a passive and an active scan; the address type; the GATT table; the
+  notifications during a cook, next to what the vendor app shows. It says what to mask before
+  sending anything: address, serial number, names.
+- A survey command on the Bluetooth bench (`tools/ble-lab`): read-only, output in the fixture
+  format, identifiers masked.
+- A survey mode for an ESP32 running ESPHome: advertising packets from a passive scan, then the
+  GATT table.
+- Much later, a survey screen in the Android app, read-only, exporting a masked report.
+
 ## Protocol follow-ups (any time)
 
 - A meat cook: states `03`-`05`, resting time.
