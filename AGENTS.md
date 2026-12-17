@@ -15,10 +15,13 @@ read-only; [`docs/PROTOCOL.md`](docs/PROTOCOL.md) holds what is established and 
 | `docs/` | Protocol, research logs, roadmap, decisions, workflow | active |
 | `openspec/` | What Rotisseur must do: specs, and changes under review | active |
 | `probes/` | Golden fixtures that every decoder is tested against, one folder per probe | active |
+| `core/` | Shared core in Rust: model, driver contract, drivers, cook progress | active |
 | `tools/ble-lab/` | Mac bench: read-only Bluetooth agent driven over JSON (Python, Swift) | active |
-| `core/`, `android/`, `esphome/`, `macos/` | Shared core, app, gateway component, Mac app | roadmap stages 2-6 |
+| `android/`, `esphome/`, `macos/` | App, gateway component, Mac app | roadmap stages 3-6 |
 
 Tool versions are pinned in `mise.toml`; `just setup` installs them and enables the git hooks.
+Rust is pinned in `core/rust-toolchain.toml`, which rustup reads; `just setup` installs it through
+rustup, and stops with a hint when rustup is missing.
 
 ## Hard rules
 
@@ -41,6 +44,8 @@ Tool versions are pinned in `mise.toml`; `just setup` installs them and enables 
 
 - Read the documents the "read when" table points to for your topic.
 - Behaviour change: find or propose the OpenSpec change first (`openspec list`).
+- Before writing a type, a format or an algorithm by hand, look for an established crate
+  ([`docs/RUST.md`](docs/RUST.md)).
 - Protocol claim: say whether it is established or a hypothesis, with its evidence.
 
 ## Read when
@@ -51,6 +56,8 @@ Tool versions are pinned in `mise.toml`; `just setup` installs them and enables 
 | Decode, display or document a probe value | `docs/PROTOCOL.md`, then `docs/research/` for evidence |
 | Pick what to work on next | `docs/ROADMAP.md` |
 | Question a technical choice | `docs/decisions/` |
+| Change the core | `docs/ARCHITECTURE.md` |
+| Write or review Rust code | `docs/RUST.md` |
 | Change what Rotisseur does | `openspec/specs/`, `openspec/changes/` |
 | Commit anything | `docs/commit-hygiene.md` |
 | Split work between agents | `docs/WORKFLOW.md` |
@@ -65,7 +72,10 @@ Tool versions are pinned in `mise.toml`; `just setup` installs them and enables 
 ## Verify
 
 ```bash
-just check   # hygiene, typos, Markdown, links, EditorConfig, workflows, shell, OpenSpec, secrets
+just check       # hygiene, typos, Markdown, links, EditorConfig, workflows, shell, OpenSpec,
+                 # secrets, and the core
+just core-test   # the core alone: format, lints, tests on every fixture, docs, dependency
+                 # licences and sources, build without std
 ```
 
 CI runs the same `just check`; its single required check is **CI gate**.

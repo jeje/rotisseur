@@ -1,0 +1,20 @@
+[package]
+name = "rotisseur-cook-progress"
+description = "How a remaining-time estimate becomes what a person sees, the same on every client."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rotisseur-model.workspace = true
+
+[dev-dependencies]
+rotisseur-testkit.workspace = true
+rotisseur-driver.workspace = true
+rotisseur-thermomix-sensor.workspace = true
+
+[lints]
+workspace = true

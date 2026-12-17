@@ -1,0 +1,85 @@
+# Architecture
+
+How the code of Rotisseur fits together. Why it is built this way:
+[`decisions/0002-core-technology.md`](decisions/0002-core-technology.md).
+
+## The shared core
+
+One Rust workspace in `core/` holds everything that must give the same values on every client:
+decoding the probes and turning estimates into a displayed time. The Android app reaches it
+through UniFFI (stage 3), the ESPHome gateway through a C library prebuilt per chip family
+(stage 4).
+
+```mermaid
+flowchart BT
+  model["rotisseur-model<br/>channels, cook status, capabilities"]
+  driver["rotisseur-driver<br/>the driver contract"]
+  thermomix["rotisseur-thermomix-sensor<br/>a driver"]
+  progress["rotisseur-cook-progress<br/>approximate, precise, done"]
+  core["rotisseur-core<br/>every driver, for clients"]
+
+  driver --> model
+  thermomix --> driver
+  thermomix --> model
+  progress --> model
+  core --> model
+  core --> driver
+  core --> thermomix
+  core --> progress
+```
+
+| Crate | Path | Role |
+| --- | --- | --- |
+| `rotisseur-model` | `core/model/` | Brand-free description of a probe: a snapshot of its channels, cook status, battery, signal and docking, and its capabilities |
+| `rotisseur-driver` | `core/driver/` | The contract every driver fulfils: discovery filter, connection script, sessions that turn frames into a snapshot |
+| `rotisseur-thermomix-sensor` | `core/drivers/thermomix-sensor/` | Thermomix Sensor driver, following [`PROTOCOL.md`](PROTOCOL.md) |
+| `rotisseur-cook-progress` | `core/cook-progress/` | What a person sees of the remaining time: estimating, about N min, a smoothed countdown, done |
+| `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, and the entry point of the future bindings |
+| `rotisseur-testkit` | `core/testkit/` | Test support: reads `probes/<probe>/fixtures/` |
+
+## Rules
+
+- **No driver in the shared crates.** Only `rotisseur-core` depends on drivers,
+  `rotisseur-testkit` and dev-dependencies excepted. An architecture test
+  (`core/model/tests/architecture.rs`) fails otherwise: adding a probe never changes the model,
+  the contract or the cook progress rules.
+- **No standard library, no heap.** Every crate but the test kit runs on an ESP32 unchanged:
+  `just core-test` builds `rotisseur-core` for a RISC-V microcontroller to prove it.
+- **No clock of its own.** Every function takes the time it runs at, so tests drive a
+  deterministic clock. Clients pass a monotonic clock, never the wall clock, which can be set
+  during a cook; they turn a time into a time of day only to show it.
+- **Read-only towards probes.** A connection script holds reads and subscriptions only: the
+  contract can express neither a write nor bonding. A probe that requires a write brings it into
+  the contract, with the section of `PROTOCOL.md` that documents it.
+- **Tests at contract boundaries**: a session fed with recorded frames, the cook progress fed
+  with statuses on a test clock. One test per spec scenario, named after it.
+- **Rust rules** in [`RUST.md`](RUST.md): established crates before code written by hand, typed
+  errors, no panic in library code. Its dependencies and why: [`decisions/0003-rust-dependencies.md`](decisions/0003-rust-dependencies.md).
+
+## Adding a probe
+
+1. Document its protocol and add reviewed fixtures under `probes/<probe>/fixtures/`.
+2. Add a crate under `core/drivers/<probe>/` that implements `Driver`, which opens its
+   `Session`, and `Session`. Its service and characteristic UUIDs are constants written with
+   `uuid!`, re-exported by `rotisseur-driver`.
+3. In `core/rotisseur/src/lib.rs`, add a variant to `AnyDriver` and `AnySession`, and list it in
+   `DRIVERS`.
+
+The second probe also brings what the core's design left for when there are two
+([`design.md`](../openspec/changes/archive/2026-12-17-add-core-library/design.md), sections
+"Drivers behind one type" and "Risks / Trade-offs"):
+
+- a `macro_rules!` that lists each driver once generates `AnyDriver`, `AnySession` and `DRIVERS`,
+  in place of step 3;
+- the test helpers that depend only on the contract move to `rotisseur-testkit`;
+- the `probe-drivers` tests take a table that gives each probe its own fixtures, and the cook
+  progress replay goes through the test kit.
+
+## Checks
+
+```bash
+just core-test   # format, lints, tests on every fixture, docs, dependency licences and
+                 # sources, build without the standard library
+```
+
+`just check` runs it too, locally and in CI.

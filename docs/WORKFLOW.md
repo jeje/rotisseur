@@ -21,7 +21,9 @@ with scenarios), an optional design and a task list.
 2. **Review**: the maintainer reads the proposal and the scenarios before any code is written.
 3. **Apply**: implement the tasks; each scenario becomes a test on fixtures or a deterministic
    clock.
-4. **Archive**: once merged, `openspec archive <name>` moves the deltas into `openspec/specs/`.
+4. **Archive**: last commit of the implementation pull request, once the tasks are done:
+   `openspec archive <name>` moves the deltas into `openspec/specs/`, so `main` gets the code and
+   its specs in the same squash.
 
 `openspec validate --all --strict` runs in `just check`. The device protocol stays in
 `docs/PROTOCOL.md`: specs refer to it, they never restate it.

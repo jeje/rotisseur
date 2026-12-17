@@ -3,10 +3,10 @@
 **Status:** accepted, 2026-12-16.
 
 **Context:** roadmap stage 2 opens with a spike that builds the Thermomix Sensor decoder in two
-ways and keeps one (`openspec/changes/add-core-library/design.md`). The options are a **Rust core**
-and a **Kotlin Multiplatform core** with a C++ decoder for ESPHome generated from a probe
-description. The criteria are one fixture-checked implementation, ease of use of the ESPHome
-component for other people, and build complexity in CI.
+ways and keeps one (`openspec/changes/archive/2026-12-17-add-core-library/design.md`). The
+options are a **Rust core** and a **Kotlin Multiplatform core** with a C++ decoder for ESPHome
+generated from a probe description. The criteria are one fixture-checked implementation, ease of
+use of the ESPHome component for other people, and build complexity in CI.
 
 ## Decision
 

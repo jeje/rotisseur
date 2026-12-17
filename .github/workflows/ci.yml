@@ -17,7 +17,7 @@ jobs:
   repository:
     name: Repository checks
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20 # the first Rust toolchain download and core build take a few minutes
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

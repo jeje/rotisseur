@@ -132,9 +132,9 @@
       "hex": "00200800000000",
       "expect": {
         "state_raw": 0,
-        "target_c": 65.0
+        "target_c": null
       },
-      "why": "Cook setup written by the Thermomix (target 65 °C)."
+      "why": "Cook ended: bytes 1-2 keep the last target (65 °C), which no longer applies in the idle state."
     },
     {
       "file": "2026-12-16-tm7-cook.jsonl",

@@ -60,7 +60,9 @@ keeps the fixtures and a README pointing to it.
 ### Cook progress lives in the core
 
 Countdown, smoothing and end time are computed once in the core, so the app notification, the
-gateway outputs and the Mac show the same time.
+gateway outputs and the Mac show the same time. They run on a monotonic clock the client passes:
+a wall clock can be set or synchronised during a cook, and would freeze or empty the countdown.
+Clients turn the end into a time of day only to show it.
 
 The display has two modes. Replaying the recorded cook showed why: the charger's first estimates
 are pessimistic (the first one by 25 minutes) and drop by 2 to 4 minutes every 32 seconds for the
@@ -68,6 +70,17 @@ first 3 minutes; after that, corrections stay under 2 minutes. An approximate mo
 min") avoids false precision while estimates settle; the precise mode then smooths the small
 corrections. Smoothing the large ones instead would make the countdown run up to 9 times faster
 than the clock.
+
+### Drivers behind one type: written out while there is one driver
+
+`rotisseur-core` puts every driver behind `AnyDriver` and `AnySession`, two enums matched in each
+method of the contract. No macro generates them while there is one driver: it would save no line
+and would hide the dispatch. With the second driver, a `macro_rules!` that lists each driver once
+generates both enums, their implementations and `DRIVERS`.
+
+Decoding tests stay plain functions, one `#[test]` per spec scenario. Helpers that depend only on
+the contract (replay a recording into a session, decode one frame, read the snapshot) move to
+`rotisseur-testkit` with the second driver, when two drivers show what they share.
 
 ## Risks / Trade-offs
 
@@ -78,3 +91,15 @@ than the clock.
   frames join the fixtures as they come.
 - [The 2-minute and 5-minute thresholds rest on one cook] → replay every new recorded cook through
   the display rules, and revisit the thresholds in a later change if they misbehave.
+- [The thresholds, the 30-second smoothing and the rule that tells a new estimate rest on one
+  probe's estimator: one estimate every 32 s, repeated every second] → revisit them at stage 5,
+  when the core's own estimator becomes a second source of estimates. Whatever depends on the
+  source then moves out of the shared rules. With one source, any such split would be a guess.
+- [An estimate recomputed to the same value cannot be told from a repeated status, as the probe
+  repeats its estimate every second] → the display keeps counting down; when it falls behind, the
+  next differing estimate brings it back, within 32 to 58 seconds in the recorded cook. A status
+  that tells recomputations apart would need a protocol finding first.
+- [The `probe-drivers` tests read the Thermomix Sensor's fixtures only, and `corrupted_frame`
+  feeds them to every driver in `DRIVERS`; the cook progress replay opens a Thermomix Sensor
+  session directly] → with the second driver, a table gives each probe its own fixtures, and the
+  replay goes through the test kit.

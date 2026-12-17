@@ -25,3 +25,30 @@ fi
 
 scripts/check-repository-hygiene.sh --staged
 run gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+
+# Rust formatting, when the commit touches the core (rules in docs/RUST.md). It checks the staged
+# files, copied out of the index, from their core/ folder so that rustup takes the pinned toolchain.
+if ! git diff --cached --quiet --diff-filter=ACMR -- core/; then
+  # rustup does not come from mise, and GUI clients may not have rustup.rs's folder on PATH.
+  PATH="$PATH:${CARGO_HOME:-$HOME/.cargo}/bin"
+  if ! command -v rustup >/dev/null 2>&1; then
+    echo "pre-commit: rustup not found. Install it from https://rustup.rs, then run 'just setup'." >&2
+    exit 1
+  fi
+  staged="$(mktemp -d)"
+  trap 'rm -rf "$staged"' EXIT
+  git ls-files -z -- core/ | xargs -0 git checkout-index --prefix="$staged/" --
+  # Through rustup, so that another cargo on PATH (Homebrew, a distribution) or RUSTUP_TOOLCHAIN
+  # cannot bypass core/rust-toolchain.toml.
+  (
+    cd "$staged/core"
+    unset RUSTUP_TOOLCHAIN
+    # Installs the pinned toolchain when a pull has just changed it, as a plain cargo would.
+    if ! rustup --quiet toolchain install --no-self-update; then
+      echo "pre-commit: could not install core/rust-toolchain.toml; it takes rustup 1.28 or later." >&2
+      exit 1
+    fi
+    toolchain="$(rustup show active-toolchain)"
+    rustup run "${toolchain%% *}" cargo fmt --all --check
+  )
+fi
