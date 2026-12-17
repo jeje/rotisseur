@@ -17,6 +17,32 @@ checked against the same fixtures.
 - **WHEN** the fixture suite runs against the gateway decoder
 - **THEN** it produces the values expected for every fixture frame
 
+### Requirement: Follows the claimed device from passive scans
+
+The component SHALL hand each advertising packet the board receives to the core and follow the
+device a driver claims, without needing a scan response, so that it works next to Bluetooth
+proxies scanning passively. When the configuration names a device address, it SHALL follow only
+that device.
+
+#### Scenario: Advertising packet alone
+
+- **GIVEN** the recorded advertising packet of a supported probe, without its scan response
+- **WHEN** it reaches the component
+- **THEN** the component connects to that device with the driver that claims it
+
+#### Scenario: Unrelated devices
+
+- **GIVEN** the synthetic advertisement of a device no driver supports
+- **WHEN** it reaches the component
+- **THEN** the component does not connect
+
+#### Scenario: Configured address
+
+- **GIVEN** a configuration naming one device address, and the recorded advertising packet of a
+  supported probe received from that address and from a second, synthetic address
+- **WHEN** both packets reach the component
+- **THEN** it follows only the device at the configured address
+
 ### Requirement: Read-only link
 
 The component SHALL only read characteristics and subscribe to notifications, and SHALL never

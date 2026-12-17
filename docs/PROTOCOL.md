@@ -1,11 +1,14 @@
 # Thermomix® Sensor BLE protocol
 
-> **Version 0.2, 2026-12-16.** Everything was observed **read-only** (no characteristic write)
-> from a Mac with `bleak`. Hardware: TSNP probe, firmware "1.3.17_5"; TSNC charger,
-> firmware "03|00.01.05.02", hardware "01|00"; Thermomix TM7 as the other central.
+> **Version 0.3, 2026-12-17.** Everything was observed **read-only** (no characteristic write)
+> from a Mac with `bleak`, and the advertising also from ESPHome Bluetooth proxies. Hardware:
+> TSNP probe, firmware "1.3.17_5"; TSNC charger, firmware "03|00.01.05.02", hardware "01|00";
+> Thermomix TM7 as the other central.
 > Evidence: [`research/2026-12-16-first-analysis.md`](research/2026-12-16-first-analysis.md)
-> (desk session) and [`research/2026-12-16-tm7-cook.md`](research/2026-12-16-tm7-cook.md)
-> (real oven cook driven by the TM7).
+> (desk session), [`research/2026-12-16-tm7-cook.md`](research/2026-12-16-tm7-cook.md)
+> (real oven cook driven by the TM7) and
+> [`research/2026-12-17-advertising.md`](research/2026-12-17-advertising.md) (advertising from
+> passive and active scans).
 >
 > Each line says whether it is **established** (measured and cross-checked) or a **hypothesis**.
 
@@ -52,15 +55,23 @@ the second-generation one does. A MEATER Pro driver would share the `ProbeTemp` 
 
 ## 2. Advertising
 
-| Field | Value | Status |
-| --- | --- | --- |
-| Local name | `TM Sensor` | established |
-| Advertised service UUID | `89145240-0c04-4713-96a4-0c88f15d6120` | established |
-| Manufacturer data | company ID **0x086E** (Vorwerk Elektrowerke GmbH & Co. KG, Bluetooth SIG registry) + 6 bytes `00 01 xx xx xx xx`, **constant** for a given charger | established |
-| Meaning of the 6 bytes | `0001` = version? + 4-byte device identifier? | hypothesis |
-| Measurements in the advertisement | **none**: reading a temperature requires a connection | established |
+| Field | Packet | Value | Status |
+| --- | --- | --- | --- |
+| Address type | | **public** (type 0), **fixed**: the same from every scanner, and unchanged since 2026-12-16. The address itself is not reproduced | established |
+| Local name | scan response | `TM Sensor` | established |
+| Advertised service UUID | advertising | `89145240-0c04-4713-96a4-0c88f15d6120` | established |
+| Manufacturer data | advertising | company ID **0x086E** (Vorwerk Elektrowerke GmbH & Co. KG, Bluetooth SIG registry) + 6 bytes `00 01 xx xx xx xx`, **constant** for a given charger | established |
+| Meaning of the 6 bytes | | `0001` = version? + 4-byte device identifier? | hypothesis |
+| Measurements in the advertisement | | **none**: reading a temperature requires a connection | established |
 
-Scan filter for the app: service UUID `89145240-…` (or company ID 0x086E).
+A passive scanner, such as the ESPHome Bluetooth proxies measured, receives the advertising
+packet alone and never sees the name. An active one (Android, macOS) merges both packets. ESPHome
+scans actively by default, but Home Assistant sets the scan mode of a board that runs a Bluetooth
+proxy, so the gateway may scan passively.
+
+The driver's discovery filter is the service UUID `89145240-…`, which the advertising packet
+carries. The name is not a criterion, since passive scanners never receive it. A client finds a
+saved charger again by its address, which does not change.
 
 ## 3. GATT table
 

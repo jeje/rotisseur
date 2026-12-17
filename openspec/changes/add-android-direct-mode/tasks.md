@@ -8,8 +8,12 @@
 
 ## 2. Pairing
 
-- [ ] 2.1 First-run wizard, filtered scan, companion-device association, saved probes — verify:
-  tests for every `probe-pairing` scenario
+Starts once `add-pairing-contract` is archived.
+
+- [ ] 2.1 Translate the drivers' discovery filters into the companion device request — verify:
+  test for the `probe-pairing` scenario "System filter from the discovery filters"
+- [ ] 2.2 First-run wizard, filtered scan, companion-device association, saved probes under their
+  driver key, address and address type — verify: tests for every other `probe-pairing` scenario
 
 ## 3. Following a cook
 

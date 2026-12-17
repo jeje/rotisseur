@@ -9,7 +9,7 @@ pub use rotisseur_model as model;
 pub use rotisseur_thermomix_sensor as thermomix_sensor;
 
 use rotisseur_driver::{
-    Advertisement, Disconnection, Driver, FrameError, GattOperation, Session, Uuid,
+    Advertisement, Disconnection, DiscoveryFilter, Driver, FrameError, GattOperation, Session, Uuid,
 };
 use rotisseur_model::{Capabilities, Snapshot, Timestamp};
 use rotisseur_thermomix_sensor::{ThermomixSensor, ThermomixSensorSession};
@@ -35,6 +35,12 @@ pub static DRIVERS: [AnyDriver; 1] = [AnyDriver::ThermomixSensor(ThermomixSensor
 impl Driver for AnyDriver {
     type Session = AnySession;
 
+    fn key(&self) -> &'static str {
+        match self {
+            Self::ThermomixSensor(driver) => driver.key(),
+        }
+    }
+
     fn name(&self) -> &'static str {
         match self {
             Self::ThermomixSensor(driver) => driver.name(),
@@ -47,9 +53,9 @@ impl Driver for AnyDriver {
         }
     }
 
-    fn claims(&self, advertisement: &Advertisement<'_>) -> bool {
+    fn discovery_filter(&self) -> DiscoveryFilter {
         match self {
-            Self::ThermomixSensor(driver) => driver.claims(advertisement),
+            Self::ThermomixSensor(driver) => driver.discovery_filter(),
         }
     }
 
@@ -91,12 +97,13 @@ impl Session for AnySession {
     }
 }
 
-/// The driver for the device behind `advertisement`, when exactly one claims it. A device that
-/// no driver claims, or that two drivers claim, is not listed: connecting with the wrong driver
-/// would decode its frames as another probe's.
+/// The driver for the device behind `advertisement`, when exactly one driver's discovery filter
+/// matches it. A device that no filter matches, or that two match, is not listed: connecting with
+/// the wrong driver would decode its frames as another probe's.
 #[must_use]
 pub fn claimant(advertisement: &Advertisement<'_>) -> Option<AnyDriver> {
-    let mut claimants = DRIVERS.iter().filter(|driver| driver.claims(advertisement));
+    let mut claimants =
+        DRIVERS.iter().filter(|driver| driver.discovery_filter().matches(advertisement));
     match (claimants.next(), claimants.next()) {
         (Some(driver), None) => Some(*driver),
         _ => None,

@@ -7,31 +7,14 @@
 
 #![no_std]
 
+mod discovery;
+
+pub use discovery::{Advertisement, Condition, DiscoveryFilter, ManufacturerData, Rule};
 use rotisseur_model::{Capabilities, Snapshot, Timestamp};
 
 /// A Bluetooth UUID, from the `uuid` crate that Bluetooth libraries share. Constants are written
 /// with [`uuid!`], which checks them at compile time.
 pub use uuid::{Uuid, uuid};
-
-/// Manufacturer-specific data of an advertisement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ManufacturerData<'a> {
-    /// Company identifier assigned by the Bluetooth SIG.
-    pub company_id: u16,
-    /// The bytes after the company identifier.
-    pub data: &'a [u8],
-}
-
-/// What a scan saw of one device.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Advertisement<'a> {
-    /// Advertised local name.
-    pub local_name: Option<&'a str>,
-    /// Advertised service UUIDs.
-    pub service_uuids: &'a [Uuid],
-    /// Manufacturer-specific data.
-    pub manufacturer_data: &'a [ManufacturerData<'a>],
-}
 
 /// A characteristic, with the service a client looks it up in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -81,14 +64,18 @@ pub trait Driver {
     /// One connection to this probe.
     type Session: Session;
 
-    /// The probe's name, for people.
+    /// The driver's key: kebab-case, the name of its folder under `probes/`. A client saves a
+    /// probe under it, so it never changes and is never given to another driver.
+    fn key(&self) -> &'static str;
+
+    /// The probe's name, for people. Unlike the key, it may change.
     fn name(&self) -> &'static str;
 
     /// The values this probe provides.
     fn capabilities(&self) -> Capabilities;
 
-    /// Whether this driver handles the device that sent `advertisement`.
-    fn claims(&self, advertisement: &Advertisement<'_>) -> bool;
+    /// How the probe is recognised in advertisements.
+    fn discovery_filter(&self) -> DiscoveryFilter;
 
     /// The operations a client performs, in order, once connected.
     fn connection_script(&self) -> &'static [GattOperation];

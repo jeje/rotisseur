@@ -2,8 +2,11 @@
 
 ## 1. Component
 
-- [ ] 1.1 `esphome/components/rotisseur/` with the Thermomix Sensor platform, link watchdog and
-  link state — verify: tests for every `gateway-component` scenario, and the fixture suite on the
+Starts once `add-pairing-contract` is archived.
+
+- [ ] 1.1 `esphome/components/rotisseur/` with the Thermomix Sensor platform, following the
+  claimed device from passive scans (optional configured address), link watchdog and link
+  state — verify: tests for every `gateway-component` scenario, and the fixture suite on the
   gateway decoder
 - [ ] 1.2 Example configurations and package, with and without MQTT, with a Bluetooth proxy —
   verify: `just esphome-check` compiles every example for a classic ESP32 in CI

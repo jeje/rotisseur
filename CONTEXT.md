@@ -4,6 +4,8 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 
 | Term | Meaning |
 | --- | --- |
+| Active scan | A scan that asks each device for its scan response, and so receives both packets. Android and macOS scan this way, the Mac bench among them |
+| Advertising packet | What a probe broadcasts without being asked. Every scanner receives it, passive or active |
 | Ambient (probe) | Temperature at the probe's ceramic end. Lags far behind the oven: never call it the oven temperature |
 | Approximate display | "About 45 min", rounded to 5 minutes, shown while the charger's estimates still move by more than 2 minutes |
 | Capability | A value a driver declares its probe provides (ambient, target, remaining time…). Declared only once its scale is established |
@@ -16,7 +18,8 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Core | Temperature of the probe's internal sensor, inside the food |
 | Direct mode | The app connects to the charger over Bluetooth and decodes frames itself |
 | Docked | The probe is back in its charger. The charger then closes the link, about 5.5 s later |
-| Driver | The probe-specific part of the core: discovery filter, connection script, decoding |
+| Driver | The probe-specific part of the core: driver key, discovery filter, connection script, decoding |
+| Driver key | A driver's permanent name, in kebab-case, equal to its folder under `probes/`. A saved probe is stored under it, so it never changes. Not the display name |
 | Elapsed cooking time | Time since the cook entered the cooking state |
 | Estimate | Remaining time computed by the charger, about every 32 s |
 | Estimating | What clients show while cooking before the first estimate: never a number |
@@ -24,9 +27,12 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Frame | One value of one characteristic, notified or read |
 | Gateway | An ESP32 running ESPHome with the Rotisseur component. It is the charger's client and shares values with everyone |
 | Gateway mode | The app receives values from a gateway and decodes nothing |
+| Passive scan | A scan that only listens, and so receives advertising packets alone. The ESPHome Bluetooth proxies measured scan this way: Home Assistant sets a proxy's scan mode, and so the gateway's on a board shared with a proxy |
 | Precise display | Minutes and seconds, counting down and smoothing small corrections, once estimates have settled |
 | Probe | The thermometer in the food |
 | Remaining time | What clients show of a cook: estimating, approximate display, precise display, done, or nothing. `RemainingTime` in the core |
+| Saved probe | A probe a client has paired with and keeps: its driver key, its address and its address type |
+| Scan response | A second packet a probe sends only to an active scanner that asks for it. Android and macOS merge it with the advertising packet |
 | Session | One connection to a charger, in a driver: frames in, snapshot out |
 | Slot | One of the charger's two simultaneous client connections |
 | Snapshot | The latest values known for one probe: channels, cook status, battery, signal, docked |

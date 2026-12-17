@@ -31,7 +31,7 @@ flowchart BT
 | Crate | Path | Role |
 | --- | --- | --- |
 | `rotisseur-model` | `core/model/` | Brand-free description of a probe: a snapshot of its channels, cook status, battery, signal and docking, and its capabilities |
-| `rotisseur-driver` | `core/driver/` | The contract every driver fulfils: discovery filter, connection script, sessions that turn frames into a snapshot |
+| `rotisseur-driver` | `core/driver/` | The contract every driver fulfils: a key that never changes, a discovery filter given as data, connection script, sessions that turn frames into a snapshot |
 | `rotisseur-thermomix-sensor` | `core/drivers/thermomix-sensor/` | Thermomix Sensor driver, following [`PROTOCOL.md`](PROTOCOL.md) |
 | `rotisseur-cook-progress` | `core/cook-progress/` | What a person sees of the remaining time: estimating, about N min, a smoothed countdown, done |
 | `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, and the entry point of the future bindings |
@@ -58,12 +58,21 @@ flowchart BT
 
 ## Adding a probe
 
-1. Document its protocol and add reviewed fixtures under `probes/<probe>/fixtures/`.
+1. Document its protocol and add reviewed fixtures under `probes/<probe>/fixtures/`, including
+   its recorded advertisement with each packet apart. The Mac bench merges them: what a passive
+   scanner misses travels in the scan response, as the
+   [advertising log](research/2026-12-17-advertising.md) measured.
 2. Add a crate under `core/drivers/<probe>/` that implements `Driver`, which opens its
    `Session`, and `Session`. Its service and characteristic UUIDs are constants written with
    `uuid!`, re-exported by `rotisseur-driver`.
 3. In `core/rotisseur/src/lib.rs`, add a variant to `AnyDriver` and `AnySession`, and list it in
-   `DRIVERS`.
+   `DRIVERS`. Its key is the name of its folder under `probes/`. In
+   `core/rotisseur/tests/probe_drivers.rs`, add the key to `KEYS`: the tests then expect the
+   driver to claim, from the advertising packet alone, every advertisement recorded under its
+   folder, and no other. A key is never removed: a removed driver's key moves to
+   `RETIRED`, which no driver takes again. `probe_without_a_driver_ignored` needs one probe
+   folder without a driver: when the last one gets its driver, it fails until a recorded probe
+   without one is added.
 
 The second probe also brings what the core's design left for when there are two
 ([`design.md`](../openspec/changes/archive/2026-12-17-add-core-library/design.md), sections

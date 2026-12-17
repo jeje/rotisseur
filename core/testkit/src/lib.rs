@@ -8,6 +8,7 @@
     reason = "test support: a malformed fixture stops the test, which is the only useful outcome"
 )]
 
+use core::iter;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,10 +18,69 @@ use rotisseur_model::Timestamp;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 
+fn probes_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../probes")
+}
+
 /// The fixtures folder of `probe`, such as `thermomix-sensor`.
 #[must_use]
 pub fn fixtures_dir(probe: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../probes").join(probe).join("fixtures")
+    probes_dir().join(probe).join("fixtures")
+}
+
+/// The names of the entries of `dir` that `keep` accepts, sorted.
+fn entries(dir: &Path, keep: impl Fn(&fs::DirEntry) -> bool) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|entry| entry.unwrap_or_else(|e| panic!("{}: {e}", dir.display())))
+        .filter(|entry| keep(entry))
+        .map(|entry| {
+            entry
+                .file_name()
+                .into_string()
+                .unwrap_or_else(|name| panic!("{}: {} is not UTF-8", dir.display(), name.display()))
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+/// The folders under `probes/`, one per probe, sorted, hidden ones left out. A probe's driver key
+/// names its folder.
+#[must_use]
+pub fn probe_folders() -> Vec<String> {
+    entries(&probes_dir(), |entry| {
+        entry.path().is_dir() && !entry.file_name().to_string_lossy().starts_with('.')
+    })
+}
+
+/// Every advertisement fixture under `probes/`, as its probe folder and its file name, sorted. A
+/// probe folder without fixtures has none.
+///
+/// # Panics
+///
+/// When an entry named `advertisement-…` is not a `.json` file, so that no misnamed fixture
+/// escapes the tests.
+#[must_use]
+pub fn advertisement_fixtures() -> Vec<(String, String)> {
+    probe_folders()
+        .into_iter()
+        .filter(|probe| fixtures_dir(probe).is_dir())
+        .flat_map(|probe| {
+            let dir = fixtures_dir(&probe);
+            let files = entries(&dir, |entry| {
+                entry.file_name().to_string_lossy().starts_with("advertisement-")
+            });
+            for file in &files {
+                let path = dir.join(file);
+                assert!(
+                    path.is_file() && path.extension().is_some_and(|ext| ext == "json"),
+                    "{probe}/fixtures/{file}: an advertisement fixture is a .json file"
+                );
+            }
+            files.into_iter().map(move |file| (probe.clone(), file))
+        })
+        .collect()
 }
 
 /// A time of a recording, in seconds from its start, as a timestamp on the test clock.
@@ -207,55 +267,161 @@ pub fn expected_frames<E: DeserializeOwned>(probe: &str) -> Vec<ExpectedFrame<E>
         .collect()
 }
 
-/// An advertisement fixture. The service UUIDs and the manufacturer data are always written, empty
-/// when the device advertises none, so that a misspelt key fails the test instead of reading as
-/// empty.
+/// Which packets of an advertisement a test receives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scan {
+    /// The advertising packet alone, as a passive scanner receives it.
+    Passive,
+    /// The advertising packet and the scan response merged, as an active scanner receives them.
+    Active,
+}
+
+impl Scan {
+    /// Both kinds of scan.
+    pub const ALL: [Self; 2] = [Self::Passive, Self::Active];
+}
+
+/// An advertisement fixture as written: the advertising packet, and the scan response unless the
+/// probe sends none.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AdvertisementFile {
-    name: Option<String>,
-    service_uuids: Vec<String>,
-    /// Company identifiers such as `0x086E`, to the bytes after them.
-    manufacturer_data: BTreeMap<String, String>,
+    advertising: PacketFile,
+    scan_response: Option<PacketFile>,
     /// For people.
     #[serde(rename = "note")]
     _note: Option<IgnoredAny>,
 }
 
-/// Runs `test` on a recorded or synthetic advertisement of `file`.
+/// One packet as written. A field the packet does not carry is left out: a misspelt key is an
+/// unknown field, which fails the test instead of reading as empty.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PacketFile {
+    name: Option<String>,
+    #[serde(default)]
+    service_uuids: Vec<String>,
+    /// Company identifiers, `0x` and four uppercase hexadecimal digits such as `0x086E`, to the
+    /// bytes after them.
+    #[serde(default)]
+    manufacturer_data: BTreeMap<String, String>,
+}
+
+/// One packet, parsed.
+#[derive(Debug, Clone)]
+struct Packet {
+    name: Option<String>,
+    service_uuids: Vec<Uuid>,
+    manufacturer_data: Vec<(u16, Vec<u8>)>,
+}
+
+impl Packet {
+    fn parse(source: &str, packet: PacketFile) -> Self {
+        let service_uuids = packet
+            .service_uuids
+            .iter()
+            .map(|text| {
+                let uuid =
+                    Uuid::try_parse(text).unwrap_or_else(|e| panic!("{source}: {text}: {e}"));
+                assert_eq!(
+                    uuid.to_string(),
+                    *text,
+                    "{source}: a UUID is written lowercase, 8-4-4-4-12"
+                );
+                uuid
+            })
+            .collect();
+        let manufacturer_data = packet
+            .manufacturer_data
+            .iter()
+            .map(|(id, bytes)| (company_id(source, id), hex(bytes)))
+            .collect();
+        Self { name: packet.name, service_uuids, manufacturer_data }
+    }
+}
+
+/// A company identifier as written: `0x` and four uppercase hexadecimal digits, such as `0x086E`.
+fn company_id(source: &str, text: &str) -> u16 {
+    text.strip_prefix("0x")
+        .filter(|digits| digits.len() == 4)
+        .filter(|digits| digits.bytes().all(|b| b.is_ascii_digit() || (b'A'..=b'F').contains(&b)))
+        .and_then(|digits| u16::from_str_radix(digits, 16).ok())
+        .unwrap_or_else(|| {
+            panic!("{source}: company identifier {text}, not 0x and four uppercase digits")
+        })
+}
+
+/// A recorded or synthetic advertisement: its advertising packet, and its scan response unless the
+/// probe sends none.
+#[derive(Debug, Clone)]
+pub struct AdvertisementFixture {
+    advertising: Packet,
+    scan_response: Option<Packet>,
+}
+
+impl AdvertisementFixture {
+    /// The advertisement fixture `file` of `probe`.
+    #[must_use]
+    pub fn read(probe: &str, file: &str) -> Self {
+        let path = fixtures_dir(probe).join(file);
+        Self::parse(&path.display().to_string(), &read(&path))
+    }
+
+    /// An advertisement fixture from its JSON text; `source` names it in failure messages.
+    #[must_use]
+    pub fn parse(source: &str, text: &str) -> Self {
+        let file: AdvertisementFile =
+            serde_json::from_str(text).unwrap_or_else(|e| panic!("{source}: {e}"));
+        let advertising = Packet::parse(source, file.advertising);
+        let scan_response = file.scan_response.map(|packet| Packet::parse(source, packet));
+        // Scanners differ in which copy they keep of a field both packets carry, so a fixture with
+        // one would make the tests depend on the platform.
+        if let Some(response) = &scan_response {
+            assert!(
+                advertising.name.is_none() || response.name.is_none(),
+                "{source}: a name in both packets, and which one a scanner keeps is not defined"
+            );
+            assert!(
+                advertising.manufacturer_data.iter().all(|(id, _)| {
+                    response.manufacturer_data.iter().all(|(other, _)| other != id)
+                }),
+                "{source}: manufacturer data of one company in both packets, and which one a \
+                 scanner keeps is not defined"
+            );
+        }
+        Self { advertising, scan_response }
+    }
+
+    /// Runs `test` on what `scan` receives of this advertisement. Merged packets keep the name of
+    /// whichever packet holds one, and join their services and manufacturer data.
+    pub fn with<R>(&self, scan: Scan, test: impl FnOnce(&Advertisement<'_>) -> R) -> R {
+        let scan_response = match scan {
+            Scan::Passive => None,
+            Scan::Active => self.scan_response.as_ref(),
+        };
+        let packets: Vec<&Packet> = iter::once(&self.advertising).chain(scan_response).collect();
+        let local_name = packets.iter().find_map(|packet| packet.name.as_deref());
+        let service_uuids: Vec<Uuid> =
+            packets.iter().flat_map(|packet| packet.service_uuids.iter().copied()).collect();
+        let manufacturer_data: Vec<ManufacturerData<'_>> = packets
+            .iter()
+            .flat_map(|packet| packet.manufacturer_data.iter())
+            .map(|(company_id, data)| ManufacturerData { company_id: *company_id, data })
+            .collect();
+        test(&Advertisement {
+            local_name,
+            service_uuids: &service_uuids,
+            manufacturer_data: &manufacturer_data,
+        })
+    }
+}
+
+/// Runs `test` on what `scan` receives of the advertisement fixture `file` of `probe`.
 pub fn with_advertisement<R>(
     probe: &str,
     file: &str,
+    scan: Scan,
     test: impl FnOnce(&Advertisement<'_>) -> R,
 ) -> R {
-    let fixture: AdvertisementFile = json(probe, file);
-    let uuids: Vec<Uuid> = fixture
-        .service_uuids
-        .iter()
-        .map(|text| {
-            let uuid = Uuid::try_parse(text).unwrap_or_else(|e| panic!("{file}: {text}: {e}"));
-            assert_eq!(uuid.to_string(), *text, "{file}: a UUID is written lowercase, 8-4-4-4-12");
-            uuid
-        })
-        .collect();
-    let data: Vec<(u16, Vec<u8>)> = fixture
-        .manufacturer_data
-        .iter()
-        .map(|(id, bytes)| {
-            let company_id = id
-                .strip_prefix("0x")
-                .and_then(|digits| u16::from_str_radix(digits, 16).ok())
-                .unwrap_or_else(|| panic!("{file}: company identifier {id}"));
-            (company_id, hex(bytes))
-        })
-        .collect();
-    let manufacturer_data: Vec<ManufacturerData<'_>> = data
-        .iter()
-        .map(|(company_id, data)| ManufacturerData { company_id: *company_id, data })
-        .collect();
-    test(&Advertisement {
-        local_name: fixture.name.as_deref(),
-        service_uuids: &uuids,
-        manufacturer_data: &manufacturer_data,
-    })
+    AdvertisementFixture::read(probe, file).with(scan, test)
 }

@@ -99,14 +99,18 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 
 ## Stage 3 — Android app v1, direct mode
 
-- Opens with a read-only measurement of the charger's Bluetooth address type, from an Android
-  phone or an ESP32: fixed or rotating, recorded in `PROTOCOL.md` § 2 without the address
-  itself. Finding a saved charger again depends on it: by its address when fixed, by an
-  identifier in its advertisement otherwise.
-- Driver contract additions for pairing: a declarative scan filter, which the Companion Device
-  Manager dialog and the ESP32 tracker apply before a client sees a device, and a stable key
-  per driver, under which a saved probe survives updates. An identifier read from the
-  advertisement only if the address rotates.
+- ✅ Opened with a read-only measurement of the advertising, from the Mac bench and ESPHome
+  Bluetooth proxies ([log](research/2026-12-17-advertising.md)). The charger's address is public
+  and fixed, the TP904's random static and fixed, so a client finds a saved probe again by its
+  address. `PROTOCOL.md` § 2 records the packet each field travels in, without the address.
+- ✅ Driver contract additions for pairing (`add-pairing-contract`): a discovery filter given as
+  data, which the Android app also turns into the Companion Device Manager dialog's filters.
+  The app and the gateway each link the core and ask it, through `claimant()`, which driver a
+  device belongs to: the gateway needs no app. It recognises the probe from the
+  advertising packet alone, since passive scanners never receive the scan response. Each driver
+  has a key that never changes, the name of its folder under `probes/`, under which a saved
+  probe survives updates. No identifier is read from the advertisement: both addresses are
+  fixed.
 - First-run pairing wizard: scan filtered on supported probes, select, continue; then a list of
   saved probes. Android Companion Device Manager for the system pairing dialog and background start.
 - Foreground service of type `connectedDevice` holding the Bluetooth link.
@@ -171,6 +175,22 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - Documentation site; Google Play closed testing.
 - iOS left to a contributor with an iPhone: the core is already multiplatform, and the fixtures
   define the expected behaviour.
+
+## Later — Probes brought by other people
+
+An idea kept for after stage 7, once both probe families work in the app and the gateway and the
+repository is public. Someone who owns an unsupported probe, not necessarily a developer, gives
+everything needed to write its driver, without sending personal data.
+
+- A guide to what to record with nRF Connect for Mobile: the advertising packet and the scan
+  response apart, from a passive and an active scan; the address type; the GATT table; the
+  notifications during a cook, next to what the vendor app shows. It says what to mask before
+  sending anything: address, serial number, names.
+- A survey command on the Bluetooth bench (`tools/ble-lab`): read-only, output in the fixture
+  format, identifiers masked.
+- A survey mode for an ESP32 running ESPHome: advertising packets from a passive scan, then the
+  GATT table.
+- Much later, a survey screen in the Android app, read-only, exporting a masked report.
 
 ## Protocol follow-ups (any time)
 

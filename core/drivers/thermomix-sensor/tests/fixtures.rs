@@ -18,13 +18,16 @@ use std::collections::BTreeMap;
 
 use rotisseur_driver::{Disconnection, Driver, FrameError, GattOperation, Session};
 use rotisseur_model::{Capability, ChannelKind, CookState, CookStatus, Snapshot};
-use rotisseur_testkit::{Event, Frame, at_seconds, expected_frames, frames, hex, recording};
+use rotisseur_testkit::{
+    Event, Frame, Scan, at_seconds, expected_frames, frames, hex, recording, with_advertisement,
+};
 use rotisseur_thermomix_sensor::{
     ThermomixSensor, ThermomixSensorSession, characteristic, crc16_xmodem,
 };
 use serde::Deserialize;
 
 const PROBE: &str = "thermomix-sensor";
+const CHARGER: &str = "advertisement-charger.json";
 const DESK: &str = "2026-12-16-desk.jsonl";
 const COOK: &str = "2026-12-16-tm7-cook.jsonl";
 const STATUS: &str = "EstimatorCookStatus";
@@ -78,9 +81,17 @@ fn status_temperatures(value: &[u8]) -> (f32, f32) {
 // Charger discovery
 
 #[test]
-fn charger_advertising_is_claimed() {
-    rotisseur_testkit::with_advertisement(PROBE, "advertisement-charger.json", |advertisement| {
-        assert!(ThermomixSensor.claims(advertisement));
+fn charger_advertising() {
+    with_advertisement(PROBE, CHARGER, Scan::Active, |advertisement| {
+        assert!(ThermomixSensor.discovery_filter().matches(advertisement));
+    });
+}
+
+#[test]
+fn charger_advertising_packet_alone() {
+    with_advertisement(PROBE, CHARGER, Scan::Passive, |advertisement| {
+        assert_eq!(advertisement.local_name, None, "the name travels in the scan response");
+        assert!(ThermomixSensor.discovery_filter().matches(advertisement));
     });
 }
 
