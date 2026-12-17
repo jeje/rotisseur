@@ -99,6 +99,14 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 
 ## Stage 3 — Android app v1, direct mode
 
+- Opens with a read-only measurement of the charger's Bluetooth address type, from an Android
+  phone or an ESP32: fixed or rotating, recorded in `PROTOCOL.md` § 2 without the address
+  itself. Finding a saved charger again depends on it: by its address when fixed, by an
+  identifier in its advertisement otherwise.
+- Driver contract additions for pairing: a declarative scan filter, which the Companion Device
+  Manager dialog and the ESP32 tracker apply before a client sees a device, and a stable key
+  per driver, under which a saved probe survives updates. An identifier read from the
+  advertisement only if the address rotates.
 - First-run pairing wizard: scan filtered on supported probes, select, continue; then a list of
   saved probes. Android Companion Device Manager for the system pairing dialog and background start.
 - Foreground service of type `connectedDevice` holding the Bluetooth link.
@@ -114,6 +122,10 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 
 - ESPHome external component `rotisseur`, generic: one platform per probe type, standard entity
   names, outputs through the ESPHome native API, MQTT and the web server event stream.
+- Choosing the charger needs no configuration: each probe-type platform follows the device its
+  driver claims, since a home has a single Thermomix Sensor and possibly a probe of another
+  type next to it; an optional `mac_address` pins one. Each probe followed takes one
+  connection from the board's budget.
 - One decoding implementation, per the stage 2 decision: the component either links the Rust
   core, or uses a C++ decoder generated from `probes/` (CI fails when generated code is out of
   date). Either way, it is tested against the same fixtures as the app.
