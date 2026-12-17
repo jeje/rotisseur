@@ -4,14 +4,17 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# Install the pinned tools (mise.toml) and enable the git hooks.
+# Install the pinned tools (mise.toml) and the pinned Rust (core/rust-toolchain.toml, through
+# rustup), and enable the git hooks.
 setup:
     mise install
+    @command -v rustup >/dev/null || { echo "rustup is missing: install it from https://rustup.rs, then run just setup again." >&2; exit 1; }
+    cd core && rustup toolchain install --no-self-update
     git config core.hooksPath .githooks
     @echo "Hooks enabled. See docs/commit-hygiene.md to add your private denylist."
 
 # Repository quality gate. CI runs exactly this.
-check: hygiene typos lint-md check-links check-editorconfig lint-actions lint-shell spec-validate secrets
+check: hygiene typos lint-md check-links check-editorconfig lint-actions lint-shell spec-validate secrets core-test
 
 # Forbidden paths and personal data in tracked files.
 hygiene:
@@ -52,3 +55,16 @@ spec-validate:
 # Scan the committed history for secrets (allowlist in .gitleaks.toml).
 secrets:
     gitleaks git --redact --no-banner --config .gitleaks.toml
+
+# Shared core: formatting, lints, tests on every fixture, documentation, the licences and sources
+# of its dependencies (core/deny.toml), and a build without the standard library, as the ESPHome
+# gateway needs (Rust pinned in core/rust-toolchain.toml, rules in docs/RUST.md).
+[working-directory('core')]
+core-test:
+    cargo fmt --check
+    cargo clippy --locked --all-targets -- -D warnings
+    cargo test --locked
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
+    cargo fetch --locked
+    cargo deny --locked --offline check licenses bans sources
+    cargo build --locked --release --target riscv32imc-unknown-none-elf -p rotisseur-core

@@ -215,7 +215,7 @@ App consequence: label the value "ambient (probe)", never "oven".
 
 `6002` = 19.0 °C on the desk. During the oven cook it alternated between `0002` (16.0 °C) and
 `6002` (19.0 °C) a few times per minute. The 1/32 °C scale is a guess; the toggling is not
-explained.
+explained. Rotisseur does not use it until it is: open question 7 (§ 6) says what to look for.
 
 ## 5. Safety rules for any experiment
 
@@ -235,3 +235,11 @@ explained.
 5. Battery scales, over a long cook or a low battery.
 6. Calibration of core and ambient against a reference thermometer with an air probe (water,
    oven), and the ambient lag.
+7. What `ChargerTemp` measures (§ 4.9), and why it toggles between two values. Every bench capture
+   subscribes to it, but the fixtures leave it out: compare its toggles in the raw captures with
+   what changes around the charger (room temperature, distance from the oven, probe docked or out,
+   charger battery charging) and with the cook's own timeline.
+8. What the Thermomix screen shows once a cook ends (state `00` after `06`, § 4.7): whether it
+   still shows the target that `EstimatorCookSetup` keeps, and what ended the cook. The driver
+   reports no target in the idle state, a choice to revisit: note the screen at that moment
+   during the next recorded cook.

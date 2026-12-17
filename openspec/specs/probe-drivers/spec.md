@@ -1,16 +1,17 @@
-# Spec Delta
+# probe-drivers Specification
 
 ## Purpose
 
 Defines how Rotisseur discovers, connects to and decodes any probe type, the same way on every
 client.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Discovery filter
 
-Each driver SHALL declare how its probe is recognised in Bluetooth advertisements, so that a scan
-lists supported probes only.
+Each driver SHALL declare how its probe is recognised in Bluetooth advertisements, and a scan SHALL
+list a device only when exactly one driver claims it, so that it lists supported probes only and
+never connects with the wrong driver.
 
 #### Scenario: Supported probe found
 
@@ -24,15 +25,27 @@ lists supported probes only.
 - **WHEN** the discovery filters are applied
 - **THEN** no driver claims it
 
+### Requirement: Session from the scan
+
+The driver a scan lists SHALL open the session that decodes its probe's frames, so that a client
+connects and decodes without naming the probe type.
+
+#### Scenario: Session from the scan
+
+- **GIVEN** the recorded advertisement of a supported probe
+- **WHEN** a session is opened from the driver the scan lists and fed a recorded status frame
+- **THEN** it reports the cook
+
 ### Requirement: Read-only connection
 
-A driver SHALL only read characteristics and subscribe to notifications, unless `docs/PROTOCOL.md`
-documents a write that its probe requires, and SHALL never request bonding.
+A driver SHALL only read characteristics and subscribe to notifications, and SHALL never request
+bonding. A probe that requires a write SHALL bring it into the driver contract through its own
+change, with the section of `docs/PROTOCOL.md` that documents it.
 
 #### Scenario: Connection script audit
 
 - **WHEN** the test lists every operation in a driver's connection script
-- **THEN** it finds only reads, notification subscriptions and documented writes
+- **THEN** it finds only reads and notification subscriptions
 
 ### Requirement: Damaged frames rejected
 

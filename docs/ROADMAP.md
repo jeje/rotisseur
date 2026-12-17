@@ -80,7 +80,7 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - Exit check: CI green on `main`; the denylist check passes on the whole history. Met on
   2026-12-16 with the fixtures merged.
 
-## Stage 2 — Core library
+## Stage 2 — Core library ✅
 
 - Opens with a short spike that decided the core technology: a **Rust core**, exposed to Kotlin
   through UniFFI and to the ESPHome component as a C library prebuilt per chip family. The other
@@ -99,6 +99,14 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 
 ## Stage 3 — Android app v1, direct mode
 
+- Opens with a read-only measurement of the charger's Bluetooth address type, from an Android
+  phone or an ESP32: fixed or rotating, recorded in `PROTOCOL.md` § 2 without the address
+  itself. Finding a saved charger again depends on it: by its address when fixed, by an
+  identifier in its advertisement otherwise.
+- Driver contract additions for pairing: a declarative scan filter, which the Companion Device
+  Manager dialog and the ESP32 tracker apply before a client sees a device, and a stable key
+  per driver, under which a saved probe survives updates. An identifier read from the
+  advertisement only if the address rotates.
 - First-run pairing wizard: scan filtered on supported probes, select, continue; then a list of
   saved probes. Android Companion Device Manager for the system pairing dialog and background start.
 - Foreground service of type `connectedDevice` holding the Bluetooth link.
@@ -107,13 +115,18 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - Alerts: target reached, probe disconnected, cook ended.
 - Dark interface with one accent color, a geometric typeface and tabular figures for readouts.
   The ambient value is labelled "ambient (probe)", never "oven".
-- Release: signed sideload APK attached to a GitHub release after each merge that changes the app.
+- Release: signed sideload APK attached to a GitHub release after each merge that changes the app,
+  with the licence texts of the Rust crates the core links (decision 0003).
 - Exit check: a complete real cook followed on a physical phone, with the notification and alerts.
 
 ## Stage 4 — Gateway
 
 - ESPHome external component `rotisseur`, generic: one platform per probe type, standard entity
   names, outputs through the ESPHome native API, MQTT and the web server event stream.
+- Choosing the charger needs no configuration: each probe-type platform follows the device its
+  driver claims, since a home has a single Thermomix Sensor and possibly a probe of another
+  type next to it; an optional `mac_address` pins one. Each probe followed takes one
+  connection from the board's budget.
 - One decoding implementation, per the stage 2 decision: the component either links the Rust
   core, or uses a C++ decoder generated from `probes/` (CI fails when generated code is out of
   date). Either way, it is tested against the same fixtures as the app.
@@ -128,13 +141,21 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   component's heap sensors.
 - App gateway mode: MQTT source and ESPHome event-stream source, with discovery on the local network.
 - Exit check: one ESP32 board serves Home Assistant, an MQTT client and the app at the same time
-  during a real cook, with its free memory measured.
+  during a real cook, with its free memory measured. A firmware that links the Rust core ships
+  with the licence texts of the crates it links (decision 0003).
 
 ## Stage 5 — Second probe
 
 - Driver and ESPHome platform for the ThermoPro TP90x family (community-documented protocol;
   licences checked before any reuse).
 - Remaining-time estimator in the core for probes that do not compute one.
+- Cook progress rules checked against a second source of estimates. Their thresholds, smoothing
+  time and new-estimate rule were set on the Thermomix Sensor's estimator alone. Replay its
+  recorded cook and the core estimator's output through them. Then, in an OpenSpec change, move
+  whatever depends on the source out of the shared rules.
+- The core with two drivers: a macro generates `AnyDriver` and `AnySession`, test helpers that
+  depend only on the driver contract move to `rotisseur-testkit`, and the `probe-drivers` tests
+  run on each probe's own fixtures.
 - Exit check: the same app and the same gateway follow both probes.
 
 ## Stage 6 — macOS
@@ -156,4 +177,6 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - A meat cook: states `03`-`05`, resting time.
 - Calibration of core and ambient against a reference thermometer with an air probe.
 - The probe without its charger.
+- What `ChargerTemp` measures (`docs/PROTOCOL.md` § 6, question 7), from every new capture.
+- What the Thermomix screen shows once a cook ends (`docs/PROTOCOL.md` § 6, question 8).
 - Cooking Center APK, only if a question cannot be answered by captures.

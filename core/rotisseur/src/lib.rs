@@ -1,0 +1,104 @@
+//! Rotisseur's shared core: the brand-free model, the driver contract, every driver and the cook
+//! progress rules. Clients use this crate; it is the only one that knows every driver.
+
+#![no_std]
+
+pub use rotisseur_cook_progress as cook_progress;
+pub use rotisseur_driver as driver;
+pub use rotisseur_model as model;
+pub use rotisseur_thermomix_sensor as thermomix_sensor;
+
+use rotisseur_driver::{
+    Advertisement, Disconnection, Driver, FrameError, GattOperation, Session, Uuid,
+};
+use rotisseur_model::{Capabilities, Snapshot, Timestamp};
+use rotisseur_thermomix_sensor::{ThermomixSensor, ThermomixSensorSession};
+
+/// Every supported probe type, behind one type: clients scan, connect and decode without naming a
+/// driver. Adding a probe adds a variant here and in [`AnySession`].
+#[derive(Debug, Clone, Copy)]
+pub enum AnyDriver {
+    /// The Thermomix Sensor, through its charger.
+    ThermomixSensor(ThermomixSensor),
+}
+
+/// A session of any supported probe type, opened by [`AnyDriver::open_session`].
+#[derive(Debug, Clone)]
+pub enum AnySession {
+    /// A connection to a Thermomix Sensor charger.
+    ThermomixSensor(ThermomixSensorSession),
+}
+
+/// Every supported probe type.
+pub static DRIVERS: [AnyDriver; 1] = [AnyDriver::ThermomixSensor(ThermomixSensor)];
+
+impl Driver for AnyDriver {
+    type Session = AnySession;
+
+    fn name(&self) -> &'static str {
+        match self {
+            Self::ThermomixSensor(driver) => driver.name(),
+        }
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        match self {
+            Self::ThermomixSensor(driver) => driver.capabilities(),
+        }
+    }
+
+    fn claims(&self, advertisement: &Advertisement<'_>) -> bool {
+        match self {
+            Self::ThermomixSensor(driver) => driver.claims(advertisement),
+        }
+    }
+
+    fn connection_script(&self) -> &'static [GattOperation] {
+        match self {
+            Self::ThermomixSensor(driver) => driver.connection_script(),
+        }
+    }
+
+    fn open_session(&self) -> AnySession {
+        match self {
+            Self::ThermomixSensor(driver) => AnySession::ThermomixSensor(driver.open_session()),
+        }
+    }
+}
+
+impl Session for AnySession {
+    fn on_frame(
+        &mut self,
+        characteristic: Uuid,
+        value: &[u8],
+        at: Timestamp,
+    ) -> Result<(), FrameError> {
+        match self {
+            Self::ThermomixSensor(session) => session.on_frame(characteristic, value, at),
+        }
+    }
+
+    fn on_disconnected(&mut self, at: Timestamp) -> Disconnection {
+        match self {
+            Self::ThermomixSensor(session) => session.on_disconnected(at),
+        }
+    }
+
+    fn snapshot(&self) -> &Snapshot {
+        match self {
+            Self::ThermomixSensor(session) => session.snapshot(),
+        }
+    }
+}
+
+/// The driver for the device behind `advertisement`, when exactly one claims it. A device that
+/// no driver claims, or that two drivers claim, is not listed: connecting with the wrong driver
+/// would decode its frames as another probe's.
+#[must_use]
+pub fn claimant(advertisement: &Advertisement<'_>) -> Option<AnyDriver> {
+    let mut claimants = DRIVERS.iter().filter(|driver| driver.claims(advertisement));
+    match (claimants.next(), claimants.next()) {
+        (Some(driver), None) => Some(*driver),
+        _ => None,
+    }
+}

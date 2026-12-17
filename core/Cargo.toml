@@ -1,0 +1,58 @@
+[workspace]
+resolver = "3"
+members = ["model", "driver", "drivers/*", "cook-progress", "rotisseur", "testkit"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+repository = "https://github.com/jeje/rotisseur"
+publish = false
+
+[workspace.dependencies]
+rotisseur-model = { path = "model" }
+rotisseur-driver = { path = "driver" }
+rotisseur-thermomix-sensor = { path = "drivers/thermomix-sensor" }
+rotisseur-cook-progress = { path = "cook-progress" }
+rotisseur-testkit = { path = "testkit" }
+# Used by the no_std crates: default features off, so that none brings the standard library or a
+# heap (docs/RUST.md).
+crc = { version = "3.4", default-features = false }
+thiserror = { version = "2", default-features = false }
+uuid = { version = "1.29", default-features = false }
+# Tests only.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The rules these lints enforce, with their reasons: docs/RUST.md. Silencing one takes
+# `#[expect(lint, reason = "...")]`.
+[workspace.lints.rust]
+# Current idioms, such as `'_` on a borrowed type, and paths no longer than needed.
+rust_2018_idioms = { level = "warn", priority = -1 }
+unused_qualifications = "warn"
+unsafe_code = "forbid"
+# The public API (docs/RUST.md).
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Lint silencing that states why, and goes stale when the lint no longer fires.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# Library code never panics: a frame a client receives must not stop its app or its firmware.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+todo = "warn"
+unimplemented = "warn"
+# Every crate but the test kit runs without the standard library.
+std_instead_of_core = "warn"
+alloc_instead_of_core = "warn"
+# No leftovers from debugging.
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"

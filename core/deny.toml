@@ -1,0 +1,28 @@
+# What a dependency of the core may be: `just core-test` runs `cargo deny check licenses bans
+# sources` against this file. Reasons in docs/RUST.md and docs/decisions/0003-rust-dependencies.md.
+# Security advisories are left to Dependabot alerts, so that the check needs no advisory database.
+# `cargo fetch` runs first: the graph covers every target, beyond the crates the host build fetched.
+
+[graph]
+# Every target and feature: no dependency escapes the check.
+all-features = true
+
+[licenses]
+# Compatible with the core's Apache-2.0 licence. Add one only with its reason in the commit.
+allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
+confidence-threshold = 0.9
+
+[licenses.private]
+# The workspace's own crates are not published.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+# A dependency names the version it was written against.
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

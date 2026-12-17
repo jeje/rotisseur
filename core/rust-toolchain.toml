@@ -1,0 +1,7 @@
+# Read by rustup for every cargo command run under core/. RISC-V: checks that the core builds
+# without the standard library, as it must for the ESPHome gateway (decision 0002).
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+targets = ["riscv32imc-unknown-none-elf"]
+profile = "minimal"

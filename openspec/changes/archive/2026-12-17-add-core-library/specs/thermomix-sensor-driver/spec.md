@@ -20,8 +20,10 @@ The driver SHALL recognise the charger by the service it advertises (`docs/PROTO
 ### Requirement: Core and ambient temperatures
 
 The driver SHALL take the core and ambient temperatures from `EstimatorCookStatus` frames that
-pass their checksum, and from `ProbeTemp` only when the connection delivers no
-`EstimatorCookStatus` frames (`docs/PROTOCOL.md` § 4.1 and § 4.2).
+pass their checksum, and from `ProbeTemp` only while no valid `EstimatorCookStatus` frame has
+arrived in the last 5 seconds (`docs/PROTOCOL.md` § 4.1 and § 4.2). Status frames come about every
+second; the recordings never go 1.2 s without one. The signal comes from status frames only: once
+they stop, the driver SHALL no longer report it.
 
 #### Scenario: Frame at rest
 
@@ -40,6 +42,13 @@ pass their checksum, and from `ProbeTemp` only when the connection delivers no
 - **GIVEN** the recorded cook with its `EstimatorCookStatus` frames removed
 - **WHEN** it is replayed
 - **THEN** the core and ambient come from `ProbeTemp`, starting at 5.625 °C and 19.0625 °C
+
+#### Scenario: Status frames stop
+
+- **GIVEN** the recorded cook with its `EstimatorCookStatus` frames removed after 600 s
+- **WHEN** it is replayed
+- **THEN** the core and ambient come from the last status frame for 5 s, then from `ProbeTemp`,
+  and the signal is no longer reported
 
 ### Requirement: Cook state mapping
 
@@ -96,13 +105,37 @@ it is negative (`docs/PROTOCOL.md` § 4.2).
 ### Requirement: Cook target
 
 The driver SHALL read the target core temperature that the Thermomix wrote to
-`EstimatorCookSetup`, without ever writing it.
+`EstimatorCookSetup`, without ever writing it, and report no target in the idle state: once a cook
+ends, the setup keeps its last target, which no longer applies. A new cook SHALL report no target
+until its own setup arrives. While no valid
+`EstimatorCookStatus` frame has arrived in the last 5 seconds, it SHALL also take the cook state
+from the setup's first byte (`docs/PROTOCOL.md` § 4.7).
 
 #### Scenario: Target set on the Thermomix
 
-- **GIVEN** the `EstimatorCookSetup` fixture frames of the recorded cook
+- **GIVEN** the `EstimatorCookSetup` fixture frames of the recorded cook in the cooking and target
+  reached states
 - **WHEN** they are decoded
 - **THEN** each gives a target of 65.0 °C
+
+#### Scenario: Cook ended
+
+- **GIVEN** the last `EstimatorCookSetup` fixture frame of the recorded cook, `00200800000000`
+- **WHEN** it is decoded
+- **THEN** the state is idle and there is no target
+
+#### Scenario: New cook after an ended one
+
+- **GIVEN** the recorded cook, replayed to its end
+- **WHEN** its first status frame in the target set state arrives again, then its first
+  `EstimatorCookSetup` frame
+- **THEN** no target is reported until that setup, then a target of 65.0 °C
+
+#### Scenario: Setup changed before the first status
+
+- **GIVEN** a session that read the setup at rest, seven zero bytes
+- **WHEN** the setup notification `02200800000000` arrives before any status frame
+- **THEN** the state is cooking and the target 65.0 °C
 
 ### Requirement: Checksum verified
 
@@ -123,6 +156,18 @@ no write, no bonding.
 
 - **WHEN** the test lists every operation in the Thermomix Sensor connection script
 - **THEN** it finds only reads and notification subscriptions, and no bonding request
+
+### Requirement: Subscribed before read
+
+The connection script SHALL subscribe to each characteristic it reads before reading it, so that no
+change falls between the read and the first notification, and SHALL read before subscribing to
+`EstimatorCookStatus`, so that the target and the docking state are known before the first status.
+
+#### Scenario: Subscribed before read
+
+- **WHEN** the test walks the Thermomix Sensor connection script
+- **THEN** every characteristic it reads was subscribed to before, and every read comes before the
+  `EstimatorCookStatus` subscription
 
 ### Requirement: Probe docked
 
