@@ -1,0 +1,11 @@
+{
+  "advertising": {
+    "name": "TP904"
+  },
+  "scan_response": {
+    "service_uuids": [
+      "1086fff0-3343-4817-8bb2-b32206336ce8"
+    ]
+  },
+  "note": "TP904 advertisement, from passive and active scans. The advertising packet also carries flags and a transmit power of 0, which the format does not record. Identical with no probe, one or two probes plugged in: no measurement is advertised."
+}

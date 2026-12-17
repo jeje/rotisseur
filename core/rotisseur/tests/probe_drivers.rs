@@ -6,28 +6,203 @@
     reason = "test code: a failure stops the test, which is how a test fails"
 )]
 
-use rotisseur_core::driver::{Driver, GattOperation, Session};
+use std::collections::BTreeSet;
+
+use rotisseur_core::driver::{Advertisement, Condition, Driver, GattOperation, Session};
 use rotisseur_core::thermomix_sensor::characteristic;
 use rotisseur_core::{DRIVERS, claimant};
-use rotisseur_testkit::{frames, with_advertisement};
+use rotisseur_testkit::{Scan, advertisement_fixtures, frames, probe_folders, with_advertisement};
+
+/// The synthetic advertisements of devices that are no probe, as their folder and their file. No
+/// driver claims them. Every other advertisement under `probes/` was recorded from its folder's
+/// probe.
+const UNRELATED: [(&str, &str); 1] = [("thermomix-sensor", "advertisement-unrelated.json")];
+
+/// Every driver key ever registered, never removed, so that a saved probe finds its driver again
+/// and no other driver takes its key: a new driver's key is added here on purpose.
+const KEYS: [&str; 1] = ["thermomix-sensor"];
+
+/// The keys of [`KEYS`] whose driver was removed. None is registered again.
+const RETIRED: [&str; 0] = [];
+
+/// The keys of the drivers whose discovery filter matches `advertisement`.
+fn claiming(advertisement: &Advertisement<'_>) -> Vec<&'static str> {
+    DRIVERS
+        .iter()
+        .filter(|driver| driver.discovery_filter().matches(advertisement))
+        .map(Driver::key)
+        .collect()
+}
+
+/// The key of the driver that claims `file` of `probe`: the probe's own driver, if it has one,
+/// unless the advertisement is unrelated.
+fn owner(probe: &str, file: &str) -> Option<&'static str> {
+    if UNRELATED.iter().any(|&(folder, name)| folder == probe && name == file) {
+        return None;
+    }
+    DRIVERS.iter().map(Driver::key).find(|key| *key == probe)
+}
+
+/// The recorded advertisements of the probe of the driver `key`, as their files.
+fn recorded(key: &str) -> Vec<String> {
+    advertisement_fixtures()
+        .into_iter()
+        .filter(|(probe, file)| owner(probe, file) == Some(key))
+        .map(|(_, file)| file)
+        .collect()
+}
+
+/// Checks that the driver of `probe`, and no other, claims what `scan` receives of `file`.
+fn claimed_by_its_driver_alone(probe: &str, file: &str, scan: Scan) {
+    with_advertisement(probe, file, scan, |advertisement| {
+        assert_eq!(claiming(advertisement), [probe], "{probe}/{file}, {scan:?} scan");
+        assert_eq!(claimant(advertisement).map(|driver| driver.key()), Some(probe));
+    });
+}
 
 // Discovery filter
 
 #[test]
+fn every_driver_has_a_recorded_advertisement() {
+    for driver in DRIVERS {
+        let key = driver.key();
+        assert!(!recorded(key).is_empty(), "{key}: no recorded advertisement under probes/{key}/");
+    }
+}
+
+#[test]
 fn supported_probe_found() {
-    with_advertisement("thermomix-sensor", "advertisement-charger.json", |advertisement| {
-        assert_eq!(claimant(advertisement).map(|driver| driver.name()), Some("Thermomix Sensor"));
-        let claiming = DRIVERS.iter().filter(|driver| driver.claims(advertisement));
-        assert_eq!(claiming.map(Driver::name).collect::<Vec<_>>(), ["Thermomix Sensor"]);
-    });
+    for driver in DRIVERS {
+        for file in recorded(driver.key()) {
+            claimed_by_its_driver_alone(driver.key(), &file, Scan::Active);
+        }
+    }
 }
 
 #[test]
 fn unrelated_device_ignored() {
-    with_advertisement("thermomix-sensor", "advertisement-unrelated.json", |advertisement| {
-        assert!(claimant(advertisement).is_none());
-        assert!(!DRIVERS.iter().any(|driver| driver.claims(advertisement)));
-    });
+    for (probe, file) in UNRELATED {
+        for scan in Scan::ALL {
+            with_advertisement(probe, file, scan, |advertisement| {
+                assert_eq!(
+                    claiming(advertisement),
+                    [] as [&str; 0],
+                    "{probe}/{file}, {scan:?} scan"
+                );
+                assert!(claimant(advertisement).is_none());
+            });
+        }
+    }
+}
+
+#[test]
+fn probe_without_a_driver_ignored() {
+    let without_a_driver: Vec<(String, String)> = advertisement_fixtures()
+        .into_iter()
+        .filter(|(probe, _)| DRIVERS.iter().all(|driver| driver.key() != probe))
+        .collect();
+    assert!(
+        !without_a_driver.is_empty(),
+        "every recorded probe has a driver now: this scenario needs a probe without one"
+    );
+    for (probe, file) in &without_a_driver {
+        for scan in Scan::ALL {
+            with_advertisement(probe, file, scan, |advertisement| {
+                assert_eq!(
+                    claiming(advertisement),
+                    [] as [&str; 0],
+                    "{probe}/{file}, {scan:?} scan"
+                );
+                assert!(claimant(advertisement).is_none());
+            });
+        }
+    }
+}
+
+#[test]
+fn well_formed_filters() {
+    for driver in DRIVERS {
+        let filter = driver.discovery_filter();
+        assert!(!filter.rules.is_empty(), "{}: a filter without rules", driver.key());
+        for rule in filter.rules {
+            assert!(!rule.conditions.is_empty(), "{}: a rule without conditions", driver.key());
+            let names = rule.conditions.iter().filter(|c| matches!(c, Condition::LocalName(_)));
+            let services = rule.conditions.iter().filter(|c| matches!(c, Condition::Service(_)));
+            assert!(
+                names.count() <= 1 && services.count() <= 1,
+                "{}: a rule with two names or two services, which no system scan filter holds",
+                driver.key()
+            );
+        }
+    }
+}
+
+// Recognised from the advertising packet alone
+
+#[test]
+fn advertising_packet_alone() {
+    for driver in DRIVERS {
+        for file in recorded(driver.key()) {
+            claimed_by_its_driver_alone(driver.key(), &file, Scan::Passive);
+        }
+    }
+}
+
+// Filters never overlap
+
+#[test]
+fn every_recorded_advertisement() {
+    for (probe, file) in &advertisement_fixtures() {
+        let expected: Vec<&str> = owner(probe, file).into_iter().collect();
+        for scan in Scan::ALL {
+            with_advertisement(probe, file, scan, |advertisement| {
+                assert_eq!(claiming(advertisement), expected, "{probe}/{file}, {scan:?} scan");
+            });
+        }
+    }
+}
+
+// Stable driver key
+
+#[test]
+fn keys_match_the_probe_folders() {
+    let folders = probe_folders();
+    let keys: BTreeSet<&str> = DRIVERS.iter().map(Driver::key).collect();
+    assert_eq!(keys.len(), DRIVERS.len(), "two drivers share a key");
+    for key in keys {
+        assert!(folders.iter().any(|folder| folder == key), "{key}: no folder under probes/");
+    }
+}
+
+#[test]
+fn keys_are_kebab_case() {
+    for driver in DRIVERS {
+        let key = driver.key();
+        assert!(
+            key.split('-').all(|word| !word.is_empty()
+                && word.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())),
+            "{key}: not kebab-case"
+        );
+    }
+}
+
+#[test]
+fn keys_are_frozen() {
+    let frozen = BTreeSet::from(KEYS);
+    assert_eq!(frozen.len(), KEYS.len(), "a key recorded twice");
+    for key in DRIVERS.iter().map(Driver::key) {
+        assert!(frozen.contains(key), "{key}: not recorded in KEYS");
+        assert!(!RETIRED.contains(&key), "{key}: retired, and given again");
+    }
+    for key in KEYS {
+        assert!(
+            DRIVERS.iter().any(|driver| driver.key() == key) || RETIRED.contains(&key),
+            "{key}: no driver has it, and it is not retired"
+        );
+    }
+    for key in RETIRED {
+        assert!(frozen.contains(key), "{key}: retired, but not recorded in KEYS");
+    }
 }
 
 // Read-only connection
@@ -53,12 +228,17 @@ fn connection_script_audit() {
 fn session_from_the_scan() {
     let statuses = frames("thermomix-sensor", "2026-12-16-tm7-cook.jsonl", "EstimatorCookStatus");
     let status = &statuses[200];
-    with_advertisement("thermomix-sensor", "advertisement-charger.json", |advertisement| {
-        let mut session = claimant(advertisement).unwrap().open_session();
-        let uuid = characteristic::ESTIMATOR_COOK_STATUS;
-        session.on_frame(uuid, &status.value, status.at()).unwrap();
-        assert!(session.snapshot().cook.is_some());
-    });
+    with_advertisement(
+        "thermomix-sensor",
+        "advertisement-charger.json",
+        Scan::Passive,
+        |advertisement| {
+            let mut session = claimant(advertisement).unwrap().open_session();
+            let uuid = characteristic::ESTIMATOR_COOK_STATUS;
+            session.on_frame(uuid, &status.value, status.at()).unwrap();
+            assert!(session.snapshot().cook.is_some());
+        },
+    );
 }
 
 // Damaged frames rejected

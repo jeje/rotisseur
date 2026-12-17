@@ -1,10 +1,14 @@
 {
-  "name": "TM Sensor",
-  "service_uuids": [
-    "89145240-0c04-4713-96a4-0c88f15d6120"
-  ],
-  "manufacturer_data": {
-    "0x086E": "000100000000"
+  "advertising": {
+    "service_uuids": [
+      "89145240-0c04-4713-96a4-0c88f15d6120"
+    ],
+    "manufacturer_data": {
+      "0x086E": "000100000000"
+    }
   },
-  "note": "Charger advertisement. The four bytes after 0001 identify one unit and are masked with zeros."
+  "scan_response": {
+    "name": "TM Sensor"
+  },
+  "note": "Charger advertisement, from passive and active scans. The four bytes after 0001 identify one unit and are masked with zeros."
 }

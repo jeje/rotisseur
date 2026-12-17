@@ -7,7 +7,9 @@ Thermomix. Roadmap stage 3 delivers the Android app reading the probe directly o
 
 ## What Changes
 
-- First-run pairing wizard, then a list of saved probes.
+- First-run pairing wizard, then a list of saved probes. The system dialog's scan filter is
+  translated from the drivers' discovery filters, and a probe is saved under its driver key,
+  address and address type.
 - A cook followed in the background, with the Bluetooth link held by the app.
 - An ongoing notification: core against target, remaining time, progress; promoted to a Live
   Update on Android versions that support it.
@@ -25,7 +27,9 @@ Thermomix. Roadmap stage 3 delivers the Android app reading the probe directly o
 
 ### Modified Capabilities
 
-None. Builds on `probe-model`, `probe-drivers` and `cook-progress` from `add-core-library`.
+None. Builds on `probe-model`, `probe-drivers` and `cook-progress` from `add-core-library`, and
+on the discovery filter and driver key of `add-pairing-contract`, archived before this change
+starts its code.
 
 ## Out of scope
 

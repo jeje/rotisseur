@@ -9,7 +9,8 @@ app's gateway mode.
 
 ## What Changes
 
-- A generic ESPHome external component that reads supported probes, read-only.
+- A generic ESPHome external component that reads supported probes, read-only. It follows the
+  device the core claims from passive scans, without a scan filter of its own.
 - Outputs through the ESPHome native API, MQTT and the web server event stream; MQTT optional.
 - An example package that an existing ESPHome device can import next to a Bluetooth proxy.
 - The app's gateway mode: values from the gateway, no decoding, the same notification and alerts.
@@ -25,7 +26,8 @@ app's gateway mode.
 ### Modified Capabilities
 
 None. Builds on `probe-drivers`, `thermomix-sensor-driver` and `cook-progress` from
-`add-core-library`, and on the notification and alerts of `add-android-direct-mode`.
+`add-core-library`, on the discovery filter of `add-pairing-contract`, and on the notification
+and alerts of `add-android-direct-mode`.
 
 ## Out of scope
 
