@@ -111,12 +111,18 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   has a key that never changes, the name of its folder under `probes/`, under which a saved
   probe survives updates. No identifier is read from the advertisement: both addresses are
   fixed.
+- ✅ Link state (`add-link-state`): whether the probe is heard, across connections, and why not
+  when it is not: waiting, connected, silent, lost or docked, computed in the core from the times
+  the client gives. A docked probe is the end of a cook, never a loss. Opened with a read-only
+  measurement of the probe taken out of its charger's reach
+  ([log](research/2026-12-18-out-of-reach.md)): the charger keeps the connection open and marks
+  its status frames.
 - First-run pairing wizard: scan filtered on supported probes, select, continue; then a list of
   saved probes. Android Companion Device Manager for the system pairing dialog and background start.
 - Foreground service of type `connectedDevice` holding the Bluetooth link.
 - Live Update notification (Android 16 and later, `ProgressStyle`): core against target, remaining
   time, progress from start to target. Classic ongoing notification as a fallback.
-- Alerts: target reached, probe disconnected, cook ended.
+- Alerts: target reached, probe lost, cook ended.
 - Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
   "oven". Details in `docs/UX.md`.

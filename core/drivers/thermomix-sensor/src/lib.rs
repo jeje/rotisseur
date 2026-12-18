@@ -31,8 +31,7 @@ pub mod characteristic {
     pub const PROBE_TEMP: Uuid = uuid!("7edda774-045e-4bbf-909b-45d1991a2876");
     /// Probe battery, scale not established (§ 4.4).
     pub const PROBE_BATTERY: Uuid = uuid!("2adb4877-68d8-4884-bd3c-d83853bf27b8");
-    /// Charger battery and probe presence (§ 4.4, § 4.5). Its descriptor calls it `M+Battery`:
-    /// most likely MEATER+, whose repeater charger has the same characteristic (§ 1.1).
+    /// Charger battery and probe presence (§ 4.4, § 4.5). Its descriptor calls it `M+Battery`.
     pub const CHARGER_BATTERY: Uuid = uuid!("22db81c4-d125-4e8f-99a4-3609e4c9a017");
     /// Command channel. Never written.
     pub const STATUS_CMD: Uuid = uuid!("e03c6ccc-2aa7-40a4-8a66-c98b599b737a");
@@ -116,6 +115,10 @@ impl Driver for ThermomixSensor {
         &CONNECTION_SCRIPT
     }
 
+    fn silent_after_millis(&self) -> u64 {
+        SILENT_AFTER_MILLIS
+    }
+
     fn open_session(&self) -> ThermomixSensorSession {
         ThermomixSensorSession::default()
     }
@@ -138,10 +141,27 @@ const PROBE_TEMP_LEN: usize = 12;
 const CHARGER_BATTERY_LEN: usize = 3;
 const NO_ESTIMATE: u32 = 0xFFFF_FFFF;
 
+/// Byte 0 of a status frame when the charger has lost the probe and repeats its last values
+/// (§ 4.2).
+const PROBE_OUT_OF_REACH: u8 = 0x01;
+
 /// Time without a valid `EstimatorCookStatus` frame after which temperatures come from
 /// `ProbeTemp` again. Status frames come about every second; the recordings never go 1.2 s
 /// without one.
 const STATUS_TIMEOUT_MILLIS: u64 = 5_000;
+
+/// The silence threshold: a choice, not a protocol fact. Status frames come about every second and
+/// temperature frames about every 2 s (§ 4.1, § 4.2). In the recordings, the longest gap between
+/// two new readings, as this driver records them, is 1.32 s in the TM7 cook, 4.05 s in the desk
+/// session, and 1.08 s outside the loss in the out-of-reach recording: 10 s is more than twice the
+/// worst, and under the gateway's 30 s watchdog. Should status frames stop while temperature
+/// frames go on, readings would pause for [`STATUS_TIMEOUT_MILLIS`] plus one temperature interval:
+/// up to 9.98 s with the longest recorded one (4.98 s), still under it. A hypothesis: no recording
+/// shows status frames stopping. The threshold also counts from a connection's opening, before
+/// its connection script has run: in the TM7 cook, the first reading came about 5 s after the
+/// Mac connected (T+0:30 in its research log, first `ProbeTemp` at 35.1 s). A hypothesis too:
+/// one rough measurement, on one client.
+const SILENT_AFTER_MILLIS: u64 = 10_000;
 
 fn exact<const N: usize>(value: &[u8]) -> Result<&[u8; N], FrameError> {
     value.try_into().map_err(|_| FrameError::WrongLength { expected: N, actual: value.len() })
@@ -210,6 +230,15 @@ impl ThermomixSensorSession {
         if crc16_xmodem(body) != u16::from_le_bytes([*crc_low, *crc_high]) {
             return Err(FrameError::BadChecksum);
         }
+        // A valid status frame, even one that brings no reading, holds off the `ProbeTemp`
+        // fallback.
+        self.last_status_at = Some(at);
+        if frame[0] == PROBE_OUT_OF_REACH {
+            // The values it repeats are no longer heard from the probe: no reading, no signal, and
+            // the cook status as last reported.
+            self.snapshot.signal_dbm = None;
+            return Ok(());
+        }
         let state = cook_state(frame[1]);
         // 0 in the idle state means none; only cooking and target reached carry an estimate.
         let remaining = u32::from_le_bytes([frame[10], frame[11], frame[12], frame[13]]);
@@ -222,7 +251,6 @@ impl ThermomixSensorSession {
         // Signed: negative means none, before cooking and after a reset.
         let elapsed = i32::from_le_bytes([frame[18], frame[19], frame[20], frame[21]]);
         let elapsed_cooking_seconds = u32::try_from(elapsed).ok();
-        self.last_status_at = Some(at);
         self.record_temperatures(celsius([frame[2], frame[3]]), celsius([frame[4], frame[5]]), at);
         self.snapshot.cook = Some(CookStatus {
             state,

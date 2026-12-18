@@ -7,6 +7,7 @@ described in `docs/research/`.
 | --- | --- |
 | `2026-12-16-desk.jsonl` | Desk session: probe out of its charger at room temperature, then docked. 1,614 frames |
 | `2026-12-16-tm7-cook.jsonl` | Oven cook driven by a TM7, target 65 °C, from the target set to the probe docked. 5,229 frames |
+| `2026-12-18-out-of-reach.jsonl` | Probe taken out of its charger's reach for about 5 min with the connection open, brought back, then docked. 783 frames. Named in `rotisseur-testkit` (`OUT_OF_REACH`), so that the tests of a probe within reach leave it out |
 | `advertisement-charger.json` | The charger's advertisement, each packet apart, its unit identifier masked with zeros |
 | `advertisement-unrelated.json` | Synthetic, not recorded: a device no driver supports, advertising the standard Battery service. Listed in `UNRELATED` in `core/rotisseur/tests/probe_drivers.rs`, since every other advertisement here must be claimed by this probe's driver |
 | `expected.json` | Values that key frames must decode to |
@@ -46,4 +47,5 @@ an active one does.
 Times of day (replaced by relative times), device identifiers and addresses, the serial number,
 the `Signature` and `ProbeInfo` reads, the `ProbeRssi` and `ChargerTemp` notifications (the first
 repeats byte 28 of `EstimatorCookStatus`, the second is not understood), and every other device
-seen nearby.
+seen nearby. The probe's own advertising, heard while its charger had lost it, is left out too:
+its manufacturer data may carry a serial number.

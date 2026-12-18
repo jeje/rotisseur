@@ -1,14 +1,16 @@
 # Thermomix® Sensor BLE protocol
 
-> **Version 0.3, 2026-12-17.** Everything was observed **read-only** (no characteristic write)
+> **Version 0.4, 2026-12-18.** Everything was observed **read-only** (no characteristic write)
 > from a Mac with `bleak`, and the advertising also from ESPHome Bluetooth proxies. Hardware:
 > TSNP probe, firmware "1.3.17_5"; TSNC charger, firmware "03|00.01.05.02", hardware "01|00";
 > Thermomix TM7 as the other central.
 > Evidence: [`research/2026-12-16-first-analysis.md`](research/2026-12-16-first-analysis.md)
 > (desk session), [`research/2026-12-16-tm7-cook.md`](research/2026-12-16-tm7-cook.md)
-> (real oven cook driven by the TM7) and
+> (real oven cook driven by the TM7),
 > [`research/2026-12-17-advertising.md`](research/2026-12-17-advertising.md) (advertising from
-> passive and active scans).
+> passive and active scans) and
+> [`research/2026-12-18-out-of-reach.md`](research/2026-12-18-out-of-reach.md) (probe out of its
+> charger's reach).
 >
 > Each line says whether it is **established** (measured and cross-checked) or a **hypothesis**.
 
@@ -23,7 +25,8 @@
 | **The charger accepts 2 centrals at once**: a TM7 driving a Sensor cook and a second client, both receiving notifications | **established** | TM7 cook: Mac connected while the TM7 was connected, 28 min without a drop |
 | The charger still advertises while one central (the TM7) is connected | established | the Mac found and connected to it during the TM7 cook |
 | Link through a closed oven door, charger < 1 m from the oven | established: −88 to −51 dBm on the probe → charger link, no drop in 28 min | TM7 cook |
-| Does the probe advertise on its own when the charger is far away or closed? | unknown | to test |
+| **Out of its reach, the charger keeps the client connected** and goes on sending status frames: the last temperatures repeated for about 6 s, then marked by byte 0 = `01` (§ 4.2) until the probe returns | established | two out-of-reach tests |
+| **The probe advertises on its own while its charger has lost it**: company ID 0x037B (Apption Labs), service 0x180A, no name. When it stops after its return is not settled | established | two out-of-reach tests: heard best by another proxy than the charger, only around the losses |
 | **The Sensor is supplied to Vorwerk by Apption Labs, the maker of MEATER**, and derives from MEATER hardware and firmware | **established** | Vorwerk support page "Thermomix® Sensor Patents and Patent Applications" ("patents of our supplier ApptionLabs Ltd."); § 1.1 |
 
 ### 1.1 MEATER lineage — established
@@ -32,20 +35,20 @@
 `89145240-…`, Vorwerk company ID 0x086E (MEATER uses Apption Labs' 0x037B and the services
 `a75cc7fc-…` and `c9e2746c-…`). Its FCC filings are under Vorwerk's grantee code (2AGEL; Apption
 Labs files under 2AI5I). It has one internal sensor, and Thermomix-specific characteristics. A
-MEATER app or integration does not find it.
+MEATER app or integration does not find it. Away from its charger, though, the probe itself
+advertises under Apption Labs' company ID (§ 1).
 
-**Inside, a MEATER derivative.** Comparison with community MEATER projects
-([R00S/meater-in-local-haos](https://github.com/R00S/meater-in-local-haos),
-[Emkraan/homeassistant-meater](https://github.com/Emkraan/homeassistant-meater)), identifiers and
-formats only:
+**Inside, a MEATER derivative.** Comparison with community MEATER projects free of decompiled
+material ([Emkraan/homeassistant-meater](https://github.com/Emkraan/homeassistant-meater),
+[nathanfaber/meaterble](https://github.com/nathanfaber/meaterble),
+[matze/meater](https://github.com/matze/meater)), identifiers and formats only:
 
 | Sensor | MEATER counterpart |
 | --- | --- |
 | `ProbeTemp` `7edda774…`: 12 bytes, 6 × int16 LE, 1/32 °C, word 0 tip, word 5 ambient | **identical to the MEATER Pro / MEATER 2 Plus**. The Sensor fills words 1-4 with `0xFC00` where the Pro carries its four other internal sensors |
 | `ProbeBattery` `2adb4877…`, 2 bytes | same UUID; 2 bytes like the first-generation MEATER, where the Pro sends 5 |
-| `ProbeLogState`, `ProbeCookSetup` | same UUIDs as MEATER probe characteristics (both generations) |
-| `ProbeInfo`, `M+Battery`, `StatusCmd`, `ProbeRssi`, `ChargerTemp` | same UUIDs as the MEATER+ repeater charger |
-| `EstimatorCookSetup`, `EstimatorCookStatus`, `ProbeTempHistory`, `Signature` | not found in the community MEATER projects: Vorwerk-specific, or undocumented MEATER parts |
+| `ProbeLogState`, `ProbeCookSetup`, `ProbeTempHistory` | same UUIDs as in a first-generation MEATER's GATT table (nathanfaber) |
+| `ProbeInfo`, `M+Battery`, `StatusCmd`, `ProbeRssi`, `ChargerTemp`, `EstimatorCookSetup`, `EstimatorCookStatus`, `Signature` | not found in these projects: Vorwerk-specific, or MEATER parts they do not document |
 
 ⚠️ The first-generation MEATER format (1/16 °C, ambient computed from raw values) does not apply;
 the second-generation one does. A MEATER Pro driver would share the `ProbeTemp` decoder.
@@ -133,7 +136,7 @@ calibrated against a reference thermometer.
 
 | Bytes | Type | Meaning | Status |
 | --- | --- | --- | --- |
-| 0 | u8 | always `00` so far | unknown |
+| 0 | u8 | **probe reach**: `00` probe heard; `01` the charger has lost the probe and repeats the last temperatures; `03`, then `05`, for one or two frames each as the probe returns, with fresh temperatures | `00` and `01` established (two out-of-reach tests). `03` and `05`: hypothesis, steps of the return |
 | 1 | u8 | **cook state**, see § 4.7 (`00` idle, `01` target set, `02` cooking, `06` target reached) | established for these four values |
 | 2-3 | i16, 1/32 °C | **core**, identical to `ProbeTemp` word 0 | established |
 | 4-5 | i16, 1/32 °C | **ambient**, identical to `ProbeTemp` word 5 | established |
@@ -150,6 +153,13 @@ calibrated against a reference thermometer.
 
 Real frame at rest: `0000 9402 e002 000000000000000000000000 ffffffff 00000000 50 50 d5 1aa6`
 → core 20.625 °C, ambient 23.0 °C, signal −43 dBm.
+
+**Out of reach** (two tests, established): for about 6 s after the probe's last `ProbeTemp`, the
+frames keep byte 0 = `00` and repeat the last temperatures. Then byte 0 turns `01` and `StatusCmd`
+notifies `01`, as it does on docking (§ 4.5), so only byte 0 tells a loss apart. The frames keep
+their pace of about one per second, and byte 28 keeps changing while no probe is heard. On the
+return, `03` brings fresh temperatures, `05` comes with `StatusCmd` back to `00`, and `00` follows
+within about 2 s.
 
 **The remaining-time estimate is computed by the charger, not by the TM7.** The TM7 displays it:
 its "no time estimate" matched the `0xFFFFFFFF` value, and its 45, 40 and 16 min matched the
@@ -174,15 +184,16 @@ drops when a hand covers the ceramic end (the antenna is probably there).
 ### 4.4 Batteries — hypotheses
 
 - `ProbeBattery` = `08 00`: 8 tenths, i.e. 80 % (MEATER formula `(b0 + b1) × 10`)? Consistent
-  with byte 26 of § 4.2. Unchanged after a 30 min cook.
+  with byte 26 of § 4.2. Unchanged after a 30 min cook. It also notifies 3 to 4 s before the
+  readings resume after a loss (two out-of-reach tests).
 - `M+Battery` = 3 bytes: byte 0 = `0x50` = 80 % (charger)? Byte 2 = state:
   `0x0f` with the probe out, then `0x80` → `0x85` when the probe is docked again (probe present, charging?).
 
 ### 4.5 Docking the probe — established
 
 `M+Battery` `50000f` → `500080` → `500085`, `StatusCmd` notifies `01`, then the charger
-disconnects: about 5.5 s after `500080` and 4 s after `StatusCmd`, in both sessions (the bench
-logs disconnections to the second).
+disconnects: about 5.5 s after `500080` and 4 s after `StatusCmd`, in both sessions, and about
+5 s and 4 s in both out-of-reach tests (the bench logs disconnections to the second).
 
 ### 4.6 `ProbeInfo`
 
@@ -240,9 +251,10 @@ explained. Rotisseur does not use it until it is: open question 7 (§ 6) says wh
 ## 6. Open questions
 
 1. Meat profiles: states `03`-`05`, bytes 14-17 (resting time?), bytes 3-6 of `EstimatorCookSetup`.
-2. Meaning of bytes 0 and 6-9 of `EstimatorCookStatus`.
+2. Meaning of bytes 6-9 of `EstimatorCookStatus`, and of values `03` and `05` of byte 0 (§ 4.2).
 3. What happens without a TM7: does a cook set up from a phone (Cooking Center) use the same characteristics?
-4. Does the probe talk directly when the charger is far away?
+4. What the charger sends about a running cook while it has lost the probe: neither out-of-reach
+   test had one (§ 4.2). And when the probe stops advertising on its own after its return (§ 1).
 5. Battery scales, over a long cook or a low battery.
 6. Calibration of core and ambient against a reference thermometer with an air probe (water,
    oven), and the ambient lag.

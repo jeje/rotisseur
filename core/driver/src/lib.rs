@@ -82,6 +82,12 @@ pub trait Driver {
     /// The operations a client performs, in order, once connected.
     fn connection_script(&self) -> &'static [GattOperation];
 
+    /// How long, in milliseconds, a connection may go without new readings from the probe before
+    /// it counts as silent. Longer than any gap between two new readings in the recordings of the
+    /// probe while it stays within reach, so that a quiet probe is told from a lost one the same
+    /// way on every client.
+    fn silent_after_millis(&self) -> u64;
+
     /// A session for one connection, opened before the connection script runs.
     fn open_session(&self) -> Self::Session;
 }

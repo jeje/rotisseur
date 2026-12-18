@@ -99,6 +99,27 @@ pub fn recording_fixtures() -> Vec<(String, String)> {
         .collect()
 }
 
+/// The recording in which the probe leaves its charger's reach, as its probe folder and its file
+/// name. Every other recording under `probes/` keeps the probe within reach throughout.
+pub const OUT_OF_REACH: (&str, &str) = ("thermomix-sensor", "2026-12-18-out-of-reach.jsonl");
+
+/// Every recording of [`recording_fixtures`] in which the probe stays within reach:
+/// [`OUT_OF_REACH`] left out.
+///
+/// # Panics
+///
+/// When [`OUT_OF_REACH`] is missing, so that a renamed one is not taken for a recording within
+/// reach.
+#[must_use]
+pub fn recordings_within_reach() -> Vec<(String, String)> {
+    let (probe, file) = OUT_OF_REACH;
+    let mut all = recording_fixtures();
+    let before = all.len();
+    all.retain(|(p, f)| (p.as_str(), f.as_str()) != OUT_OF_REACH);
+    assert!(all.len() < before, "{probe}/fixtures/{file}: named out of reach, but not recorded");
+    all
+}
+
 /// A time of a recording, in seconds from its start, as a timestamp on the test clock.
 #[must_use]
 pub fn at_seconds(t: f64) -> Timestamp {
