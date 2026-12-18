@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A probe, its handle above its needle, inside the safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46,30a8,8 0,1 1,16 0a8,8 0,1 1,-16 0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51,40h6v34a3,3 0,0 1,-6 0z" />
+</vector>

@@ -12,3 +12,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: build
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build

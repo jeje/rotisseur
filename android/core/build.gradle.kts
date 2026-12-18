@@ -65,7 +65,10 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.jna)
+    // JNA comes from whoever runs the bindings: its jar for the tests on a JDK, its Android
+    // archive, which holds the native part for Android, in `app`.
+    compileOnly(libs.jna)
+    testImplementation(libs.jna)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.serialization.json)
 }

@@ -2,7 +2,7 @@
 
 ## 1. App skeleton
 
-- [ ] 1.1 App module under `android/` on the toolchain of `design.md`, consuming the core
+- [x] 1.1 App module under `android/` on the toolchain of `design.md`, consuming the core
   through `android/core`, the Kotlin bindings of `add-core-bindings`, archived before this task
   starts; `just android-check` gains the app's build, unit tests and lint — verify:
   `just android-check` passes in CI

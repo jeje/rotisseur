@@ -61,7 +61,7 @@ jobs:
     # On pull requests, only when they change what the job builds; on main and manual runs, always.
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # the first Rust toolchain download, host library build and Gradle start
+    timeout-minutes: 30 # the Rust toolchain download, the core built twice (host, Android), Gradle
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,6 +85,16 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml', 'android/**/*.gradle.kts') }}
           restore-keys: gradle-${{ runner.os }}-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # The core's dependencies, fetched and built for the host and for Android, renewed when
+          # the lock file or the toolchain changes.
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: cargo-android-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+          restore-keys: cargo-android-${{ runner.os }}-
       - run: just android-check
 
   gate:
