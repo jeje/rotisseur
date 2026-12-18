@@ -17,11 +17,13 @@ read-only; [`docs/PROTOCOL.md`](docs/PROTOCOL.md) holds what is established and 
 | `probes/` | Golden fixtures that every decoder is tested against, one folder per probe | active |
 | `core/` | Shared core in Rust: model, driver contract, drivers, cook progress | active |
 | `tools/ble-lab/` | Mac bench: read-only Bluetooth agent driven over JSON (Python, Swift) | active |
-| `android/`, `esphome/`, `macos/` | App, gateway component, Mac app | roadmap stages 3-6 |
+| `android/` | Gradle build: for now the core's Kotlin bindings, tested on a JDK; the app follows | stage 3 |
+| `esphome/`, `macos/` | Gateway component, Mac app | roadmap stages 4-6 |
 
 Tool versions are pinned in `mise.toml`; `just setup` installs them and enables the git hooks.
 Rust is pinned in `core/rust-toolchain.toml`, which rustup reads; `just setup` installs it through
-rustup, and stops with a hint when rustup is missing.
+rustup, and stops with a hint when rustup is missing. The JDK is pinned in `mise.toml` too; Gradle
+comes through `android/gradlew`, whose wrapper checks the distribution against its checksum.
 
 ## Hard rules
 
@@ -72,10 +74,15 @@ rustup, and stops with a hint when rustup is missing.
 ## Verify
 
 ```bash
-just check       # hygiene, typos, Markdown, links, EditorConfig, workflows, shell, OpenSpec,
-                 # secrets, and the core
-just core-test   # the core alone: format, lints, tests on every fixture, docs, dependency
-                 # licences and sources, build without std
+just check              # every check below
+just repository-check   # hygiene, typos, Markdown, links, EditorConfig, workflows, shell,
+                        # OpenSpec, secrets, and the core
+just core-test          # the core alone: format, lints, tests on every fixture, docs, dependency
+                        # licences and sources, build without std
+just android-check      # the core's Kotlin bindings, generated and tested on a JDK
 ```
 
-CI runs the same `just check`; its single required check is **CI gate**.
+CI runs the same `just check` in two jobs: `repository` runs `just repository-check`, and
+`android` runs `just android-check`, on pull requests only when they change `core/`, `probes/`,
+`android/`, `mise.toml`, the `justfile` or the workflow. Its single required check is **CI gate**,
+which needs both.

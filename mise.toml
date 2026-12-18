@@ -1,5 +1,6 @@
 # Tool versions for every contributor and for CI. `just setup` installs them. Rust is pinned in
-# core/rust-toolchain.toml, which rustup reads: `just setup` installs it through rustup.
+# core/rust-toolchain.toml, which rustup reads: `just setup` installs it through rustup. Gradle comes
+# through the wrapper under android/, which checks its distribution's checksum.
 [tools]
 node = "24.22.2"
 "npm:@fission-ai/openspec" = "2.4.1"
@@ -12,3 +13,4 @@ editorconfig-checker = "4.0.2"
 actionlint = "1.7.12"
 shellcheck = "0.12.0"
 "cargo-deny" = "0.22.3"
+java = "temurin-21.0.13.1+2.0.LTS"

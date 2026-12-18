@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["model", "driver", "drivers/*", "cook-progress", "rotisseur", "testkit"]
+members = ["model", "driver", "drivers/*", "cook-progress", "rotisseur", "testkit", "uniffi"]
 
 [workspace.package]
 version = "0.1.0"
@@ -15,6 +15,7 @@ rotisseur-model = { path = "model" }
 rotisseur-driver = { path = "driver" }
 rotisseur-thermomix-sensor = { path = "drivers/thermomix-sensor" }
 rotisseur-cook-progress = { path = "cook-progress" }
+rotisseur-core = { path = "rotisseur" }
 rotisseur-testkit = { path = "testkit" }
 # Used by the no_std crates: default features off, so that none brings the standard library or a
 # heap (docs/RUST.md).
@@ -24,6 +25,9 @@ uuid = { version = "1.29", default-features = false }
 # Tests only.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The bindings crate only. Pinned exactly: UniFFI breaks its API between minor versions, and the
+# generator comes from the same crate (docs/decisions/0004-core-bindings.md).
+uniffi = "=0.33.0"
 
 # The rules these lints enforce, with their reasons: docs/RUST.md. Silencing one takes
 # `#[expect(lint, reason = "...")]`.
@@ -49,7 +53,7 @@ panic = "warn"
 indexing_slicing = "warn"
 todo = "warn"
 unimplemented = "warn"
-# Every crate but the test kit runs without the standard library.
+# Every crate but the test kit and the bindings runs without the standard library.
 std_instead_of_core = "warn"
 alloc_instead_of_core = "warn"
 # No leftovers from debugging.

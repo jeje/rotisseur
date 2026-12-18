@@ -1,14 +1,15 @@
 # Architecture
 
 How the code of Rotisseur fits together. Why it is built this way:
-[`decisions/0002-core-technology.md`](decisions/0002-core-technology.md).
+[`decisions/0002-core-technology.md`](decisions/0002-core-technology.md), and for the bindings
+[`decisions/0004-core-bindings.md`](decisions/0004-core-bindings.md).
 
 ## The shared core
 
 One Rust workspace in `core/` holds everything that must give the same values on every client:
 decoding the probes and turning estimates into a displayed time. The Android app reaches it
-through UniFFI (stage 3), the ESPHome gateway through a C library prebuilt per chip family
-(stage 4).
+through UniFFI and `rotisseur-uniffi` (stage 3), the ESPHome gateway through a C library prebuilt
+per chip family (stage 4).
 
 ```mermaid
 flowchart BT
@@ -17,6 +18,7 @@ flowchart BT
   thermomix["rotisseur-thermomix-sensor<br/>a driver"]
   progress["rotisseur-cook-progress<br/>approximate, precise, done"]
   core["rotisseur-core<br/>every driver, for clients"]
+  uniffi["rotisseur-uniffi<br/>the core for Kotlin"]
 
   driver --> model
   thermomix --> driver
@@ -26,6 +28,7 @@ flowchart BT
   core --> driver
   core --> thermomix
   core --> progress
+  uniffi --> core
 ```
 
 | Crate | Path | Role |
@@ -34,7 +37,8 @@ flowchart BT
 | `rotisseur-driver` | `core/driver/` | The contract every driver fulfils: a key that never changes, a discovery filter given as data, connection script, sessions that turn frames into a snapshot |
 | `rotisseur-thermomix-sensor` | `core/drivers/thermomix-sensor/` | Thermomix Sensor driver, following [`PROTOCOL.md`](PROTOCOL.md) |
 | `rotisseur-cook-progress` | `core/cook-progress/` | What a person sees of the remaining time: estimating, about N min, a smoothed countdown, done |
-| `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, and the entry point of the future bindings |
+| `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, and the entry point of the bindings |
+| `rotisseur-uniffi` | `core/uniffi/` | The core for clients in other languages, through UniFFI: drivers as data, the scan rule, probe sessions, as owned types |
 | `rotisseur-testkit` | `core/testkit/` | Test support: reads `probes/<probe>/fixtures/` |
 
 ## Rules
@@ -43,8 +47,9 @@ flowchart BT
   `rotisseur-testkit` and dev-dependencies excepted. An architecture test
   (`core/model/tests/architecture.rs`) fails otherwise: adding a probe never changes the model,
   the contract or the cook progress rules.
-- **No standard library, no heap.** Every crate but the test kit runs on an ESP32 unchanged:
-  `just core-test` builds `rotisseur-core` for a RISC-V microcontroller to prove it.
+- **No standard library, no heap.** Every crate but the test kit and the bindings runs on an
+  ESP32 unchanged: `just core-test` builds `rotisseur-core` for a RISC-V microcontroller to prove
+  it.
 - **No clock of its own.** Every function takes the time it runs at, so tests drive a
   deterministic clock. Clients pass a monotonic clock, never the wall clock, which can be set
   during a cook; they turn a time into a time of day only to show it.

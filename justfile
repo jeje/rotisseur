@@ -13,8 +13,13 @@ setup:
     git config core.hooksPath .githooks
     @echo "Hooks enabled. See docs/commit-hygiene.md to add your private denylist."
 
-# Repository quality gate. CI runs exactly this.
-check: hygiene typos lint-md check-links check-editorconfig lint-actions lint-shell spec-validate secrets core-test
+# CI runs it in two jobs: `repository` runs `repository-check`, and `android` runs
+# `android-check`, on pull requests only when they change its inputs (.github/workflows/ci.yml).
+# Repository quality gate: every check.
+check: repository-check android-check
+
+# Every check but the Android build: what the CI's `repository` job runs.
+repository-check: hygiene typos lint-md check-links check-editorconfig lint-actions lint-shell spec-validate secrets core-test
 
 # Forbidden paths and personal data in tracked files.
 hygiene:
@@ -68,3 +73,10 @@ core-test:
     cargo fetch --locked
     cargo deny --locked --offline check licenses bans sources
     cargo build --locked --release --target riscv32imc-unknown-none-elf -p rotisseur-core
+
+# Generated from the host library and tested against the probe fixtures (JDK pinned in mise.toml,
+# Gradle through its wrapper, docs/decisions/0004-core-bindings.md).
+# Android build: the core's Kotlin bindings, tested on a JDK.
+[working-directory('android')]
+android-check:
+    ./gradlew --warning-mode fail :core:test

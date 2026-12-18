@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use rotisseur_core::driver::{Advertisement, Condition, Driver, GattOperation, Session};
+use rotisseur_core::driver::{Advertisement, DiscoveryCondition, Driver, GattOperation, Session};
 use rotisseur_core::thermomix_sensor::characteristic;
 use rotisseur_core::{DRIVERS, claimant};
 use rotisseur_testkit::{Scan, advertisement_fixtures, frames, probe_folders, with_advertisement};
@@ -126,8 +126,10 @@ fn well_formed_filters() {
         assert!(!filter.rules.is_empty(), "{}: a filter without rules", driver.key());
         for rule in filter.rules {
             assert!(!rule.conditions.is_empty(), "{}: a rule without conditions", driver.key());
-            let names = rule.conditions.iter().filter(|c| matches!(c, Condition::LocalName(_)));
-            let services = rule.conditions.iter().filter(|c| matches!(c, Condition::Service(_)));
+            let names =
+                rule.conditions.iter().filter(|c| matches!(c, DiscoveryCondition::LocalName(_)));
+            let services =
+                rule.conditions.iter().filter(|c| matches!(c, DiscoveryCondition::Service(_)));
             assert!(
                 names.count() <= 1 && services.count() <= 1,
                 "{}: a rule with two names or two services, which no system scan filter holds",

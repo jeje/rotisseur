@@ -9,7 +9,9 @@
 
 mod discovery;
 
-pub use discovery::{Advertisement, Condition, DiscoveryFilter, ManufacturerData, Rule};
+pub use discovery::{
+    Advertisement, DiscoveryCondition, DiscoveryFilter, DiscoveryRule, ManufacturerData,
+};
 use rotisseur_model::{Capabilities, Snapshot, Timestamp};
 
 /// A Bluetooth UUID, from the `uuid` crate that Bluetooth libraries share. Constants are written

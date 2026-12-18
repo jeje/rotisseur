@@ -14,6 +14,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Changed paths
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # the pull request's merge commit and its parents, the base branch first
+          persist-credentials: false
+      - name: Paths that the Android build depends on
+        id: filter
+        # What `just android-check` builds, and the tools it runs with. Written here rather than
+        # with a path filter action: the repository allows GitHub's own actions and mise's only
+        # (docs/decisions/0001-repository-practices.md).
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          if grep --quiet --extended-regexp \
+            '^(core|probes|android)/|^(\.github/workflows/ci\.yml|mise\.toml|justfile)$' <<< "$changed"
+          then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "android=false" >> "$GITHUB_OUTPUT"
+          fi
+
   repository:
     name: Repository checks
     runs-on: ubuntu-latest
@@ -26,12 +53,44 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.2
-      - run: just check
+      - run: just repository-check
+
+  android:
+    name: Android build
+    needs: changes
+    # On pull requests, only when they change what the job builds; on main and manual runs, always.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.android == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20 # the first Rust toolchain download, host library build and Gradle start
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Gradle wrapper jar is the one Gradle publishes
+        working-directory: android
+        run: |
+          version=$(sed -n 's|^distributionUrl=.*/gradle-\(.*\)-bin\.zip$|\1|p' \
+            gradle/wrapper/gradle-wrapper.properties)
+          expected=$(curl --fail --silent --show-error --location \
+            "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
+          printf '%s  %s\n' "$expected" gradle/wrapper/gradle-wrapper.jar | sha256sum --check --strict
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.2 # also caches what mise installs, the JDK among them
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Gradle's distribution and dependencies, renewed when the build files change.
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml', 'android/**/*.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - run: just android-check
 
   gate:
     name: CI gate
     if: always()
-    needs: [repository]
+    needs: [changes, repository, android]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

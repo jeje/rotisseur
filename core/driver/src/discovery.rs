@@ -28,16 +28,16 @@ pub struct Advertisement<'a> {
 // which the core never receives since each platform hands it a parsed advertisement, or wrap a
 // platform scanner and need `std`. None evaluates a declarative filter without `std`.
 
-/// One condition of a [`Rule`].
+/// One condition of a [`DiscoveryRule`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Condition {
+pub enum DiscoveryCondition {
     /// The device advertises exactly this local name, not a prefix of it.
     LocalName(&'static str),
     /// The device advertises this service.
     Service(Uuid),
 }
 
-impl Condition {
+impl DiscoveryCondition {
     /// Whether `advertisement` meets this condition.
     #[must_use]
     pub fn holds(&self, advertisement: &Advertisement<'_>) -> bool {
@@ -51,12 +51,12 @@ impl Condition {
 /// Conditions that must all hold. A client turns one rule into one system scan filter, which
 /// holds one name and one service: a rule holds at most one condition of each kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Rule {
+pub struct DiscoveryRule {
     /// The conditions, at least one, and at most one of each kind.
-    pub conditions: &'static [Condition],
+    pub conditions: &'static [DiscoveryCondition],
 }
 
-impl Rule {
+impl DiscoveryRule {
     /// Whether every condition holds for `advertisement`. A rule without conditions matches
     /// nothing, so that a malformed filter lists no device rather than every device.
     #[must_use]
@@ -72,7 +72,7 @@ impl Rule {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DiscoveryFilter {
     /// The rules, at least one.
-    pub rules: &'static [Rule],
+    pub rules: &'static [DiscoveryRule],
 }
 
 impl DiscoveryFilter {
