@@ -117,8 +117,9 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - Live Update notification (Android 16 and later, `ProgressStyle`): core against target, remaining
   time, progress from start to target. Classic ongoing notification as a fallback.
 - Alerts: target reached, probe disconnected, cook ended.
-- Dark interface with one accent color, a geometric typeface and tabular figures for readouts.
-  The ambient value is labelled "ambient (probe)", never "oven".
+- Light and dark themes following the system setting, one accent colour, a geometric typeface
+  and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
+  "oven". Details in `docs/UX.md`.
 - Release: signed sideload APK attached to a GitHub release after each merge that changes the app,
   with the licence texts of the Rust crates the core links (decision 0003).
 - Exit check: a complete real cook followed on a physical phone, with the notification and alerts.

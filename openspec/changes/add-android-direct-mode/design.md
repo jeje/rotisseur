@@ -31,9 +31,9 @@ Bluetooth clients; with a Thermomix connected, one slot is left for the phone.
   of cooking to the target.
 - **Separate alert channel** with sound and vibration for target reached and probe lost; the
   ongoing notification stays silent.
-- **Interface**: Jetpack Compose, dark theme, one accent colour, a geometric typeface, tabular
-  figures. The accent is not green: the app follows probes of several brands, and green means
-  "good" in it. Details in `docs/UX.md`.
+- **Interface**: Jetpack Compose, light and dark themes following the system setting, one
+  aubergine accent colour, a geometric typeface, tabular figures. The accent is not green: the
+  app follows probes of several brands, and green means "good" in it. Details in `docs/UX.md`.
 - **Toolchain**, checked again when the stage starts: Gradle version catalog, Kotlin 2.5,
   Android Gradle Plugin 9.5, Compose BOM 2026.12, compileSdk 37.1 (which Compose 1.13 needs),
   minSdk 29, targetSdk 37, Android lint with every warning an error and no baseline. The core is
