@@ -99,6 +99,7 @@ tasks.named("preBuild") {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":ui"))
     // The Android archive of JNA, which holds its native part: the core's bindings load through it.
     implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(platform(libs.compose.bom))

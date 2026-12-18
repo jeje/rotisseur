@@ -96,6 +96,17 @@ jobs:
           key: cargo-android-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
           restore-keys: cargo-android-${{ runner.os }}-
       - run: just android-check
+      - name: Keep the screenshots rendered against changed or missing references
+        # `just ui-references <run id>` makes them the new references, once looked at.
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-screenshots
+          path: |
+            android/ui/build/outputs/roborazzi/
+            android/ui/build/reports/roborazzi/
+          if-no-files-found: ignore
+          retention-days: 14
 
   gate:
     name: CI gate

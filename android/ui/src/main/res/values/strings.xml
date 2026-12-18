@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The theme's strings, in the voice of docs/UX.md; French in values-fr. -->
+<resources>
+    <!-- Units: the same in both languages, joined to the number by a no-break space. -->
+    <string name="unit_celsius" translatable="false">°C</string>
+    <string name="temperature_celsius" translatable="false">%1$d °C</string>
+    <string name="duration_minutes" translatable="false">%1$d min</string>
+
+    <!-- Labels, in sentence case: their style sets them in capitals. -->
+    <string name="label_target">Target</string>
+    <string name="label_remaining">Remaining</string>
+    <string name="label_ambient_probe">Ambient (probe)</string>
+    <string name="label_elapsed">Elapsed</string>
+    <string name="label_signal">Signal</string>
+
+    <!-- The state chip. -->
+    <string name="chip_no_cook">No cook</string>
+    <string name="chip_target_set">Target set</string>
+    <string name="chip_cooking">Cooking</string>
+    <string name="chip_target_reached">Target reached</string>
+    <string name="chip_cook_ended">Cook ended</string>
+
+    <!-- Signal levels. -->
+    <string name="signal_good">Good</string>
+    <string name="signal_fair">Fair</string>
+    <string name="signal_weak">Weak</string>
+    <string name="signal_none">None</string>
+
+    <!-- Read aloud for icons. -->
+    <string name="cd_back">Back</string>
+    <string name="cd_more">More options</string>
+    <string name="cd_signal">Signal: %1$s</string>
+
+    <!-- The cook screen. -->
+    <string name="remaining_ready_around">Ready around %1$s</string>
+    <string name="progress_target">Target %1$s</string>
+    <string name="reached_title">Take the dish out</string>
+    <string name="reached_text">Reached in %1$s.</string>
+
+    <!-- Actions. -->
+    <string name="action_got_it">Got it</string>
+    <string name="action_stop_following">Stop following</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_turn_on">Turn on</string>
+
+    <!-- Banners. -->
+    <string name="bluetooth_off_title">Bluetooth is off</string>
+    <string name="bluetooth_off_text">Turn it on to follow your probes.</string>
+    <string name="notifications_off_title">Notifications are off</string>
+    <string name="notifications_off_text">You won\'t be told when the target is reached.</string>
+    <string name="reconnecting_title">Reconnecting…</string>
+    <string name="reconnecting_text">Last reading %1$d s ago.</string>
+    <string name="probe_lost_title">Probe lost</string>
+    <string name="probe_lost_text">No signal for %1$s. Bring the phone closer to the charger; Rotisseur keeps trying.</string>
+    <string name="target_reached_title">Target reached: %1$s</string>
+    <string name="target_reached_text">Take the dish out.</string>
+</resources>

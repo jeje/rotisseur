@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French typography: a narrow no-break space (U+202F) before : ; ? ! (docs/UX.md, Languages). -->
+<resources>
+    <string name="label_target">Cible</string>
+    <string name="label_remaining">Restant</string>
+    <string name="label_ambient_probe">Ambiante (sonde)</string>
+    <string name="label_elapsed">Écoulé</string>
+    <string name="label_signal">Signal</string>
+
+    <string name="chip_no_cook">Pas de cuisson</string>
+    <string name="chip_target_set">Cible réglée</string>
+    <string name="chip_cooking">Cuisson</string>
+    <string name="chip_target_reached">Cible atteinte</string>
+    <string name="chip_cook_ended">Cuisson terminée</string>
+
+    <string name="signal_good">Bon</string>
+    <string name="signal_fair">Moyen</string>
+    <string name="signal_weak">Faible</string>
+    <string name="signal_none">Aucun</string>
+
+    <string name="cd_back">Retour</string>
+    <string name="cd_more">Plus d\'options</string>
+    <string name="cd_signal">Signal : %1$s</string>
+
+    <string name="remaining_ready_around">Prêt vers %1$s</string>
+    <string name="progress_target">Cible %1$s</string>
+    <string name="reached_title">Sortez le plat</string>
+    <string name="reached_text">Atteinte en %1$s.</string>
+
+    <string name="action_got_it">C\'est noté</string>
+    <string name="action_stop_following">Arrêter le suivi</string>
+    <string name="action_try_again">Réessayer</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_turn_on">Activer</string>
+
+    <string name="bluetooth_off_title">Le Bluetooth est désactivé</string>
+    <string name="bluetooth_off_text">Activez-le pour suivre vos sondes.</string>
+    <string name="notifications_off_title">Notifications désactivées</string>
+    <string name="notifications_off_text">Vous ne serez pas prévenu quand la cible sera atteinte.</string>
+    <string name="reconnecting_title">Reconnexion…</string>
+    <string name="reconnecting_text">Dernière mesure il y a %1$d s.</string>
+    <string name="probe_lost_title">Sonde perdue</string>
+    <string name="probe_lost_text">Aucun signal depuis %1$s. Rapprochez le téléphone du chargeur ; Rotisseur réessaie.</string>
+    <string name="target_reached_title">Cible atteinte : %1$s</string>
+    <string name="target_reached_text">Sortez le plat.</string>
+</resources>

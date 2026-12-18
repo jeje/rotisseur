@@ -16,3 +16,21 @@ Version 2.0. Its notice reads, for the part used:
 
     UI (MonitorPresentation, MonitorUI; Android monitor-ui): it was extracted from
     OpenPocketCine (Apache 2.0), commit 27b15028e86d93798c802ddb56c7c474a30bb4c7.
+
+The Sora typeface, Regular and SemiBold, in android/ui/src/main/res/font, is taken unmodified
+from https://github.com/sora-xor/sora-font (version 2.000, commit
+7f9a9c5d0ccd1c099cfac420aa27133df1c5fdc4), licensed under the SIL Open Font License, Version
+1.1 (android/ui/src/main/assets/licenses/Sora-OFL.txt):
+
+    Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
+
+The icons in android/ui/src/main/valkyrieResources come from Lucide
+(https://github.com/lucide-icons/lucide, release 1.94.0), licensed under the ISC License; some
+of them derive from Feather, licensed under the MIT License. Both licences, and the list of
+those icons, are in android/ui/src/main/assets/licenses/Lucide-LICENSE.txt:
+
+    Copyright (c) 2026 Lucide Icons and Contributors
+    Copyright (c) 2013-present Cole Bemis
+
+They are modified: their stroke width is 1.8 instead of 2
+(android/ui/src/main/valkyrieResources/PROVENANCE.md).

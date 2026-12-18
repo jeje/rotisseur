@@ -1,5 +1,5 @@
 {
-  "Exclude": ["^\\.agents/", "^\\.claude/", "^LICENSE$"],
+  "Exclude": ["^\\.agents/", "^\\.claude/", "^LICENSE$", "^android/ui/src/main/assets/licenses/"],
   "Disable": {
     "IndentSize": true
   }

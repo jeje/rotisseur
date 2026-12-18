@@ -1,0 +1,93 @@
+package org.rotisseur.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import org.rotisseur.ui.theme.RotisseurDimensions
+import org.rotisseur.ui.theme.RotisseurTheme
+
+/** The screen's main action: a pill in the accent colour, 54 dp tall. Its text is a verb. */
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = RotisseurTheme.colors
+    PillButton(text, onClick, modifier, colors.accent, colors.onAccent, RotisseurDimensions.buttonHeight)
+}
+
+/** A second action next to a [PrimaryButton]: a pill in the tile colour, 54 dp tall. */
+@Composable
+fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = RotisseurTheme.colors
+    PillButton(text, onClick, modifier, colors.tile, colors.text, RotisseurDimensions.buttonHeight)
+}
+
+/** A quiet action, such as Stop following: text alone, on a 48 dp touch target. */
+@Composable
+fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    PillButton(
+        text,
+        onClick,
+        modifier,
+        Color.Transparent,
+        RotisseurTheme.colors.text2,
+        RotisseurDimensions.touchTarget,
+        RotisseurTheme.typography.body,
+    )
+}
+
+/** An icon alone, on a 48 dp touch target, such as the top bar's back arrow. */
+@Composable
+fun IconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = RotisseurTheme.colors.text,
+) {
+    Box(
+        modifier
+            .size(RotisseurDimensions.touchTarget)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription, tint = tint)
+    }
+}
+
+@Composable
+private fun PillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    container: Color,
+    content: Color,
+    height: Dp,
+    style: TextStyle = RotisseurTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
+) {
+    Box(
+        modifier
+            .heightIn(min = height)
+            .clip(RotisseurTheme.shapes.pill)
+            .background(container)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style, content)
+    }
+}

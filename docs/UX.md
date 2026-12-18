@@ -153,7 +153,7 @@ The cook screen, top to bottom, as C5 shows it:
 | Text button | Stop following | Body, `text2` |
 
 Cards and tiles sit on `surface`. In C6 the chip, the readout and the bar turn `ok`; in D5 and
-D6 the values turn `faint`.
+D6 the values turn `muted`.
 
 - **Tiles follow capabilities.** A tile shows only a value the probe's driver declares
   (`probe-model`): the Thermomix Sensor declares core, ambient, target, remaining time, elapsed
@@ -250,7 +250,7 @@ concern; full screens are kept for states that block everything.
 | D8 | Charger refuses the phone | The charger is busy / It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again, or follow your cooks through the Rotisseur gateway. | Le chargeur est occupé / Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l'un d'eux et réessayez, ou suivez vos cuissons par la passerelle Rotisseur. | Try again / About the gateway |
 | D9 | Nothing found in 30 s | No probe found / Check these, then try again: The probe is out of its charger. The charger is within a few metres. Bluetooth and location are on. | Aucune sonde trouvée / Vérifiez ces points, puis réessayez : La sonde est hors de son chargeur. Le chargeur est à quelques mètres. Bluetooth et localisation sont activés. | Try again / Cancel |
 
-- **D5 and D6** keep the last values on screen, dimmed to the faint colour, with the age of the
+- **D5 and D6** keep the last values on screen, dimmed to the muted colour, with the age of the
   last reading. The remaining time keeps counting (`cook-progress` › Countdown between
   estimates).
 - **D7** never raises the probe-lost alert (`cook-alerts` › Probe docked) and removes the
@@ -339,8 +339,8 @@ Contrasts are WCAG ratios against `bg`, `surface` and `tile`, in that order.
 | `border` | Hairlines | `#141516` at 8 % | | `#FFFFFF` at 8 % | |
 | `text` | Values, titles | `#141516` | 18.3 / 16.5 / 15.0 | `#FFFFFF` | 18.8 / 17.3 / 15.6 |
 | `text2` | Body text | `#3C4043` | 10.5 / 9.4 / 8.6 | `#CFD4D4` | 12.5 / 11.5 / 10.4 |
-| `muted` | Labels, captions | `#6B7072` | 5.02 / 4.52 / 4.12 | `#8D9293` | 5.95 / 5.47 / 4.95 |
-| `faint` | Dimmed values, placeholders, decoration | `#A3A8AA` | 2.4 / 2.2 / 2.0 | `#5E6262` | 3.0 / 2.8 / 2.5 |
+| `muted` | Labels, captions, dimmed values | `#6B7072` | 5.02 / 4.52 / 4.12 | `#8D9293` | 5.95 / 5.47 / 4.95 |
+| `faint` | Placeholders, decoration | `#A3A8AA` | 2.4 / 2.2 / 2.0 | `#5E6262` | 3.0 / 2.8 / 2.5 |
 | `accent` | Progress, primary button, cooking chip | `#6B4FD8` | 5.62 / 5.06 / 4.62 | `#A58BFF` | 6.91 / 6.35 / 5.74 |
 | `on-accent` | Text on the accent | `#FFFFFF` | 5.62 on accent | `#111213` | 6.91 on accent |
 | `ok` | Target reached | `#0E7A57` | 5.33 / 4.80 / 4.38 | `#3FD3A3` | 9.9 / 9.1 / 8.2 |
@@ -350,35 +350,43 @@ Contrasts are WCAG ratios against `bg`, `surface` and `tile`, in that order.
 - Every text token but `faint` reaches 4.5:1 on `bg` and `surface`. On `tile`, `muted`, `ok`
   and `alert` fall below it in the light theme, so text on `tile` uses only `text` or `text2`,
   in both themes; other colours sit on `tile` only as icons or progress fill.
-- `faint` never carries information alone: a dimmed value always has the age of the last
-  reading next to it.
+- `faint` never carries information. A dimmed value uses `muted`, which stays readable, and
+  always has the age of the last reading next to it.
 - State banners and the target-reached card use their state colour at 14 % over `bg`, with the
   icon and title in the full state colour.
 
 ### Typography
 
-[Sora](https://github.com/sora-xor/sora-font) (SIL Open Font License 1.1), with tabular figures
-(`tnum`) for every temperature, time and count, so 9 °C and 19 °C keep the same width
-(`cook-notification` › Readable figures).
+[Sora](https://github.com/sora-xor/sora-font) (SIL Open Font License 1.1). Sora has no narrow
+no-break space (U+202F); that one character falls back to the system typeface.
 
-| Role | Size (sp) / weight | Use |
-| --- | --- | --- |
-| Readout | 112 / 400 | Core temperature |
-| Countdown | 46 / 600 | Remaining time; 34 when it is a word ("Estimating…", "about 15 min") |
-| Display | 30 / 600 | Screen titles ("Your probes"), the wide tile's value |
-| Top bar | 18 / 600 | The probe's name in the cook screen's top bar |
-| Title | 26 / 600 | Wizard and state titles; the target next to the readout |
-| Sheet title | 22 / 600 | Bottom sheets, target-reached card |
-| Tile value | 24 / 600 | Tile values |
-| Body | 16 / 400 | Sentences |
-| Caption | 13.5 / 400 | Secondary lines, chips |
-| Label | 11.5 / 600, capitals, tracking +0.09 em | Tile and card labels |
+The figure styles, which show the values, use tabular figures (`tnum`), so every digit has the
+same width and a value does not shift as it changes (`cook-notification` › Readable figures).
+The text styles keep proportional figures, which read better in a sentence. A figure that
+changes while it shows inside a text takes tabular figures too: the age of the last reading in
+D5 and D6, and the time of "Ready around 19:42".
+
+| Role | Size (sp) / weight | Figures | Use |
+| --- | --- | --- | --- |
+| Readout | 112 / 400 | Tabular | Core temperature |
+| Countdown | 46 / 600 | Tabular | Remaining time; 34 when it is a word ("Estimating…", "about 15 min") |
+| Display | 30 / 600 | Tabular | Screen titles ("Your probes"), the wide tile's value |
+| Top bar | 18 / 600 | Proportional | The probe's name in the cook screen's top bar |
+| Title | 26 / 600 | Tabular | Wizard and state titles; the target next to the readout |
+| Sheet title | 22 / 600 | Proportional | Bottom sheets, target-reached card |
+| Tile value | 24 / 600 | Tabular | Tile values |
+| Body | 16 / 400 | Proportional | Sentences |
+| Caption | 13.5 / 400 | Proportional | Secondary lines, chips |
+| Label | 11.5 / 600, capitals, tracking +0.09 em | Proportional | Tile and card labels |
 
 ### Shape, space and icons
 
 - Radius 22 dp for cards, 20 dp for rows and tiles, 30 dp for the top of bottom sheets; buttons
   and chips are pills. Primary buttons are 54 dp tall.
 - Touch targets of at least 48 dp; screen margins of 20 dp.
+- Large text never breaks a word: tiles, buttons, a wide tile's value and a banner's action go
+  under their neighbour when they no longer fit beside it, and the top bar grows with its title.
+  A screenshot at 360 dp, 200 % and in French checks it.
 - Icons from [Lucide](https://github.com/lucide-icons/lucide) (ISC licence), 1.8 stroke.
 - Sora and Lucide enter the repository with the Compose theme (task 1.3), each with its licence
   and an entry in `NOTICE`.
