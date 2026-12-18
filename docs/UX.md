@@ -1,0 +1,395 @@
+# User experience
+
+How the Android app shows what its specs require: voice, flows, empty and error states,
+notifications and the theme. This document requires nothing new. The requirements live in the
+specs of [`add-android-direct-mode`](../openspec/changes/add-android-direct-mode/specs/) and in
+[`cook-progress`](../openspec/specs/cook-progress/spec.md); where this document and a spec
+disagree, the spec wins and this document is fixed. Words follow [`CONTEXT.md`](../CONTEXT.md).
+
+Each screen has an identifier (A1, C5, E3…) that the rest of this document refers to.
+
+## Principles
+
+- **One glance.** The cook screen and the notification answer two questions first: how hot is
+  the core, and how long until the target.
+- **Honest numbers.** Never a number while the remaining time is estimated; "about" while the
+  estimates settle; a countdown only once they have. The ambient value is "ambient (probe)",
+  never "oven".
+- **Calm.** Colour and sound only when a state needs them. An alert asks for something to do:
+  take the dish out, check a lost probe.
+- **No brand in the app's own voice.** Common screens name the probe type, never a brand. A
+  sentence that only makes sense for one probe type is a string keyed by its driver key.
+- **Read-only, said early.** The first screen says that Rotisseur only reads the probe.
+
+## Voice
+
+- Short sentences, plain words, addressed to the person. Say what happened, then what to do.
+- No exclamation marks, no "Oops", no "Error:" prefix, no blame: "Rotisseur can't reach your
+  probe", not "You denied the permission".
+- Buttons are verbs: "Pair a probe", "Try again", "Stop following". Sentence case everywhere;
+  tile labels are set in capitals by their style, not in the strings.
+- Temperatures in whole degrees Celsius: "65 °C", with a no-break space (U+00A0) before "°C".
+  The same space joins a number and its unit: "28 min", "18 s".
+- Remaining time: "mm:ss" counting down, "h:mm:ss" from one hour. Durations: "N min" under one
+  hour, "1 h 05 min" from one hour. Times of day follow the phone's 12 or 24-hour setting.
+- A probe is named by its type's display name, which comes from its driver ("Thermomix Sensor").
+  A second probe of the same type is "Thermomix Sensor (2)", numbered in the order of pairing.
+
+### Languages
+
+The app ships in English and French from its first release: English in `values/strings.xml`,
+French in `values-fr/strings.xml`. Every string exists in both before it is merged; counts use
+`<plurals>`. French addresses the person as "vous" and follows French typography: a narrow
+no-break space (U+202F) before ":", ";", "?" and "!" and inside « », and a no-break space
+before "°C". The French strings are the one exception to English in the repository
+([`AGENTS.md`](../AGENTS.md), rule 4).
+
+## Flow map
+
+```mermaid
+flowchart TD
+    first([First launch]) --> A1[A1 Welcome]
+    later([Later launches]) --> B
+    A1 --> A2[A2 Permissions]
+    A2 --> A3[A3 Searching]
+    A3 -->|probe found| A4[A4 System dialog]
+    A3 -->|nothing in 30 s| D9[D9 Nothing found]
+    D9 -->|Try again| A3
+    A4 -->|approved| A5[A5 Paired]
+    A5 -->|battery-optimised| A6[A6 Battery hint]
+    A5 --> B[B Your probes]
+    A6 --> B
+    B -->|Pair a probe| A1
+    B -->|tap a probe| C[C Cook screen]
+    C -->|back, Stop following, docked| B
+```
+
+A permission the phone already grants is skipped (A2), and A6 shows only when Android reports
+the app as battery-optimised. The cook screen's own states are in [Cook states](#cook-states).
+
+## First launch and pairing
+
+Requirements: `probe-pairing` (First-run wizard, Supported probes only, System pairing dialog,
+Saved probes).
+
+The wizard runs on first launch, and again from "Pair a probe". It is full-screen, one decision
+per screen, with the main button at the bottom.
+
+| Screen | English | French |
+| --- | --- | --- |
+| A1 title | Pair your probe | Associez votre sonde |
+| A1 body | It takes about a minute. Rotisseur only reads your probe: it never changes its settings. | Cela prend environ une minute. Rotisseur lit votre sonde sans jamais modifier ses réglages. |
+| A1 steps | Take the probe out of its charger / Keep the charger close to the phone / Approve the pairing when Android asks | Sortez la sonde de son chargeur / Gardez le chargeur près du téléphone / Acceptez l'association quand Android la demande |
+| A1 button | Start | Commencer |
+| A2 title | Two permissions | Deux autorisations |
+| A2 body | Rotisseur asks only for what a cook needs. | Rotisseur ne demande que ce qu'une cuisson exige. |
+| A2 nearby devices | To connect to the charger and follow the cook. | Pour se connecter au chargeur et suivre la cuisson. |
+| A2 notifications | To show the cook on the lock screen and tell you when the target is reached. | Pour afficher la cuisson sur l'écran verrouillé et vous prévenir quand la cible est atteinte. |
+| A2 button | Continue | Continuer |
+| A3 title | Looking for your probe | Recherche de votre sonde |
+| A3 body | Android is searching. Keep the probe out of its charger. | Android cherche la sonde. Laissez-la hors de son chargeur. |
+| A3 caption | If nothing shows within 30 seconds, Rotisseur tells you what to check. | Si rien n'apparaît en 30 secondes, Rotisseur vous dit quoi vérifier. |
+| A5 title | Probe paired | Sonde associée |
+| A5 body | You'll find it in your probes. Open it to follow a cook. | Vous la retrouverez dans vos sondes. Ouvrez-la pour suivre une cuisson. |
+| A5 button | Done | Terminé |
+| A6 title | Keep following with the screen off | Suivre aussi écran éteint |
+| A6 body | Android may pause Rotisseur to save battery, and the cook would stop updating. Allow it to run in the background. | Android peut mettre Rotisseur en pause pour économiser la batterie : la cuisson ne serait plus suivie. Autorisez-le à fonctionner en arrière-plan. |
+| A6 buttons | Allow / Not now | Autoriser / Plus tard |
+
+- **A2 Permissions.** Nearby devices (`BLUETOOTH_CONNECT`, Android 12 and later) and
+  notifications (`POST_NOTIFICATIONS`, Android 13 and later), asked one after the other from
+  this screen. A permission the phone grants without asking is not shown. Refusals lead to D2
+  and D3.
+- **A3 Searching.** The app sends its companion device request, built from the drivers'
+  discovery filters, and Android searches. The search is bounded: after 30 seconds without a
+  result, D9. No spinner that never ends.
+- **A4 System dialog.** Android's own dialog, which the app does not draw. It lists the name the
+  charger advertises ("TM Sensor"). After approval the probe is saved, without a bond.
+- **A5 Paired.** The type's name comes from the driver that claims the device, asked to the
+  core, never from Android.
+- **A6 Battery hint.** Shown only when Android reports the app as battery-optimised (design,
+  risks). "Allow" opens the system request; "Not now" ends the wizard.
+
+## Your probes
+
+Requirement: `probe-pairing` › Saved probes.
+
+| Screen | English | French |
+| --- | --- | --- |
+| Title | Your probes | Vos sondes |
+| Button | Pair a probe | Associer une sonde |
+| B1 empty | No probe yet / Pair a probe to follow your cooks. | Aucune sonde / Associez une sonde pour suivre vos cuissons. |
+| B2 row | Last seen 2 min ago | Vue il y a 2 min |
+| B3 row, cooking | Cooking · 52 °C, with "12:34 left" | Cuisson · 52 °C, avec « 12:34 restant » |
+| B3 row, older | Last seen yesterday 20:14 | Vue hier à 20:14 |
+| B4 title | Forget Thermomix Sensor? | Oublier Thermomix Sensor ? |
+| B4 body | Rotisseur stops following it and releases the Android pairing. You can pair it again later. | Rotisseur cesse de la suivre et libère l'association Android. Vous pourrez l'associer à nouveau. |
+| B4 buttons | Forget / Cancel | Oublier / Annuler |
+
+- **B1** shows after the last probe is forgotten; on first launch the wizard shows instead.
+- **Rows** show the type and the last-seen time, or the cook under way with its remaining time.
+  A tap opens the cook screen.
+- **B4 Forget** opens from the row's overflow menu, easier to find than a long press, as a
+  bottom sheet. Forgetting releases the system association.
+- **Settings** (gear) holds the app version and the open-source licences. The language follows
+  the phone.
+
+## Following a cook
+
+Requirements: `cook-following`, `cook-notification` › Readable figures, `cook-alerts`, and
+`cook-progress` for every remaining-time state.
+
+The cook screen, top to bottom, as C5 shows it:
+
+| Zone | Content in C5 | Type and colour |
+| --- | --- | --- |
+| Top bar | Back, the probe's name, signal icon, overflow menu | Top bar, `text` |
+| State chip | A dot and "Cooking" | Caption, `text2` on `surface`; the dot in `accent` |
+| Readout | The core, "52 °C", and on the right the TARGET label over "65 °C" | Readout; Label and Title |
+| Progress | A bar from the starting core to the target, "6 °C" and "Target 65 °C" under it | `accent` on a `tile` track; Caption, `muted` |
+| Remaining card | REMAINING, "12:34", "Ready around 19:42" | Label; Countdown; Body, `text2` |
+| Wide tile | AMBIENT (PROBE) and "162 °C" on one line | Label; Display |
+| Two tiles | ELAPSED "18 min", SIGNAL "Good" with its icon | Label; Tile value |
+| Text button | Stop following | Body, `text2` |
+
+Cards and tiles sit on `surface`. In C6 the chip, the readout and the bar turn `ok`; in D5 and
+D6 the values turn `faint`.
+
+- **Tiles follow capabilities.** A tile shows only a value the probe's driver declares
+  (`probe-model`): the Thermomix Sensor declares core, ambient, target, remaining time, elapsed
+  time and signal, so it has no battery tile.
+- **Progress** runs from the core at the start of cooking to the target, the same segment as the
+  notification's.
+- **Stop following** ends following and removes the notification, without forgetting the probe.
+
+### Cook states
+
+```mermaid
+stateDiagram-v2
+    C1: C1 No cook
+    C2: C2 Target set
+    C3: C3 Estimating
+    C4: C4 About N min
+    C5: C5 Countdown
+    C6: C6 Target reached
+    C7: C7 Cook ended
+    [*] --> C1: connected
+    C1 --> C2: target set
+    C2 --> C3: probe heats up
+    C3 --> C4: first estimate
+    C4 --> C5: estimate within 2 min
+    C5 --> C4: larger correction
+    C4 --> C6: target reached
+    C5 --> C6: target reached
+    C6 --> C7: cook idle
+```
+
+The link has its own states, over any of these:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    F: Following
+    D5: D5 Reconnecting
+    D6: D6 Probe lost, alert E7
+    D7: D7 Docked
+    [*] --> F
+    F --> D5: link lost
+    D5 --> F: link back
+    D5 --> D6: 60 s without a link
+    D6 --> F: link back, alert withdrawn
+    F --> D7: probe docked
+    D7 --> [*]: following ends
+```
+
+| Screen | Core state | Chip | Remaining card |
+| --- | --- | --- | --- |
+| C1 | Connected, no cook (`cook-progress`: inactive) | No cook | A card instead: "No cook under way" and the probe type's hint |
+| C2 | Target set, not cooking yet | Target set | "Not started" / "Starts when the probe heats up" |
+| C3 | Cooking, no estimate (estimating) | Cooking | "Estimating…" / "Cooking for 3 min", never a number |
+| C4 | Cooking, estimates settling (approximate) | Cooking | "about 15 min" / "Settling as the probe learns the cook", rounded to 5 and never below 5, no end time |
+| C5 | Cooking, estimates settled (precise) | Cooking | "12:34" / "Ready around 19:42", smoothed countdown |
+| C6 | Target reached (done) | Target reached, green | "Take the dish out" / "Reached in 28 min.", and "Got it" |
+| C7 | Cook ended | Cook ended | Summary tiles: time to target, final core; "Put the probe back in its charger." |
+
+| Text | English | French |
+| --- | --- | --- |
+| Labels | Core / Target / Ambient (probe) / Elapsed / Remaining / Signal | Cœur / Cible / Ambiante (sonde) / Écoulé / Restant / Signal |
+| Chips | No cook / Target set / Cooking / Target reached / Cook ended | Pas de cuisson / Cible réglée / Cuisson / Cible atteinte / Cuisson terminée |
+| C1 | No cook under way | Aucune cuisson en cours |
+| C1, Thermomix Sensor hint | Set a target on your Thermomix. Rotisseur follows the cook from there. | Réglez une cible sur votre Thermomix : Rotisseur suit la cuisson à partir de là. |
+| C2 | Not started / Starts when the probe heats up | Pas commencée / Démarre quand la sonde chauffe |
+| C3 | Estimating… / Cooking for N min | Estimation… / En cuisson depuis N min |
+| C4 | about N min / Settling as the probe learns the cook | environ N min / S'affine au fil de la cuisson |
+| C5 | Ready around 19:42 | Prêt vers 19:42 |
+| C6 | Take the dish out / Reached in 28 min. / Got it | Sortez le plat / Atteinte en 28 min. / C'est noté |
+| C7 | Time to target / Final core / Put the probe back in its charger. / Done | Jusqu'à la cible / Cœur final / Remettez la sonde dans son chargeur. / Terminé |
+| Signal | Good / Fair / Weak / None | Bon / Moyen / Faible / Aucun |
+| Button | Stop following | Arrêter le suivi |
+
+- **C6** stays "done" through resting and the states that follow, until the cook is idle
+  (`cook-progress` › Target reached). "Got it" acknowledges the alert; it does not end
+  following.
+- **C7** shows the same summary as the notification that replaces the ongoing one (E8).
+
+## Empty and error states
+
+Each state says what happened and offers one way out. Banners sit at the top of the screen they
+concern; full screens are kept for states that block everything.
+
+| Screen | When | English | French | Way out |
+| --- | --- | --- | --- | --- |
+| D1 | Bluetooth off | Bluetooth is off / Turn it on to follow your probes. | Le Bluetooth est désactivé / Activez-le pour suivre vos sondes. | Turn on: the system request |
+| D2 | Nearby devices refused | Rotisseur can't reach your probe / Allow Nearby devices so Rotisseur can connect to the charger. | Rotisseur ne peut pas joindre votre sonde / Autorisez « Appareils à proximité » pour que Rotisseur se connecte au chargeur. | Allow: asks again |
+| D2b | Refused for good | Android won't ask again. Allow it in the app settings: Permissions › Nearby devices › Allow | Android ne le demandera plus. Autorisez-le dans les réglages de l'app : Autorisations › Appareils à proximité › Autoriser | Open settings |
+| D3 | Notifications off, on the cook screen | Notifications are off / You won't be told when the target is reached. | Notifications désactivées / Vous ne serez pas prévenu quand la cible sera atteinte. | Turn on |
+| D4 | Location services off while pairing | Location is off / Android needs it to search for Bluetooth devices while pairing. Rotisseur doesn't use your location. | La localisation est désactivée / Android en a besoin pour chercher les appareils Bluetooth pendant l'association. Rotisseur n'utilise pas votre position. | Turn on |
+| D5 | Link lost, under 60 s | Reconnecting… / Last reading 18 s ago. | Reconnexion… / Dernière mesure il y a 18 s. | None: values dimmed, no alert |
+| D6 | Link lost, over 60 s | Probe lost / No signal for 1 min. Bring the phone closer to the charger; Rotisseur keeps trying. Last reading at 19:24 | Sonde perdue / Aucun signal depuis 1 min. Rapprochez le téléphone du chargeur ; Rotisseur réessaie. Dernière mesure à 19:24 | Keeps reconnecting; alert E7 |
+| D7 | Probe docked | Row: In its charger. Snackbar: Probe back in its charger: following ended. | Ligne : Dans son chargeur. Message : Sonde rangée dans son chargeur : suivi terminé. | None: following ends quietly |
+| D8 | Charger refuses the phone | The charger is busy / It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again, or follow your cooks through the Rotisseur gateway. | Le chargeur est occupé / Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l'un d'eux et réessayez, ou suivez vos cuissons par la passerelle Rotisseur. | Try again / About the gateway |
+| D9 | Nothing found in 30 s | No probe found / Check these, then try again: The probe is out of its charger. The charger is within a few metres. Bluetooth and location are on. | Aucune sonde trouvée / Vérifiez ces points, puis réessayez : La sonde est hors de son chargeur. Le chargeur est à quelques mètres. Bluetooth et localisation sont activés. | Try again / Cancel |
+
+- **D5 and D6** keep the last values on screen, dimmed to the faint colour, with the age of the
+  last reading. The remaining time keeps counting (`cook-progress` › Countdown between
+  estimates).
+- **D7** never raises the probe-lost alert (`cook-alerts` › Probe docked) and removes the
+  notification (`cook-following` › Docking ends following).
+- **D8** is the slot explanation of `cook-following` › Charger slots explained. "Slot" stays an
+  internal word; the person reads "places".
+
+## Notifications and alerts
+
+Requirements: `cook-notification`, `cook-alerts`.
+
+### Channels
+
+| Channel | English name | French name | Behaviour |
+| --- | --- | --- | --- |
+| Ongoing | Cook in progress | Cuisson en cours | Silent, low importance, one ongoing notification per followed cook |
+| Alerts | Cook alerts | Alertes de cuisson | High importance, sound and vibration: target reached, probe lost |
+
+### Ongoing notification
+
+| Part | Content in E3 | Shown |
+| --- | --- | --- |
+| Header | App icon, "Rotisseur", the probe's name, the time | Always, drawn by Android |
+| Title | Core against target: "52 °C / 65 °C" | Always |
+| Text | "12:34 left · ready around 19:42" | Always |
+| Progress | Segment from the starting core to the target, a flag at the end | Always |
+| Details | "Ambient (probe) 162 °C", "Elapsed 18 min" | Expanded only |
+| Action | Stop following | Expanded only |
+
+| State | Text, English | Text, French | Live Update chip |
+| --- | --- | --- | --- |
+| Estimating (E4) | Estimating · cooking for 3 min | Estimation · en cuisson depuis 3 min | Icon only |
+| Approximate (E5) | about 15 min left | environ 15 min restantes | ~15 min |
+| Precise (E1, E3) | 12:34 left · ready around 19:42 | Encore 12:34 · prêt vers 19:42 | 12:34 |
+
+- **Same content everywhere.** A Live Update on Android 16 and later
+  (`Notification.ProgressStyle`, promotion requested); a classic ongoing notification before
+  Android 16 or when the person refuses promotion (E1, E2). The title is the core against the
+  target, "52 °C / 65 °C".
+- **Live Update chip.** Android shows a short text next to the icon in the status bar: at most
+  7 characters, and Android cuts it at 96 dp. The chip shows the countdown when precise,
+  "~N min" when approximate, and the icon alone while estimating or once the target is
+  reached.
+- **Not allowed in a Live Update:** colorized notifications, custom views, a group summary. The
+  colour of the chip and of the progress segment is Android's to choose.
+- **Several cooks**: one notification per cook (E9), each titled with its probe's name.
+- **Ambient** reads "Ambient (probe)" / "Ambiante (sonde)" on the expanded notification
+  (`cook-notification` › Ambient labelled as measured by the probe).
+
+### Alerts
+
+| Alert | Title | Text | Action |
+| --- | --- | --- | --- |
+| E6 Target reached | Target reached: 65 °C / Cible atteinte : 65 °C | Take the dish out. / Sortez le plat. | Got it / C'est noté |
+| E7 Probe lost | Probe lost / Sonde perdue | No signal for 1 min. Bring the phone closer to the charger. / Aucun signal depuis 1 min. Rapprochez le téléphone du chargeur. | Open / Ouvrir |
+| E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 28 min · final core 66 °C / 65 °C atteints en 28 min · cœur final 66 °C | Tap opens the cook screen |
+
+- **E6** rings and vibrates until "Got it", once per cook. It is a heads-up notification on the
+  alert channel, separate from the ongoing one.
+- **E7** fires after more than 60 seconds without a link during a cook, never when the probe is
+  docked. Rotisseur keeps reconnecting; when it succeeds, the alert is withdrawn.
+- **E8** replaces the ongoing notification when the cook ends, and can be swiped away.
+
+## Theme
+
+Two themes following the system setting: **light**, the default mood of a bright kitchen, and
+**dark**. One accent colour, aubergine, for progress, the primary button and the cooking chip.
+Green, amber and red are kept for states: target reached, attention, alert.
+
+The light theme takes the mood of a kitchen appliance's interface: white, light warm greys,
+generous space, rounded shapes. It takes nothing from any vendor: no logo, typeface, icon,
+colour value or screenshot. The dark theme's neutral colours come from the MonitorUI palette
+of [OpenCine](https://github.com/erik-sutton95/OpenCine) (Apache 2.0, see
+[`NOTICE`](../NOTICE)); the large readout above a row of value tiles and the capital labels
+follow the same family of apps.
+
+### Colour tokens
+
+Contrasts are WCAG ratios against `bg`, `surface` and `tile`, in that order.
+
+| Token | Use | Light | Contrast | Dark | Contrast |
+| --- | --- | --- | --- | --- | --- |
+| `bg` | Screen background | `#FFFFFF` | | `#111213` | |
+| `surface` | Cards, rows, tiles, sheets | `#F3F3F1` | | `#1A1B1C` | |
+| `tile` | Tonal buttons, icon wells, progress track | `#E9E9E6` | | `#222425` | |
+| `border` | Hairlines | `#141516` at 8 % | | `#FFFFFF` at 8 % | |
+| `text` | Values, titles | `#141516` | 18.3 / 16.5 / 15.0 | `#FFFFFF` | 18.8 / 17.3 / 15.6 |
+| `text2` | Body text | `#3C4043` | 10.5 / 9.4 / 8.6 | `#CFD4D4` | 12.5 / 11.5 / 10.4 |
+| `muted` | Labels, captions | `#6B7072` | 5.02 / 4.52 / 4.12 | `#8D9293` | 5.95 / 5.47 / 4.95 |
+| `faint` | Dimmed values, placeholders, decoration | `#A3A8AA` | 2.4 / 2.2 / 2.0 | `#5E6262` | 3.0 / 2.8 / 2.5 |
+| `accent` | Progress, primary button, cooking chip | `#6B4FD8` | 5.62 / 5.06 / 4.62 | `#A58BFF` | 6.91 / 6.35 / 5.74 |
+| `on-accent` | Text on the accent | `#FFFFFF` | 5.62 on accent | `#111213` | 6.91 on accent |
+| `ok` | Target reached | `#0E7A57` | 5.33 / 4.80 / 4.38 | `#3FD3A3` | 9.9 / 9.1 / 8.2 |
+| `warn` | Attention: reconnecting, permission | `#8A5A00` | 5.93 / 5.33 / 4.87 | `#E9AC35` | 9.3 / 8.6 / 7.7 |
+| `alert` | Probe lost, forget | `#C0392B` | 5.44 / 4.89 / 4.47 | `#E4595C` | 5.25 / 4.83 / 4.37 |
+
+- Every text token but `faint` reaches 4.5:1 on `bg` and `surface`. On `tile`, `muted`, `ok`
+  and `alert` fall below it in the light theme, so text on `tile` uses only `text` or `text2`,
+  in both themes; other colours sit on `tile` only as icons or progress fill.
+- `faint` never carries information alone: a dimmed value always has the age of the last
+  reading next to it.
+- State banners and the target-reached card use their state colour at 14 % over `bg`, with the
+  icon and title in the full state colour.
+
+### Typography
+
+[Sora](https://github.com/sora-xor/sora-font) (SIL Open Font License 1.1), with tabular figures
+(`tnum`) for every temperature, time and count, so 9 °C and 19 °C keep the same width
+(`cook-notification` › Readable figures).
+
+| Role | Size (sp) / weight | Use |
+| --- | --- | --- |
+| Readout | 112 / 400 | Core temperature |
+| Countdown | 46 / 600 | Remaining time; 34 when it is a word ("Estimating…", "about 15 min") |
+| Display | 30 / 600 | Screen titles ("Your probes"), the wide tile's value |
+| Top bar | 18 / 600 | The probe's name in the cook screen's top bar |
+| Title | 26 / 600 | Wizard and state titles; the target next to the readout |
+| Sheet title | 22 / 600 | Bottom sheets, target-reached card |
+| Tile value | 24 / 600 | Tile values |
+| Body | 16 / 400 | Sentences |
+| Caption | 13.5 / 400 | Secondary lines, chips |
+| Label | 11.5 / 600, capitals, tracking +0.09 em | Tile and card labels |
+
+### Shape, space and icons
+
+- Radius 22 dp for cards, 20 dp for rows and tiles, 30 dp for the top of bottom sheets; buttons
+  and chips are pills. Primary buttons are 54 dp tall.
+- Touch targets of at least 48 dp; screen margins of 20 dp.
+- Icons from [Lucide](https://github.com/lucide-icons/lucide) (ISC licence), 1.8 stroke.
+- Sora and Lucide enter the repository with the Compose theme (task 1.3), each with its licence
+  and an entry in `NOTICE`.
+- Components are built on Compose Foundation from these tokens; Material components are used
+  only where the system expects them (dialogs, permission requests), restyled with the tokens.
+
+## Open points
+
+| Point | Decided by |
+| --- | --- |
+| The system dialog lists the advertised name ("TM Sensor"), while `probe-pairing` lists devices under their type's name. Either the dialog stays the scan step, or an in-app list (A4-bis) shows the type's name first, which needs the Bluetooth scan permission | Task 2.2 |
+| Whether Location services must be on for the companion device search, per Android version (D4) | Task 2.2 |
+| Thresholds from the signal in dBm to Good, Fair, Weak, None | Task 3.1 |
+| Colours of the Live Update chip and segment on each Android skin, and several Live Updates at once | Task 4.1 |

@@ -6,7 +6,10 @@
   through `android/core`, the Kotlin bindings of `add-core-bindings`, archived before this task
   starts; `just android-check` gains the app's build, unit tests and lint — verify:
   `just android-check` passes in CI
-- [ ] 1.2 `docs/UX.md`: voice, first run, empty and error states, themes — verify: maintainer review
+- [x] 1.2 `docs/UX.md`: voice, first run, empty and error states, themes — verify: maintainer review
+- [ ] 1.3 Compose theme from the `docs/UX.md` tokens, light and dark, with Sora and Lucide credited
+  in `NOTICE`, and the screenshot-test tool — verify: screenshot tests of the theme's components in
+  both themes, in English and French
 
 ## 2. Pairing
 

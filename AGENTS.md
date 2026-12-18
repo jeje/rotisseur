@@ -38,7 +38,9 @@ The Android SDK comes from Android Studio or Homebrew's `android-commandlinetool
 3. **Clean room.** No vendor SDK, proprietary documentation or decompiled code (Vorwerk, Apption
    Labs or any other vendor). Community projects may be read for identifiers and formats; code is
    reused only under a compatible licence, with attribution in `NOTICE`.
-4. **English** for everything in the repository: code, comments, docs, file names, commits.
+4. **English** for everything in the repository: code, comments, docs, file names, commits. The
+   one exception is the app's translated strings: `values-fr/strings.xml` under `android/`, and
+   the French strings that `docs/UX.md` specifies.
 5. **Behaviour changes go through OpenSpec**: a change under `openspec/changes/`, reviewed before
    any code. Fixes, docs and CI go straight to a pull request.
 6. **One branch and one pull request per change** into `main`, Conventional Commits, squash merge.
