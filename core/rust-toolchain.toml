@@ -1,7 +1,8 @@
 # Read by rustup for every cargo command run under core/. RISC-V: checks that the core builds
-# without the standard library, as it must for the ESPHome gateway (decision 0002).
+# without the standard library, as it must for the ESPHome gateway (decision 0002). Android 64-bit
+# ARM: the core as the Android app loads it (android/app).
 [toolchain]
 channel = "1.100.1"
 components = ["clippy", "rustfmt"]
-targets = ["riscv32imc-unknown-none-elf"]
+targets = ["riscv32imc-unknown-none-elf", "aarch64-linux-android"]
 profile = "minimal"

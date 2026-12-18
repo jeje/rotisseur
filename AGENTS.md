@@ -17,13 +17,16 @@ read-only; [`docs/PROTOCOL.md`](docs/PROTOCOL.md) holds what is established and 
 | `probes/` | Golden fixtures that every decoder is tested against, one folder per probe | active |
 | `core/` | Shared core in Rust: model, driver contract, drivers, cook progress | active |
 | `tools/ble-lab/` | Mac bench: read-only Bluetooth agent driven over JSON (Python, Swift) | active |
-| `android/` | Gradle build: for now the core's Kotlin bindings, tested on a JDK; the app follows | stage 3 |
+| `android/` | Gradle build: the core's Kotlin bindings, tested on a JDK, and the Android app | stage 3 |
 | `esphome/`, `macos/` | Gateway component, Mac app | roadmap stages 4-6 |
 
 Tool versions are pinned in `mise.toml`; `just setup` installs them and enables the git hooks.
 Rust is pinned in `core/rust-toolchain.toml`, which rustup reads; `just setup` installs it through
 rustup, and stops with a hint when rustup is missing. The JDK is pinned in `mise.toml` too; Gradle
 comes through `android/gradlew`, whose wrapper checks the distribution against its checksum.
+The Android SDK comes from Android Studio or Homebrew's `android-commandlinetools`, found through
+`ANDROID_HOME` or their default places; `just setup` installs into it the NDK that
+`android/gradle/libs.versions.toml` names, and mise brings cargo-ndk, which builds the core for it.
 
 ## Hard rules
 
@@ -79,7 +82,8 @@ just repository-check   # hygiene, typos, Markdown, links, EditorConfig, workflo
                         # OpenSpec, secrets, and the core
 just core-test          # the core alone: format, lints, tests on every fixture, docs, dependency
                         # licences and sources, build without std
-just android-check      # the core's Kotlin bindings, generated and tested on a JDK
+just android-check      # the core's Kotlin bindings, tested on a JDK; the app, with the core
+                        # built for Android: its build, unit tests and lint
 ```
 
 CI runs the same `just check` in two jobs: `repository` runs `just repository-check`, and
