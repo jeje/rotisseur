@@ -11,12 +11,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import org.rotisseur.ui.theme.RotisseurTheme
 import uniffi.rotisseur_uniffi.DriverInfo
 import uniffi.rotisseur_uniffi.drivers
 
@@ -27,7 +26,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val drivers = drivers()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            RotisseurTheme {
                 Surface(Modifier.fillMaxSize()) {
                     DriverList(drivers)
                 }

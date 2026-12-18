@@ -84,8 +84,10 @@ just repository-check   # hygiene, typos, Markdown, links, EditorConfig, workflo
                         # OpenSpec, secrets, and the core
 just core-test          # the core alone: format, lints, tests on every fixture, docs, dependency
                         # licences and sources, build without std
-just android-check      # the core's Kotlin bindings, tested on a JDK; the app, with the core
-                        # built for Android: its build, unit tests and lint
+just android-check      # the core's Kotlin bindings, tested on a JDK; the theme, its screenshot
+                        # tests and lint; the app, with the core built for Android: its build,
+                        # unit tests and lint
+just ui-references <id> # make the screenshots a CI run rendered the theme's reference images
 ```
 
 CI runs the same `just check` in two jobs: `repository` runs `just repository-check`, and

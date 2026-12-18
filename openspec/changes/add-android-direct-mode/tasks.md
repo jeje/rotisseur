@@ -7,7 +7,7 @@
   starts; `just android-check` gains the app's build, unit tests and lint — verify:
   `just android-check` passes in CI
 - [x] 1.2 `docs/UX.md`: voice, first run, empty and error states, themes — verify: maintainer review
-- [ ] 1.3 Compose theme from the `docs/UX.md` tokens, light and dark, with Sora and Lucide credited
+- [x] 1.3 Compose theme from the `docs/UX.md` tokens, light and dark, with Sora and Lucide credited
   in `NOTICE`, and the screenshot-test tool — verify: screenshot tests of the theme's components in
   both themes, in English and French
 

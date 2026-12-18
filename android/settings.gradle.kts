@@ -1,6 +1,7 @@
 // The Android side of Rotisseur: `core`, a JVM module holding the shared core's Kotlin bindings,
-// built from `../core` and tested on a JDK (docs/decisions/0004-core-bindings.md), and `app`, the
-// Android app over it (openspec/changes/add-android-direct-mode/design.md).
+// built from `../core` and tested on a JDK (docs/decisions/0004-core-bindings.md); `ui`, the app's
+// theme and components, without the core; and `app`, the Android app over both
+// (openspec/changes/add-android-direct-mode/design.md).
 
 pluginManagement {
     repositories {
@@ -20,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "rotisseur"
 
-include(":app", ":core")
+include(":app", ":core", ":ui")

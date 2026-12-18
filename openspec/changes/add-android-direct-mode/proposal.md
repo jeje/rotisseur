@@ -40,7 +40,7 @@ code.
 
 ## Impact
 
-- New app module under `android/`, next to `android/core`; `just android-check`, already in
-  `just check` and CI, grows to build, test and lint it.
+- New app module under `android/`, next to `android/core`, and its theme module `android/ui`;
+  `just android-check`, already in `just check` and CI, grows to build, test and lint them.
 - New `docs/UX.md`: voice, first run, empty and error states.
 - `docs/RELEASE.md`: sideload APK releases.

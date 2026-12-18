@@ -34,6 +34,22 @@ Bluetooth clients; with a Thermomix connected, one slot is left for the phone.
 - **Interface**: Jetpack Compose, light and dark themes following the system setting, one
   aubergine accent colour, a geometric typeface, tabular figures. The accent is not green: the
   app follows probes of several brands, and green means "good" in it. Details in `docs/UX.md`.
+- **Theme module `android/ui`**: an Android library, without the core, holds the tokens, the
+  typeface, the icons and the components. The app depends on it; screenshot tests run on it
+  alone, so they never build the core for Android. Tokens are immutable, one set per theme,
+  handed down through composition locals; Material is themed from them for system components
+  only.
+- **Screenshot tests**: Roborazzi on Robolectric, on the JDK, with no device or emulator.
+  Captures run at API 36 until Robolectric renders API 37 without blank captures. Text
+  antialiasing differs between macOS and Linux, so reference images are recorded on Linux in CI
+  only, committed as PNG, and verified on every pull request. Tabular figures are also checked by
+  measuring text widths, which does not depend on the platform.
+- **Typeface and icons**: Sora's static Regular and SemiBold, as published upstream. Lucide's
+  official SVGs from a release, with the stroke set to 1.8, turned into Compose vectors at build
+  time by the Valkyrie Gradle plugin. Each enters with an entry in `NOTICE` and its licence in
+  the theme's assets, which ship in the app for the settings screen to show. Sora has no narrow
+  no-break space (U+202F), which French typography uses; that one character falls back to the
+  system typeface.
 - **Toolchain**, checked again when the stage starts: Gradle version catalog, Kotlin 2.5,
   Android Gradle Plugin 9.5, Compose BOM 2026.12, compileSdk 37.1 (which Compose 1.13 needs),
   minSdk 29, targetSdk 37, Android lint with every warning an error and no baseline. The core is

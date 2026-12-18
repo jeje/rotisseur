@@ -6,6 +6,11 @@ export ANDROID_HOME := env("ANDROID_HOME", if path_exists(home_directory() / "Li
 # The NDK that the Android build names.
 android_ndk := `sed -nE 's/^android-ndk = "(.*)"$/\1/p' android/gradle/libs.versions.toml`
 
+# The theme's screenshot tests. Text renders a little differently on each system, and the reference
+# images are recorded on Linux, in CI: there they are verified, and a difference fails. Elsewhere
+# they are only compared, into android/ui/build/outputs/roborazzi, without failing.
+ui_screenshots := if os() == "linux" { ":ui:verifyRoborazziDebug" } else { ":ui:compareRoborazziDebug" }
+
 # List the recipes.
 default:
     @just --list
@@ -82,13 +87,33 @@ core-test:
     cargo build --locked --release --target riscv32imc-unknown-none-elf -p rotisseur-core
 
 # Android build: the core's Kotlin bindings, generated from the host library and tested on a JDK
-# against the probe fixtures (docs/decisions/0004-core-bindings.md), then the app, with the core
-# built for Android by cargo-ndk: its build, unit tests and lint. JDK pinned in mise.toml, Gradle
-# through its wrapper. The pinned Rust is installed first: Gradle builds the core for the host and
-# for Android at once, and two rustup installs of one toolchain at once collide.
+# against the probe fixtures (docs/decisions/0004-core-bindings.md); the theme, its screenshot
+# tests and lint; then the app, with the core built for Android by cargo-ndk: its build, unit
+# tests and lint. JDK pinned in mise.toml, Gradle through its wrapper. The pinned Rust is installed
+# first: Gradle builds the core for the host and for Android at once, and two rustup installs of
+# one toolchain at once collide.
 [working-directory('android')]
 android-check: android-ndk rust-toolchain
-    ./gradlew --warning-mode fail :core:test :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+    ./gradlew --warning-mode fail :core:test {{ ui_screenshots }} :ui:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+
+# Make the screenshots that a CI run rendered the new reference images. When a change alters the
+# theme's look, CI fails and keeps what it rendered as the run's `ui-screenshots` artifact: look at
+# the images, run this with the run's id (it needs the GitHub CLI), and commit
+# android/ui/src/test/screenshots.
+ui-references run_id:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    gh run download "{{ run_id }}" --name ui-screenshots --dir "$work"
+    mkdir -p android/ui/src/test/screenshots
+    count=0
+    while IFS= read -r -d '' actual; do
+        name=$(basename "$actual" _actual.png)
+        cp "$actual" "android/ui/src/test/screenshots/$name.png"
+        count=$((count + 1))
+    done < <(find "$work" -name '*_actual.png' -print0)
+    echo "$count reference images updated in android/ui/src/test/screenshots."
 
 # Install the Rust that core/rust-toolchain.toml pins, with its targets, unless it is there.
 [working-directory('core')]
