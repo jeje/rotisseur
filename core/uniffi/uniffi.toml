@@ -1,0 +1,10 @@
+# How UniFFI generates the bindings of this crate. The generator reads this file from the crate's
+# root (docs/decisions/0004-core-bindings.md).
+
+# A `Uuid` crosses as its text, and Kotlin receives it as the `java.util.UUID` that Android's
+# Bluetooth API takes.
+[bindings.kotlin.custom_types.Uuid]
+type_name = "UUID"
+imports = ["java.util.UUID"]
+lift = "UUID.fromString({})"
+lower = "{}.toString()"

@@ -27,9 +27,10 @@ Thermomix. Roadmap stage 3 delivers the Android app reading the probe directly o
 
 ### Modified Capabilities
 
-None. Builds on `probe-model`, `probe-drivers` and `cook-progress` from `add-core-library`, and
-on the discovery filter and driver key of `add-pairing-contract`, archived before this change
-starts its code.
+None. Builds on `probe-model`, `probe-drivers` and `cook-progress` from `add-core-library`, on
+the discovery filter and driver key of `add-pairing-contract`, and on `core-bindings` from
+`add-core-bindings`, which gives Kotlin the core; both are archived before this change starts its
+code.
 
 ## Out of scope
 
@@ -39,6 +40,7 @@ starts its code.
 
 ## Impact
 
-- New `android/` module; `just android-check` joins `just check` and CI.
+- New app module under `android/`, next to `android/core`; `just android-check`, already in
+  `just check` and CI, grows to build, test and lint it.
 - New `docs/UX.md`: voice, first run, empty and error states.
 - `docs/RELEASE.md`: sideload APK releases.

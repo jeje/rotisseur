@@ -1,0 +1,33 @@
+[package]
+name = "rotisseur-uniffi"
+description = "Rotisseur's core for clients in other languages, such as the Android app, through UniFFI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+# `cdylib` for the clients, `lib` for the crate's own tests and for the generator.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+# The generator of the Kotlin bindings, built from the same UniFFI as the library.
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[features]
+# Only the generator turns it on (docs/decisions/0004-core-bindings.md).
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+rotisseur-core.workspace = true
+thiserror.workspace = true
+uniffi.workspace = true
+
+[dev-dependencies]
+rotisseur-testkit.workspace = true
+
+[lints]
+workspace = true

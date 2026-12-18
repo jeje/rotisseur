@@ -13,3 +13,7 @@ indent_size = 4
 
 [justfile]
 indent_size = 4
+
+# Windows start scripts, such as the Gradle wrapper's
+[*.bat]
+end_of_line = crlf

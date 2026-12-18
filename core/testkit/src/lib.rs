@@ -83,6 +83,22 @@ pub fn advertisement_fixtures() -> Vec<(String, String)> {
         .collect()
 }
 
+/// Every recording under `probes/`, the `.jsonl` files, as its probe folder and its file name,
+/// sorted. A probe folder without fixtures has none.
+#[must_use]
+pub fn recording_fixtures() -> Vec<(String, String)> {
+    probe_folders()
+        .into_iter()
+        .filter(|probe| fixtures_dir(probe).is_dir())
+        .flat_map(|probe| {
+            let files = entries(&fixtures_dir(&probe), |entry| {
+                entry.path().extension().is_some_and(|ext| ext == "jsonl")
+            });
+            files.into_iter().map(move |file| (probe.clone(), file))
+        })
+        .collect()
+}
+
 /// A time of a recording, in seconds from its start, as a timestamp on the test clock.
 #[must_use]
 pub fn at_seconds(t: f64) -> Timestamp {

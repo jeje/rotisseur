@@ -1,0 +1,116 @@
+# Spec Delta
+
+## Purpose
+
+Lets a client written in another language, such as the Android app, use the core: the registered
+drivers as data, the scan rule and probe sessions, with the same results as the core itself.
+
+## ADDED Requirements
+
+### Requirement: Drivers as data
+
+The bindings SHALL list every registered driver, in the core's order, with its key, name,
+capabilities, discovery filter and connection script, equal to what the core declares, so that a
+client scans, filters and connects without knowing any probe type.
+
+#### Scenario: Same drivers as the core
+
+- **WHEN** a test lists the drivers through the bindings and through the core
+- **THEN** both lists hold the same drivers in the same order, each with the same key, name,
+  capabilities, discovery filter and connection script
+
+### Requirement: Same scan rule
+
+The bindings SHALL say which driver claims an advertisement, by its key, with the core's scan rule:
+a device that no driver claims, or that two drivers claim, has no claimant.
+
+#### Scenario: Every recorded advertisement
+
+- **GIVEN** every recorded advertisement under the probe fixtures, as its advertising packet alone
+  and with its scan response
+- **WHEN** each is passed to the bindings
+- **THEN** the bindings return the key of the driver the core returns, or no key when the core
+  returns no driver
+
+### Requirement: Session by driver key
+
+A client SHALL open a probe session from a driver key. A key that no registered driver has SHALL
+be reported to the client as an error, never as a crash, so that a saved probe whose driver was
+retired does not stop the app.
+
+#### Scenario: Session from the scan
+
+- **GIVEN** the recorded advertisement of a supported probe
+- **WHEN** a session is opened from the key the bindings return for it, and fed a recorded status
+  frame
+- **THEN** its snapshot reports the cook
+
+#### Scenario: Unknown driver key
+
+- **WHEN** a session is opened with a key that no registered driver has
+- **THEN** the bindings report an unknown driver, and the test goes on
+
+### Requirement: Same snapshots as the core
+
+A session opened through the bindings SHALL decode frames as the core does: after each frame, the
+same result, accepted or rejected with the same reason, and the same snapshot.
+
+#### Scenario: Every recorded frame
+
+- **GIVEN** every recorded frame file under the probe fixtures
+- **WHEN** each frame is fed, at its recorded time, to a session through the bindings and to a
+  session of the core
+- **THEN** after each frame both report the same result and the same snapshot
+
+#### Scenario: Key frames from a client test
+
+- **GIVEN** the key frames listed with their expected values in the probe fixtures
+- **WHEN** a client test, written in the client's language, feeds them through the bindings
+- **THEN** each snapshot holds the expected values
+
+#### Scenario: Damaged frame
+
+- **GIVEN** a valid recorded frame with one byte altered
+- **WHEN** it is fed through the bindings after a valid frame
+- **THEN** the bindings report the core's reason for rejecting it, as an error, and the snapshot
+  keeps the values of the previous frame
+
+### Requirement: Time given by the client
+
+The client SHALL give the time of each frame and of each disconnection, in milliseconds on a
+monotonic clock that keeps counting while the device sleeps. The bindings SHALL never read a clock
+of their own, so that the same frames at the same times always give the same snapshot.
+
+#### Scenario: Replay at recorded times
+
+- **GIVEN** a recorded frame file
+- **WHEN** it is fed twice through the bindings, each time to a new session, at its recorded times
+- **THEN** both runs give the same snapshots, and each reading carries the time given with its
+  frame
+
+### Requirement: Disconnection reported as the core does
+
+When the client reports the end of a connection, the bindings SHALL say whether the probe was
+docked or the link was lost, as the core does.
+
+#### Scenario: Every recorded disconnection
+
+- **GIVEN** every disconnection in the recorded frame files
+- **WHEN** it is reported through the bindings at its recorded time, after the frames before it
+- **THEN** the bindings say docked or lost as the core does
+
+### Requirement: Bindings name no probe
+
+The bindings SHALL reach the drivers only through the core's registry and SHALL offer no way to
+write to a probe or to request bonding, so that adding a driver changes neither the bindings nor
+the clients' code that uses them.
+
+#### Scenario: Dependencies of the bindings
+
+- **WHEN** the test lists what the bindings depend on
+- **THEN** they reach drivers only through the core's registry, never a driver directly
+
+#### Scenario: Operations a client can be asked to perform
+
+- **WHEN** the test lists the kinds of connection script operation the bindings can express
+- **THEN** it finds only reads and notification subscriptions

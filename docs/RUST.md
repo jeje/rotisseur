@@ -68,7 +68,8 @@ Checked by clippy `allow_attributes` and `allow_attributes_without_reason`.
 ## No standard library
 
 - Every library crate is `#![no_std]` and uses no heap, so the gateway runs it unchanged. Only
-  the test kit and the tests use the standard library.
+  the test kit, the tests and the bindings crate (`rotisseur-uniffi`, which only phones and
+  computers load) use the standard library.
 - Paths name `core::`, not `std::` (clippy `std_instead_of_core`, `alloc_instead_of_core`).
 
 Checked by the build of `rotisseur-core` for a RISC-V microcontroller in `just core-test`.
@@ -91,12 +92,18 @@ Checked by the build of `rotisseur-core` for a RISC-V microcontroller in `just c
 `unsafe_code` is forbidden in the workspace. The C ABI crate of stage 4 will be the only
 exception, each `unsafe` block with a `// SAFETY:` comment that says why it holds.
 
+The bindings crate is no exception. The scaffolding UniFFI's macros generate there holds `unsafe`
+code, which rustc does not lint in code expanded from another crate's macros; an `unsafe` written
+in the crate itself is refused as anywhere else.
+
 ## Dependencies and toolchain
 
 - Rust is pinned in `core/rust-toolchain.toml`, and every cargo command of `just core-test` that
   reads the dependencies runs with `--locked`.
 - `core/deny.toml` allows the Apache-2.0, MIT and Unicode-3.0 licences, crates.io only, and no
-  wildcard version. Adding a licence takes its reason in the commit.
+  wildcard version. Adding a licence takes its reason in the commit. Any other licence is an
+  exception for a named crate, with its reason in `core/deny.toml`: MPL-2.0 for the UniFFI crates,
+  which reach the bindings crate only.
 - Dependabot proposes updates every week (`.github/dependabot.yml`) and raises security alerts;
   `cargo deny` checks licences, bans and sources only, so `just check` needs no advisory database.
 - `cargo fmt` formats the code (`core/rustfmt.toml`); the pre-commit hook checks it when a commit

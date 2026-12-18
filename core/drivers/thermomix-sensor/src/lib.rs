@@ -7,8 +7,8 @@
 
 use crc::{CRC_16_XMODEM, Crc, NoTable};
 use rotisseur_driver::{
-    CharacteristicId, Condition, Disconnection, DiscoveryFilter, Driver, FrameError, GattOperation,
-    Rule, Session, Uuid, uuid,
+    CharacteristicId, Disconnection, DiscoveryCondition, DiscoveryFilter, DiscoveryRule, Driver,
+    FrameError, GattOperation, Session, Uuid, uuid,
 };
 use rotisseur_model::{
     Capabilities, Capability, Channel, ChannelKind, CookState, CookStatus, Snapshot, Timestamp,
@@ -19,8 +19,9 @@ pub const SERVICE: Uuid = uuid!("89145240-0c04-4713-96a4-0c88f15d6120");
 
 /// The charger advertises its service in the advertising packet; its name travels only in the scan
 /// response, which passive scanners never receive, so the name is not a criterion (§ 2).
-const DISCOVERY_FILTER: DiscoveryFilter =
-    DiscoveryFilter { rules: &[Rule { conditions: &[Condition::Service(SERVICE)] }] };
+const DISCOVERY_FILTER: DiscoveryFilter = DiscoveryFilter {
+    rules: &[DiscoveryRule { conditions: &[DiscoveryCondition::Service(SERVICE)] }],
+};
 
 /// Characteristics of the charger's service, by the names its own descriptors give them (§ 3).
 pub mod characteristic {

@@ -1,0 +1,5 @@
+# The wrapper's start scripts keep the line endings their shells need, whatever a contributor's
+# git settings; its jar is binary.
+/gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

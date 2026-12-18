@@ -2,8 +2,10 @@
 
 ## 1. App skeleton
 
-- [ ] 1.1 `android/` module on the toolchain of `design.md`, consuming the core — verify:
-  `just android-check` (build, unit tests, lint) passes in CI
+- [ ] 1.1 App module under `android/` on the toolchain of `design.md`, consuming the core
+  through `android/core`, the Kotlin bindings of `add-core-bindings`, archived before this task
+  starts; `just android-check` gains the app's build, unit tests and lint — verify:
+  `just android-check` passes in CI
 - [ ] 1.2 `docs/UX.md`: voice, first run, empty and error states, themes — verify: maintainer review
 
 ## 2. Pairing

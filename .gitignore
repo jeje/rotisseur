@@ -19,3 +19,8 @@ local.properties
 # Tooling
 node_modules/
 core/target/
+
+# Gradle: caches, outputs, and the generated Kotlin bindings
+android/.gradle/
+android/.kotlin/
+android/**/build/
