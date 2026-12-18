@@ -1,10 +1,12 @@
-//! Rotisseur's shared core: the brand-free model, the driver contract, every driver and the cook
-//! progress rules. Clients use this crate; it is the only one that knows every driver.
+//! Rotisseur's shared core: the brand-free model, the driver contract, every driver, the cook
+//! progress rules and the link state. Clients use this crate; it is the only one that knows every
+//! driver.
 
 #![no_std]
 
 pub use rotisseur_cook_progress as cook_progress;
 pub use rotisseur_driver as driver;
+pub use rotisseur_link as link;
 pub use rotisseur_model as model;
 pub use rotisseur_thermomix_sensor as thermomix_sensor;
 
@@ -62,6 +64,12 @@ impl Driver for AnyDriver {
     fn connection_script(&self) -> &'static [GattOperation] {
         match self {
             Self::ThermomixSensor(driver) => driver.connection_script(),
+        }
+    }
+
+    fn silent_after_millis(&self) -> u64 {
+        match self {
+            Self::ThermomixSensor(driver) => driver.silent_after_millis(),
         }
     }
 

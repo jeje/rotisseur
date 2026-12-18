@@ -2,16 +2,23 @@
 
 #![expect(
     clippy::indexing_slicing,
+    clippy::panic,
     clippy::unwrap_used,
     reason = "test code: a failure stops the test, which is how a test fails"
 )]
 
 use std::collections::BTreeSet;
 
-use rotisseur_core::driver::{Advertisement, DiscoveryCondition, Driver, GattOperation, Session};
+use rotisseur_core::driver::{
+    Advertisement, DiscoveryCondition, Driver, GattOperation, Session, Uuid,
+};
+use rotisseur_core::model::{Snapshot, Timestamp};
 use rotisseur_core::thermomix_sensor::characteristic;
 use rotisseur_core::{DRIVERS, claimant};
-use rotisseur_testkit::{Scan, advertisement_fixtures, frames, probe_folders, with_advertisement};
+use rotisseur_testkit::{
+    Event, Scan, advertisement_fixtures, frames, probe_folders, recording, recordings_within_reach,
+    with_advertisement,
+};
 
 /// The synthetic advertisements of devices that are no probe, as their folder and their file. No
 /// driver claims them. Every other advertisement under `probes/` was recorded from its folder's
@@ -259,4 +266,63 @@ fn corrupted_frame() {
         assert!(session.on_frame(uuid, &damaged, next.at()).is_err());
         assert_eq!(*session.snapshot(), before);
     }
+}
+
+// Silence threshold
+
+/// The characteristic that a recording of `probe` calls `name`, from the probe's driver.
+fn named_characteristic(probe: &str, name: &str) -> Uuid {
+    let uuid = match probe {
+        "thermomix-sensor" => characteristic::named(name),
+        _ => None,
+    };
+    uuid.unwrap_or_else(|| {
+        panic!(
+            "{probe}: no characteristic {name} known here; a new probe's recordings need its names"
+        )
+    })
+}
+
+/// When the probe's latest reading in `snapshot` was received, if it holds one.
+fn latest_reading(snapshot: &Snapshot) -> Option<Timestamp> {
+    snapshot
+        .channels
+        .iter()
+        .filter(|channel| channel.measured_by_probe)
+        .map(|channel| channel.received_at)
+        .max()
+}
+
+#[test]
+fn every_recorded_frame_file() {
+    let mut gaps = 0;
+    for driver in DRIVERS {
+        let key = driver.key();
+        let threshold = driver.silent_after_millis();
+        for (_, file) in recordings_within_reach().into_iter().filter(|(probe, _)| probe == key) {
+            let mut session = driver.open_session();
+            let mut heard: Option<Timestamp> = None;
+            for event in recording(key, &file) {
+                let Event::Frame(frame) = event else { break };
+                let uuid = named_characteristic(key, &frame.characteristic);
+                // A damaged frame leaves the previous readings, so it brings no new one.
+                let _ = session.on_frame(uuid, &frame.value, frame.at());
+                let latest = latest_reading(session.snapshot());
+                if latest > heard {
+                    if let (Some(before), Some(now)) = (heard, latest) {
+                        let gap = now.millis_since(before);
+                        assert!(
+                            gap < threshold,
+                            "{key}/{file}: {gap} ms without new readings up to {} ms, the \
+                             threshold is {threshold} ms",
+                            now.millis()
+                        );
+                        gaps += 1;
+                    }
+                    heard = latest;
+                }
+            }
+        }
+    }
+    assert!(gaps > 0, "no two new readings in the recordings within reach");
 }

@@ -19,7 +19,8 @@ use std::collections::BTreeMap;
 use rotisseur_driver::{Disconnection, Driver, FrameError, GattOperation, Session};
 use rotisseur_model::{Capability, ChannelKind, CookState, CookStatus, Snapshot};
 use rotisseur_testkit::{
-    Event, Frame, Scan, at_seconds, expected_frames, frames, hex, recording, with_advertisement,
+    Event, Frame, OUT_OF_REACH, Scan, at_seconds, expected_frames, frames, hex, recording,
+    with_advertisement,
 };
 use rotisseur_thermomix_sensor::{
     ThermomixSensor, ThermomixSensorSession, characteristic, crc16_xmodem,
@@ -431,6 +432,71 @@ fn undocked_disconnection_is_lost() {
     let mut session = ThermomixSensor.open_session();
     feed(&mut session, &rest_frame()).unwrap();
     assert_eq!(session.on_disconnected(at_seconds(1100.0)), Disconnection::Lost);
+}
+
+// Probe out of the charger's reach
+
+/// Whether `frame` is a status frame in which the charger reports the probe out of its reach
+/// (`docs/PROTOCOL.md` § 4.2, byte 0 = `01`).
+fn marked_out_of_reach(frame: &Frame) -> bool {
+    frame.characteristic == STATUS && frame.value[0] == 0x01
+}
+
+/// The frames of the out-of-reach recording, up to its disconnection, and the positions of the
+/// first and the last frame that reports the probe out of reach.
+fn out_of_reach_recording() -> (Vec<Frame>, usize, usize) {
+    let frames: Vec<Frame> = recording(OUT_OF_REACH.0, OUT_OF_REACH.1)
+        .into_iter()
+        .map_while(|event| match event {
+            Event::Frame(frame) => Some(frame),
+            Event::Disconnected { .. } => None,
+        })
+        .collect();
+    let first = frames.iter().position(marked_out_of_reach).unwrap();
+    let last = frames.iter().rposition(marked_out_of_reach).unwrap();
+    (frames, first, last)
+}
+
+#[test]
+fn probe_out_of_the_chargers_reach() {
+    let (frames, first, last) = out_of_reach_recording();
+    let mut session = ThermomixSensor.open_session();
+    for frame in &frames[..first] {
+        feed(&mut session, frame).unwrap();
+    }
+    let before = *session.snapshot();
+    let last_status = frames[..first].iter().rfind(|f| f.characteristic == STATUS).unwrap();
+    for frame in &frames[first..=last] {
+        feed(&mut session, frame).unwrap();
+        if !marked_out_of_reach(frame) {
+            continue;
+        }
+        let snapshot = session.snapshot();
+        for kind in [ChannelKind::Core, ChannelKind::Ambient] {
+            let channel = snapshot.channels.get(kind).unwrap();
+            assert_eq!(channel.celsius, 23.5, "{kind:?}, t={}", frame.t);
+            assert_eq!(channel.received_at, last_status.at(), "{kind:?}, t={}", frame.t);
+        }
+        assert_eq!(snapshot.signal_dbm, None, "t={}", frame.t);
+        assert_eq!(snapshot.cook, before.cook, "t={}", frame.t);
+    }
+}
+
+#[test]
+fn probe_back_within_reach() {
+    let (frames, _, last) = out_of_reach_recording();
+    let next =
+        last + 1 + frames[last + 1..].iter().position(|f| f.characteristic == STATUS).unwrap();
+    let mut session = ThermomixSensor.open_session();
+    for frame in &frames[..=next] {
+        feed(&mut session, frame).unwrap();
+    }
+    let snapshot = session.snapshot();
+    for kind in [ChannelKind::Core, ChannelKind::Ambient] {
+        let channel = snapshot.channels.get(kind).unwrap();
+        assert_eq!(channel.celsius, 20.1875, "{kind:?}");
+        assert_eq!(channel.received_at, frames[next].at(), "{kind:?}");
+    }
 }
 
 // expected.json

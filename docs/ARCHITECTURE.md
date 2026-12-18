@@ -7,9 +7,9 @@ How the code of Rotisseur fits together. Why it is built this way:
 ## The shared core
 
 One Rust workspace in `core/` holds everything that must give the same values on every client:
-decoding the probes and turning estimates into a displayed time. The Android app reaches it
-through UniFFI and `rotisseur-uniffi` (stage 3), the ESPHome gateway through a C library prebuilt
-per chip family (stage 4).
+decoding the probes, turning estimates into a displayed time, and telling whether the probe is
+heard. The Android app reaches it through UniFFI and `rotisseur-uniffi` (stage 3), the ESPHome
+gateway through a C library prebuilt per chip family (stage 4).
 
 ```mermaid
 flowchart BT
@@ -17,6 +17,7 @@ flowchart BT
   driver["rotisseur-driver<br/>the driver contract"]
   thermomix["rotisseur-thermomix-sensor<br/>a driver"]
   progress["rotisseur-cook-progress<br/>approximate, precise, done"]
+  link["rotisseur-link<br/>waiting, connected, silent, lost, docked"]
   core["rotisseur-core<br/>every driver, for clients"]
   uniffi["rotisseur-uniffi<br/>the core for Kotlin"]
 
@@ -24,19 +25,23 @@ flowchart BT
   thermomix --> driver
   thermomix --> model
   progress --> model
+  link --> model
+  link --> driver
   core --> model
   core --> driver
   core --> thermomix
   core --> progress
+  core --> link
   uniffi --> core
 ```
 
 | Crate | Path | Role |
 | --- | --- | --- |
 | `rotisseur-model` | `core/model/` | Brand-free description of a probe: a snapshot of its channels, cook status, battery, signal and docking, and its capabilities |
-| `rotisseur-driver` | `core/driver/` | The contract every driver fulfils: a key that never changes, a discovery filter given as data, connection script, sessions that turn frames into a snapshot |
+| `rotisseur-driver` | `core/driver/` | The contract every driver fulfils: a key that never changes, a discovery filter given as data, connection script, silence threshold, sessions that turn frames into a snapshot |
 | `rotisseur-thermomix-sensor` | `core/drivers/thermomix-sensor/` | Thermomix Sensor driver, following [`PROTOCOL.md`](PROTOCOL.md) |
 | `rotisseur-cook-progress` | `core/cook-progress/` | What a person sees of the remaining time: estimating, about N min, a smoothed countdown, done |
+| `rotisseur-link` | `core/link/` | Whether a probe is heard, across connections, and why not when it is not: waiting, connected, silent, lost or docked, with the time it was last heard |
 | `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, and the entry point of the bindings |
 | `rotisseur-uniffi` | `core/uniffi/` | The core for clients in other languages, through UniFFI: drivers as data, the scan rule, probe sessions, as owned types |
 | `rotisseur-testkit` | `core/testkit/` | Test support: reads `probes/<probe>/fixtures/` |
@@ -46,7 +51,7 @@ flowchart BT
 - **No driver in the shared crates.** Only `rotisseur-core` depends on drivers,
   `rotisseur-testkit` and dev-dependencies excepted. An architecture test
   (`core/model/tests/architecture.rs`) fails otherwise: adding a probe never changes the model,
-  the contract or the cook progress rules.
+  the contract, the cook progress rules or the link state.
 - **No standard library, no heap.** Every crate but the test kit and the bindings runs on an
   ESP32 unchanged: `just core-test` builds `rotisseur-core` for a RISC-V microcontroller to prove
   it.
@@ -57,7 +62,8 @@ flowchart BT
   contract can express neither a write nor bonding. A probe that requires a write brings it into
   the contract, with the section of `PROTOCOL.md` that documents it.
 - **Tests at contract boundaries**: a session fed with recorded frames, the cook progress fed
-  with statuses on a test clock. One test per spec scenario, named after it.
+  with statuses and the link state with snapshots, on a test clock. One test per spec scenario,
+  named after it.
 - **Rust rules** in [`RUST.md`](RUST.md): established crates before code written by hand, typed
   errors, no panic in library code. Its dependencies and why: [`decisions/0003-rust-dependencies.md`](decisions/0003-rust-dependencies.md).
 

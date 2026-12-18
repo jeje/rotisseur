@@ -27,6 +27,9 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Frame | One value of one characteristic, notified or read |
 | Gateway | An ESP32 running ESPHome with the Rotisseur component. It is the charger's client and shares values with everyone |
 | Gateway mode | The app receives values from a gateway and decodes nothing |
+| Heard | The probe is heard when a frame brings new readings from it: a channel measured by the probe, received again, even at the same value. A damaged frame, or one from the charger alone, does not count. The time it was last heard spans connections |
+| Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost or docked. Computed in the core from the times the client gives. `LinkState` in the core |
+| Lost | The link state once a connection has ended without the probe reported docked, until the probe is heard again, is reported docked, or a new connection turns silent |
 | Passive scan | A scan that only listens, and so receives advertising packets alone. The ESPHome Bluetooth proxies measured scan this way: Home Assistant sets a proxy's scan mode, and so the gateway's on a board shared with a proxy |
 | Precise display | Minutes and seconds, counting down and smoothing small corrections, once estimates have settled |
 | Probe | The thermometer in the food |
@@ -34,6 +37,8 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Saved probe | A probe a client has paired with and keeps: its driver key, its address and its address type |
 | Scan response | A second packet a probe sends only to an active scanner that asks for it. Android and macOS merge it with the advertising packet |
 | Session | One connection to a charger, in a driver: frames in, snapshot out |
+| Silence threshold | How long a connection may go without new readings before it is silent. Each driver declares its own: 10 s for the Thermomix Sensor |
+| Silent | The link state of an open connection that has brought no new readings for its driver's silence threshold, the probe not reported docked. A client may drop it |
 | Slot | One of the charger's two simultaneous client connections |
 | Snapshot | The latest values known for one probe: channels, cook status, battery, signal, docked |
 | Source | Where the app gets values: Bluetooth (direct mode), event stream or MQTT (gateway mode) |

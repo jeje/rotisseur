@@ -396,6 +396,7 @@ version = "0.1.0"
 dependencies = [
  "rotisseur-cook-progress",
  "rotisseur-driver",
+ "rotisseur-link",
  "rotisseur-model",
  "rotisseur-testkit",
  "rotisseur-thermomix-sensor",
@@ -408,6 +409,16 @@ dependencies = [
  "rotisseur-model",
  "thiserror",
  "uuid",
+]
+
+[[package]]
+name = "rotisseur-link"
+version = "0.1.0"
+dependencies = [
+ "rotisseur-driver",
+ "rotisseur-model",
+ "rotisseur-testkit",
+ "rotisseur-thermomix-sensor",
 ]
 
 [[package]]
