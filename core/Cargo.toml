@@ -5,6 +5,7 @@ members = [
     "driver",
     "drivers/*",
     "cook-progress",
+    "cook-events",
     "link",
     "rotisseur",
     "testkit",
@@ -25,6 +26,7 @@ rotisseur-driver = { path = "driver" }
 rotisseur-thermomix-sensor = { path = "drivers/thermomix-sensor" }
 rotisseur-cook-progress = { path = "cook-progress" }
 rotisseur-link = { path = "link" }
+rotisseur-cook-events = { path = "cook-events" }
 rotisseur-core = { path = "rotisseur" }
 rotisseur-testkit = { path = "testkit" }
 # Used by the no_std crates: default features off, so that none brings the standard library or a

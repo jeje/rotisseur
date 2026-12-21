@@ -206,4 +206,6 @@ everything needed to write its driver, without sending personal data.
 - The probe without its charger.
 - What `ChargerTemp` measures (`docs/PROTOCOL.md` § 6, question 7), from every new capture.
 - What the Thermomix screen shows once a cook ends (`docs/PROTOCOL.md` § 6, question 8).
+- Whether the probe or its charger signals a core far past the target (`docs/PROTOCOL.md` § 6,
+  question 9), on the bench.
 - Cooking Center APK, only if a question cannot be answered by captures.

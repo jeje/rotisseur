@@ -210,7 +210,7 @@ stateDiagram-v2
 | C4 | Cooking, estimates settling (approximate) | Cooking | "about 15 min" / "Settling as the probe learns the cook", rounded to 5 and never below 5, no end time |
 | C5 | Cooking, estimates settled (precise) | Cooking | "12:34" / "Ready around 19:42", smoothed countdown |
 | C6 | Target reached (done) | Target reached, green | "Take the dish out" / "Reached in 28 min.", and "Got it" |
-| C7 | Cook ended | Cook ended | Summary tiles: time to target, final core; "Put the probe back in its charger." |
+| C7 | Cook ended | Cook ended | Summary tiles: time to target, peak core; "Put the probe back in its charger." |
 
 | Text | English | French |
 | --- | --- | --- |
@@ -223,14 +223,17 @@ stateDiagram-v2
 | C4 | about N min / Settling as the probe learns the cook | environ N min / S'affine au fil de la cuisson |
 | C5 | Ready around 19:42 | Prêt vers 19:42 |
 | C6 | Take the dish out / Reached in 28 min. / Got it | Sortez le plat / Atteinte en 28 min. / C'est noté |
-| C7 | Time to target / Final core / Put the probe back in its charger. / Done | Jusqu'à la cible / Cœur final / Remettez la sonde dans son chargeur. / Terminé |
+| C7 | Time to target / Peak core / Put the probe back in its charger. / Done | Jusqu'à la cible / Cœur max / Remettez la sonde dans son chargeur. / Terminé |
 | Signal | Good / Fair / Weak / None | Bon / Moyen / Faible / Aucun |
 | Button | Stop following | Arrêter le suivi |
 
 - **C6** stays "done" through resting and the states that follow, until the cook is idle
   (`cook-progress` › Target reached). "Got it" acknowledges the alert; it does not end
   following.
-- **C7** shows the same summary as the notification that replaces the ongoing one (E8).
+- **C7** shows the same summary as the notification that replaces the ongoing one (E8). The peak
+  core is the highest core reading from the start of cooking (`cook-events` › Cook summary): once
+  the probe is out of the food, the last reading tells little. A summary without a time to target
+  leaves that tile out.
 
 ## Empty and error states
 
@@ -306,13 +309,19 @@ Requirements: `cook-notification`, `cook-alerts`.
 | --- | --- | --- | --- |
 | E6 Target reached | Target reached: 65 °C / Cible atteinte : 65 °C | Take the dish out. / Sortez le plat. | Got it / C'est noté |
 | E7 Probe lost | Probe lost / Sonde perdue | No signal for 1 min. Bring the phone closer to the charger. / Aucun signal depuis 1 min. Rapprochez le téléphone du chargeur. | Open / Ouvrir |
-| E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 28 min · final core 66 °C / 65 °C atteints en 28 min · cœur final 66 °C | Tap opens the cook screen |
+| E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 27 min · peak core 70 °C / 65 °C atteints en 27 min · cœur max 70 °C | Tap opens the cook screen |
+| E8, reached with no time to target | Cook ended / Cuisson terminée | 65 °C reached · peak core 70 °C / 65 °C atteints · cœur max 70 °C | Tap opens the cook screen |
+| E8, stopped before the target | Cook ended / Cuisson terminée | Stopped before 65 °C · peak core 52 °C / Arrêtée avant 65 °C · cœur max 52 °C | Tap opens the cook screen |
 
-- **E6** rings and vibrates until "Got it", once per cook. It is a heads-up notification on the
-  alert channel, separate from the ongoing one.
+- **E6** rings and vibrates until "Got it", once each time the cook reaches its target: a target
+  raised from 65 °C to 70 °C rings again at 70 °C. It is a heads-up notification on the alert
+  channel, separate from the ongoing one.
 - **E7** fires after more than 60 seconds without a link during a cook, never when the probe is
   docked. Rotisseur keeps reconnecting; when it succeeds, the alert is withdrawn.
-- **E8** replaces the ongoing notification when the cook ends, and can be swiped away.
+- **E8** replaces the ongoing notification when the cook ends, and can be swiped away. Its
+  example is the recorded cook: 65 °C reached in 26 min 34 s, a core peaking at 69.8 °C. A cook
+  taken back to cooking after its target, or followed from the target on, gives no time to
+  target.
 
 ## Theme
 

@@ -2,45 +2,50 @@
 
 ## Purpose
 
-Calls for attention when something has to be done: take the dish out, or check a lost probe.
+Calls for attention when something has to be done: take the dish out, or check a lost probe. The
+core decides when, once for every client (`cook-events`); the app decides how.
 
 ## ADDED Requirements
 
 ### Requirement: Target reached alert
 
-When the cook reaches its target, the app SHALL raise an alert that makes sound and vibration,
-separate from the ongoing notification, until the person acknowledges it.
+On each target-reached event of the core, the app SHALL raise an alert that makes sound and
+vibration, separate from the ongoing notification, until the person acknowledges it.
 
 #### Scenario: Target reached
 
-- **GIVEN** the fixture sequence of a cook reaching its 65 °C target
-- **WHEN** the frame in the target reached state is processed
-- **THEN** one target-reached alert is raised, and no second one for the following frames
+- **GIVEN** a cook under way, followed in the background
+- **WHEN** the core hands out a target-reached event
+- **THEN** the app raises one alert that rings and vibrates until the person acknowledges it,
+  and the ongoing notification stays
 
 ### Requirement: Probe lost alert
 
-When the link stays lost for more than 60 seconds during a cook, the app SHALL alert that the
-probe is lost; a docked probe SHALL NOT raise it.
+On each probe-lost event of the core, the app SHALL alert that the probe is lost; on the
+probe-found event that follows, it SHALL withdraw that alert.
 
-#### Scenario: Link lost during cooking
+#### Scenario: Probe lost then found
 
-- **GIVEN** a cook in the cooking state on the test clock
-- **WHEN** the link stays lost for 61 seconds
-- **THEN** a probe-lost alert is raised
-
-#### Scenario: Probe docked
-
-- **GIVEN** a cook whose probe the driver reports as docked
-- **WHEN** the charger closes the link
-- **THEN** no probe-lost alert is raised
+- **GIVEN** a cook under way, followed in the background
+- **WHEN** the core hands out a probe-lost event, then a probe-found event
+- **THEN** the app raises a probe-lost alert, then withdraws it
 
 ### Requirement: Cook ended
 
-When the charger ends the cook, the app SHALL replace the ongoing notification with a short
-summary: time to target and final core temperature.
+On the cook-ended event of the core, the app SHALL replace the ongoing notification with a short
+summary from the event: the time to target when the event gives one, and the peak core
+temperature.
 
-#### Scenario: Cook reset after the target
+#### Scenario: Cook ended after the target
 
-- **GIVEN** the fixture sequence after the target, ending with the idle state
-- **WHEN** the idle frame is processed
-- **THEN** the summary shows the cooking time and the final core temperature
+- **GIVEN** a cook-ended event whose summary gives a 65 °C target, reached, in 26 min 34 s, with a
+  peak core of 69.8 °C
+- **WHEN** the app processes it
+- **THEN** the ongoing notification gives way to a summary showing 27 min to target and a 70 °C
+  peak core
+
+#### Scenario: Cook ended without a time to target
+
+- **GIVEN** a cook-ended event whose summary gives no time to target and a peak core of 52 °C
+- **WHEN** the app processes it
+- **THEN** the summary shows the peak core and no time to target

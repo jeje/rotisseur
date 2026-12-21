@@ -18,6 +18,7 @@ flowchart BT
   thermomix["rotisseur-thermomix-sensor<br/>a driver"]
   progress["rotisseur-cook-progress<br/>approximate, precise, done"]
   link["rotisseur-link<br/>waiting, connected, silent, lost, docked"]
+  events["rotisseur-cook-events<br/>target reached, probe lost, cook ended"]
   core["rotisseur-core<br/>every driver, for clients"]
   uniffi["rotisseur-uniffi<br/>the core for Kotlin"]
 
@@ -27,11 +28,14 @@ flowchart BT
   progress --> model
   link --> model
   link --> driver
+  events --> model
+  events --> link
   core --> model
   core --> driver
   core --> thermomix
   core --> progress
   core --> link
+  core --> events
   uniffi --> core
 ```
 
@@ -42,6 +46,7 @@ flowchart BT
 | `rotisseur-thermomix-sensor` | `core/drivers/thermomix-sensor/` | Thermomix Sensor driver, following [`PROTOCOL.md`](PROTOCOL.md) |
 | `rotisseur-cook-progress` | `core/cook-progress/` | What a person sees of the remaining time: estimating, about N min, a smoothed countdown, done |
 | `rotisseur-link` | `core/link/` | Whether a probe is heard, across connections, and why not when it is not: waiting, connected, silent, lost or docked, with the time it was last heard |
+| `rotisseur-cook-events` | `core/cook-events/` | When a cook calls for attention, decided once for every client: target reached, probe lost and found, cook ended with its summary |
 | `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, and the entry point of the bindings |
 | `rotisseur-uniffi` | `core/uniffi/` | The core for clients in other languages, through UniFFI: drivers as data, the scan rule, probe sessions, as owned types |
 | `rotisseur-testkit` | `core/testkit/` | Test support: reads `probes/<probe>/fixtures/` |
@@ -51,7 +56,7 @@ flowchart BT
 - **No driver in the shared crates.** Only `rotisseur-core` depends on drivers,
   `rotisseur-testkit` and dev-dependencies excepted. An architecture test
   (`core/model/tests/architecture.rs`) fails otherwise: adding a probe never changes the model,
-  the contract, the cook progress rules or the link state.
+  the contract, the cook progress rules, the link state or the cook events.
 - **No standard library, no heap.** Every crate but the test kit and the bindings runs on an
   ESP32 unchanged: `just core-test` builds `rotisseur-core` for a RISC-V microcontroller to prove
   it.
@@ -62,8 +67,8 @@ flowchart BT
   contract can express neither a write nor bonding. A probe that requires a write brings it into
   the contract, with the section of `PROTOCOL.md` that documents it.
 - **Tests at contract boundaries**: a session fed with recorded frames, the cook progress fed
-  with statuses and the link state with snapshots, on a test clock. One test per spec scenario,
-  named after it.
+  with statuses, the link state with snapshots, and the cook events with snapshots and the link,
+  on a test clock. One test per spec scenario, named after it.
 - **Rust rules** in [`RUST.md`](RUST.md): established crates before code written by hand, typed
   errors, no panic in library code. Its dependencies and why: [`decisions/0003-rust-dependencies.md`](decisions/0003-rust-dependencies.md).
 

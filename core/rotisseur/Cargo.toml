@@ -1,6 +1,6 @@
 [package]
 name = "rotisseur-core"
-description = "Rotisseur's shared core: every driver, the model, cook progress and link state."
+description = "Rotisseur's shared core: every driver, the model, cook progress, link state and cook events."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,7 @@ rotisseur-driver.workspace = true
 rotisseur-thermomix-sensor.workspace = true
 rotisseur-cook-progress.workspace = true
 rotisseur-link.workspace = true
+rotisseur-cook-events.workspace = true
 
 [dev-dependencies]
 rotisseur-testkit.workspace = true
