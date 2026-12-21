@@ -53,6 +53,9 @@ The Android SDK comes from Android Studio or Homebrew's `android-commandlinetool
 - Behaviour change: find or propose the OpenSpec change first (`openspec list`).
 - Before writing a type, a format or an algorithm by hand, look for an established crate
   ([`docs/RUST.md`](docs/RUST.md)).
+- Before adding a crate to `core/`, read "Crates: module first" in
+  [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): new code goes into a module unless it brings a
+  boundary that Cargo or the architecture test checks.
 - Protocol claim: say whether it is established or a hypothesis, with its evidence.
 
 ## Read when

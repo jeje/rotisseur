@@ -9,10 +9,10 @@
     reason = "test code: a failure stops the test, which is how a test fails"
 )]
 
-use rotisseur_cook_events::{CookEvent, CookEvents, CookSummary};
-use rotisseur_driver::{Disconnection, Driver, Session};
-use rotisseur_link::{LinkState, LinkTracker};
-use rotisseur_model::{Channel, ChannelKind, CookState, CookStatus, Snapshot, Timestamp};
+use rotisseur_domain::cook_events::{CookEvent, CookEvents, CookSummary};
+use rotisseur_domain::driver::{Disconnection, Driver, Session};
+use rotisseur_domain::link::{LinkState, LinkTracker};
+use rotisseur_domain::model::{Channel, ChannelKind, CookState, CookStatus, Snapshot, Timestamp};
 use rotisseur_testkit::{Event, OUT_OF_REACH, at_seconds, recording};
 use rotisseur_thermomix_sensor::{ThermomixSensor, ThermomixSensorSession, characteristic};
 

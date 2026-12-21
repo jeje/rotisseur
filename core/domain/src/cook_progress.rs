@@ -15,9 +15,7 @@
 //! a monotonic clock (see [`Timestamp`]): a wall clock that jumps would freeze or empty the
 //! countdown.
 
-#![no_std]
-
-use rotisseur_model::{CookState, CookStatus, Timestamp};
+use crate::model::{CookState, CookStatus, Timestamp};
 
 /// Largest correction an estimate may bring for the time to be shown precisely.
 pub const SETTLED_MILLIS: u64 = 2 * 60 * 1000;

@@ -1,10 +1,7 @@
 //! Brand-free description of a probe: its readings, its cook status and what it can provide.
 //!
 //! Every client shows and forwards these values, whatever the probe. Drivers fill them in; this
-//! crate depends on none of them. It runs without the standard library and without a heap, so
-//! the ESPHome gateway uses it unchanged.
-
-#![no_std]
+//! module depends on none of them.
 
 /// A point in time, in milliseconds on the client's monotonic clock: one that never goes back
 /// nor jumps, such as the time since the device started. A wall clock can be set or synchronised

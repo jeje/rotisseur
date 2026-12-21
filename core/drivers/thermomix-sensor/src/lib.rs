@@ -6,11 +6,11 @@
 #![no_std]
 
 use crc::{CRC_16_XMODEM, Crc, NoTable};
-use rotisseur_driver::{
+use rotisseur_domain::driver::{
     CharacteristicId, Disconnection, DiscoveryCondition, DiscoveryFilter, DiscoveryRule, Driver,
     FrameError, GattOperation, Session, Uuid, uuid,
 };
-use rotisseur_model::{
+use rotisseur_domain::model::{
     Capabilities, Capability, Channel, ChannelKind, CookState, CookStatus, Snapshot, Timestamp,
 };
 
@@ -25,7 +25,7 @@ const DISCOVERY_FILTER: DiscoveryFilter = DiscoveryFilter {
 
 /// Characteristics of the charger's service, by the names its own descriptors give them (§ 3).
 pub mod characteristic {
-    use rotisseur_driver::{Uuid, uuid};
+    use rotisseur_domain::driver::{Uuid, uuid};
 
     /// Core and ambient temperatures, every ≈ 2 s (§ 4.1).
     pub const PROBE_TEMP: Uuid = uuid!("7edda774-045e-4bbf-909b-45d1991a2876");

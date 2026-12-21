@@ -1,7 +1,7 @@
 //! Advertisement fixtures: what a passive and an active scan receive of them, and the fixtures
 //! the test kit refuses.
 
-use rotisseur_driver::{ManufacturerData, Uuid, uuid};
+use rotisseur_domain::driver::{ManufacturerData, Uuid, uuid};
 use rotisseur_testkit::{AdvertisementFixture, Scan};
 
 /// A probe that sends its service and manufacturer data in the advertising packet, and its name in

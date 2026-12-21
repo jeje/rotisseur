@@ -9,9 +9,9 @@
     reason = "test code: a failure stops the test, which is how a test fails"
 )]
 
-use rotisseur_driver::{Driver, FrameError, Session};
-use rotisseur_link::{LinkState, LinkTracker};
-use rotisseur_model::{Snapshot, Timestamp};
+use rotisseur_domain::driver::{Driver, FrameError, Session};
+use rotisseur_domain::link::{LinkState, LinkTracker};
+use rotisseur_domain::model::{Snapshot, Timestamp};
 use rotisseur_testkit::{
     Event, Frame, OUT_OF_REACH, at_seconds, frames, recording, recording_fixtures,
     recordings_within_reach,

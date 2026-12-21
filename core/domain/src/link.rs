@@ -4,7 +4,7 @@
 //! The probe is heard when a frame brings new readings from it: a channel measured by the probe,
 //! received again, even at the same value. A damaged frame, or one from the charger alone, does not
 //! count: a charger may answer on its own while its probe is out of reach. Whether a frame brings
-//! readings is the driver's call, from its probe's protocol; this crate reads the snapshot only,
+//! readings is the driver's call, from its probe's protocol; this module reads the snapshot only,
 //! and names no driver.
 //!
 //! It keeps two clocks. [`LinkTracker::last_heard`] spans connections, for a client that measures
@@ -15,10 +15,8 @@
 //! The state is computed from the times the client gives, never from a clock of its own. Those come
 //! from a monotonic clock (see [`Timestamp`]).
 
-#![no_std]
-
-use rotisseur_driver::{Disconnection, Driver};
-use rotisseur_model::{Snapshot, Timestamp};
+use crate::driver::{Disconnection, Driver};
+use crate::model::{Snapshot, Timestamp};
 
 /// Whether the probe is heard, and why not when it is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

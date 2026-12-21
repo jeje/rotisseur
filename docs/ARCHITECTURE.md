@@ -14,49 +14,56 @@ family (stage 4).
 
 ```mermaid
 flowchart BT
-  model["rotisseur-model<br/>channels, cook status, capabilities"]
-  driver["rotisseur-driver<br/>the driver contract"]
+  domain["rotisseur-domain<br/>model, driver contract, link state,<br/>cook progress, cook events"]
   thermomix["rotisseur-thermomix-sensor<br/>a driver"]
-  progress["rotisseur-cook-progress<br/>approximate, precise, done"]
-  link["rotisseur-link<br/>waiting, connected, silent, lost, docked"]
-  events["rotisseur-cook-events<br/>target reached, probe lost, cook ended"]
   core["rotisseur-core<br/>every driver and the probe listing, for clients"]
   uniffi["rotisseur-uniffi<br/>the core for Kotlin"]
+  testkit["rotisseur-testkit<br/>recorded fixtures, for tests"]
 
-  driver --> model
-  thermomix --> driver
-  thermomix --> model
-  progress --> model
-  link --> model
-  link --> driver
-  events --> model
-  events --> link
-  core --> model
-  core --> driver
+  thermomix --> domain
+  core --> domain
   core --> thermomix
-  core --> progress
-  core --> link
-  core --> events
   uniffi --> core
+  testkit --> domain
 ```
 
-| Crate | Path | Role |
+| Crate | Path | Holds |
 | --- | --- | --- |
-| `rotisseur-model` | `core/model/` | Brand-free description of a probe: a snapshot of its channels, cook status, battery, signal and docking, and its capabilities |
-| `rotisseur-driver` | `core/driver/` | The contract every driver fulfils: a key that never changes, a discovery filter given as data, connection script, silence threshold, sessions that turn frames into a snapshot |
+| `rotisseur-domain` | `core/domain/` | Everything below the drivers, one module each. `model`: brand-free description of a probe, a snapshot of its channels, cook status, battery, signal and docking, and its capabilities. `driver`: the contract every driver fulfils, a key that never changes, a discovery filter given as data, connection script, silence threshold, sessions that turn frames into a snapshot. `link`: whether a probe is heard, across connections, and why not when it is not: waiting, connected, silent, lost or docked, with the time it was last heard. `cook_progress`: what a person sees of the remaining time, estimating, about N min, a smoothed countdown, done. `cook_events`: when a cook calls for attention, decided once for every client, target reached, probe lost and found, cook ended with its summary |
 | `rotisseur-thermomix-sensor` | `core/drivers/thermomix-sensor/` | Thermomix Sensor driver, following [`PROTOCOL.md`](PROTOCOL.md) |
-| `rotisseur-cook-progress` | `core/cook-progress/` | What a person sees of the remaining time: estimating, about N min, a smoothed countdown, done |
-| `rotisseur-link` | `core/link/` | Whether a probe is heard, across connections, and why not when it is not: waiting, connected, silent, lost or docked, with the time it was last heard |
-| `rotisseur-cook-events` | `core/cook-events/` | When a cook calls for attention, decided once for every client: target reached, probe lost and found, cook ended with its summary |
-| `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, the probe listing (the address key, the probe labels, a scan's signal level, whether a saved probe is nearby), and the entry point of the bindings |
+| `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, the probe listing (the address key, the probe labels, a scan's signal level, whether a saved probe is nearby), the domain's modules re-exported under the same names, and the entry point of the bindings |
 | `rotisseur-uniffi` | `core/uniffi/` | The core for clients in other languages, through UniFFI: drivers as data, the scan rule, probe sessions, the probe listing, as owned types |
 | `rotisseur-testkit` | `core/testkit/` | Test support: reads `probes/<probe>/fixtures/` |
 
+## Crates: module first
+
+New code in `core/` goes into a module of the crate that uses it. A new crate is added only for a
+boundary that Cargo or the architecture test (`core/domain/tests/architecture.rs`) checks, and its
+proposal names that boundary. The test lists every crate with its boundary and fails on any crate
+it does not list, so adding one means adding its row here and in the test. Why:
+[`decisions/0005-module-first.md`](decisions/0005-module-first.md).
+
+A shared rule that needs no driver goes into a module of `rotisseur-domain`; one that needs the
+registry goes into `rotisseur-core`, as `listing` does.
+
+| Crate | Boundary | Checked by |
+| --- | --- | --- |
+| `rotisseur-domain` | Below every driver: depends on no crate of the workspace | Cargo, since a driver depends on it and the reverse would be a cycle; the architecture test |
+| A driver, under `core/drivers/` | One crate per probe: depends on `rotisseur-domain` only | Cargo, since `rotisseur-core` depends on it; the architecture test, for another driver |
+| `rotisseur-core` | The one shipped crate that knows every driver; no standard library | The architecture test; the RISC-V build of `just core-test` |
+| `rotisseur-uniffi` | The standard library and UniFFI, under the MPL, kept apart; reaches the drivers through `rotisseur-core` only | The architecture test: it depends on `rotisseur-core` and on no driver, and no other crate uses UniFFI |
+| `rotisseur-testkit` | The standard library and `serde_json`, for tests only | The architecture test: no crate has it as a normal or build dependency |
+
+The fixture tests of `rotisseur-domain` drive the real driver through dev-dependencies, which
+depend on `rotisseur-domain` in turn. Cargo allows it for tests in `tests/`, which see one copy of
+the domain. A `#[cfg(test)]` module in `src/` would see two, and its types would not match: fixture
+tests stay in `tests/`.
+
 ## Rules
 
-- **No driver in the shared crates.** Only `rotisseur-core` depends on drivers,
-  `rotisseur-testkit` and dev-dependencies excepted. An architecture test
-  (`core/model/tests/architecture.rs`) fails otherwise: adding a probe never changes the model,
+- **No driver below the registry.** Only `rotisseur-core` depends on drivers,
+  `rotisseur-testkit` and dev-dependencies excepted. The architecture test
+  (`core/domain/tests/architecture.rs`) fails otherwise: adding a probe never changes the model,
   the contract, the cook progress rules, the link state or the cook events.
 - **No standard library, no heap.** Every crate but the test kit and the bindings runs on an
   ESP32 unchanged: `just core-test` builds `rotisseur-core` for a RISC-V microcontroller to prove
@@ -84,7 +91,7 @@ flowchart BT
    [advertising log](research/2026-12-17-advertising.md) measured.
 2. Add a crate under `core/drivers/<probe>/` that implements `Driver`, which opens its
    `Session`, and `Session`. Its service and characteristic UUIDs are constants written with
-   `uuid!`, re-exported by `rotisseur-driver`.
+   `uuid!`, re-exported by `rotisseur-domain`.
 3. In `core/rotisseur/src/lib.rs`, add a variant to `AnyDriver` and `AnySession`, and list it in
    `DRIVERS`. Its key is the name of its folder under `probes/`. In
    `core/rotisseur/tests/probe_drivers.rs`, add the key to `KEYS`: the tests then expect the

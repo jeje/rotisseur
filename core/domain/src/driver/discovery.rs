@@ -1,6 +1,6 @@
 //! Discovery: what a scan saw of a device, and the filter a driver recognises its probe with.
 
-use crate::Uuid;
+use super::Uuid;
 
 /// Manufacturer-specific data of an advertisement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

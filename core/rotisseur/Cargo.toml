@@ -9,12 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-rotisseur-model.workspace = true
-rotisseur-driver.workspace = true
+rotisseur-domain.workspace = true
 rotisseur-thermomix-sensor.workspace = true
-rotisseur-cook-progress.workspace = true
-rotisseur-link.workspace = true
-rotisseur-cook-events.workspace = true
 
 [dev-dependencies]
 rotisseur-testkit.workspace = true
