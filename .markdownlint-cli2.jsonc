@@ -4,7 +4,9 @@
     // Prose wraps at 100 columns; tables, code and headings may run longer.
     "MD013": { "line_length": 100, "tables": false, "code_blocks": false, "headings": false },
     // Repeated headings are fine in different sections.
-    "MD024": { "siblings_only": true }
+    "MD024": { "siblings_only": true },
+    // Inline HTML only for the README's screenshots, side by side, and their caption.
+    "MD033": { "allowed_elements": ["img", "p", "sub"] }
   },
   // Files git ignores, such as the documentation cargo builds in core/target/.
   "gitignore": true,
