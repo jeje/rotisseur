@@ -42,7 +42,7 @@ class SavedProbeStoreTest {
         store.forget(probe)
 
         assertEquals(listOf(other), store.probes.first())
-        assertEquals(listOf(probe), associations.released)
+        assertEquals(listOf(Association(1, probe.address)), associations.released)
         assertEquals(listOf(Association(2, other.address)), associations.current())
     }
 
@@ -123,13 +123,13 @@ class SavedProbeStoreTest {
 /** The system's associations, in memory. */
 private class FakeAssociations(vararg associations: Association) : Associations {
     private val associations = associations.toMutableList()
-    val released = mutableListOf<SavedProbe>()
+    val released = mutableListOf<Association>()
 
     override suspend fun current(): List<Association> = associations.toList()
 
-    override suspend fun release(probe: SavedProbe) {
-        released += probe
-        associations.removeAll { addressKey(it.address) == addressKey(probe.address) }
+    override suspend fun release(association: Association) {
+        released += association
+        associations.remove(association)
     }
 
     fun removeAll() = associations.clear()

@@ -27,7 +27,7 @@ app's gateway mode.
 
 None. Builds on `probe-drivers`, `thermomix-sensor-driver` and `cook-progress` from
 `add-core-library`, on the discovery filter of `add-pairing-contract`, and on the notification
-and alerts of `add-android-direct-mode`.
+and alerts of `add-android-cook-notifications`.
 
 ## Out of scope
 

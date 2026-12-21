@@ -5,6 +5,7 @@ package org.rotisseur.pairing
 import androidx.datastore.core.DataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import uniffi.rotisseur_uniffi.addressKey
 
 /** A system association of this app. [id] is null on API 31 and 32. */
 data class Association(val id: Int?, val address: String)
@@ -14,8 +15,8 @@ interface Associations {
     /** This app's associations, as the system holds them now. */
     suspend fun current(): List<Association>
 
-    /** Releases the association of [probe], if the system still holds one. */
-    suspend fun release(probe: SavedProbe)
+    /** Releases [association], one of [current], even when the system has released it since. */
+    suspend fun release(association: Association)
 }
 
 /** The first screen at start. */
@@ -25,10 +26,15 @@ enum class FirstScreen { WIZARD, PROBES }
 fun firstScreen(saved: List<SavedProbe>): FirstScreen =
     if (saved.isEmpty()) FirstScreen.WIZARD else FirstScreen.PROBES
 
-/** The saved probes, in [dataStore], kept in step with [associations]. */
+/**
+ * The saved probes, in [dataStore], kept in step with [associations]. Addresses compare by
+ * [addressKeyOf], the core's address key: tests on Robolectric's Android, which never load the
+ * core's native library, give it another.
+ */
 class SavedProbeStore(
     private val dataStore: DataStore<SavedProbes>,
     private val associations: Associations,
+    private val addressKeyOf: (String) -> String = ::addressKey,
 ) {
     /** The saved probes, in the order they were paired. */
     val probes: Flow<List<SavedProbe>> = dataStore.data.map { it.probes }
@@ -36,7 +42,7 @@ class SavedProbeStore(
     /** Saves [probe], in place of a probe saved at the same address. */
     suspend fun save(probe: SavedProbe) {
         dataStore.updateData { saved ->
-            val index = saved.probes.indexOfFirst { sameAddress(it, probe) }
+            val index = saved.probes.indexOfFirst { sameKey(it.address, probe.address) }
             val probes = if (index < 0) {
                 saved.probes + probe
             } else {
@@ -46,11 +52,13 @@ class SavedProbeStore(
         }
     }
 
-    /** Releases the system association of [probe], then forgets it. */
+    /** Releases every system association at [probe]'s address, then forgets it. */
     suspend fun forget(probe: SavedProbe) {
-        associations.release(probe)
+        associations.current()
+            .filter { sameKey(it.address, probe.address) }
+            .forEach { associations.release(it) }
         dataStore.updateData { saved ->
-            saved.copy(probes = saved.probes.filterNot { sameAddress(it, probe) })
+            saved.copy(probes = saved.probes.filterNot { sameKey(it.address, probe.address) })
         }
     }
 
@@ -59,11 +67,11 @@ class SavedProbeStore(
      * settings, and returns the probes that remain.
      */
     suspend fun cleanUp(): List<SavedProbe> {
-        val associated = associations.current().map { addressKey(it.address) }.toSet()
+        val associated = associations.current().map { addressKeyOf(it.address) }.toSet()
         return dataStore.updateData { saved ->
-            saved.copy(probes = saved.probes.filter { addressKey(it.address) in associated })
+            saved.copy(probes = saved.probes.filter { addressKeyOf(it.address) in associated })
         }.probes
     }
-}
 
-private fun sameAddress(a: SavedProbe, b: SavedProbe) = addressKey(a.address) == addressKey(b.address)
+    private fun sameKey(a: String, b: String): Boolean = addressKeyOf(a) == addressKeyOf(b)
+}

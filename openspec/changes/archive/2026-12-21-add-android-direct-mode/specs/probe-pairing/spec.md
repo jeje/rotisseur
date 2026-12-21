@@ -7,26 +7,6 @@ their saved probes.
 
 ## ADDED Requirements
 
-### Requirement: First-run wizard
-
-On first launch, the app SHALL welcome the person, naming the supported probe types and saying
-that the probe connects to the phone over Bluetooth, then guide them through scanning, selecting
-a probe and confirming, before showing the list of saved probes.
-
-#### Scenario: Supported probes on the welcome screen
-
-- **GIVEN** no saved probe
-- **WHEN** the app starts
-- **THEN** it first shows a welcome screen that names each probe type a registered driver
-  supports, under the name its driver gives, and says that the probe connects over Bluetooth
-
-#### Scenario: First launch with a charger nearby
-
-- **GIVEN** no saved probe and a charger advertising nearby
-- **WHEN** the app starts
-- **THEN** after the welcome screen it shows the scan step, lists that charger, and saves it after
-  selection and confirmation
-
 ### Requirement: Supported probes only
 
 The app's own scan SHALL list only devices that a driver claims, each under the name of its probe
@@ -62,32 +42,32 @@ asking for that device alone, without bonding, so that it can reconnect in the b
 
 #### Scenario: Association
 
-- **WHEN** the person confirms a probe in the wizard
+- **WHEN** the person confirms a probe picked in the app's list
 - **THEN** the system dialog appears, and after approval the probe is saved without a bond
 
 ### Requirement: Saved probes
 
-The app SHALL save a probe as its driver key, its Bluetooth address and its address type, list
-saved probes with their type and last-seen time, and let the person forget one. A saved probe
-whose system association is gone SHALL leave the list when the app starts.
+The app SHALL save a probe as its driver key, its Bluetooth address, its address type when the
+system gives it, and the time it was last heard, and SHALL let the person forget one. A saved
+probe whose system association is gone SHALL leave the saved probes when the app starts.
 
 #### Scenario: Forget a probe
 
 - **GIVEN** a saved probe
 - **WHEN** the person forgets it
-- **THEN** it leaves the list and the app releases its system association
+- **THEN** it leaves the saved probes and the app releases its system association
 
 #### Scenario: Association removed outside the app
 
 - **GIVEN** a saved probe whose system association was removed from the system settings
 - **WHEN** the app starts
-- **THEN** the probe leaves the list, and the first-run wizard shows when no saved probe remains
+- **THEN** the probe leaves the saved probes
 
 #### Scenario: Saved probe after an app update
 
 - **GIVEN** a probe saved by the previous version of the app, under its driver key
 - **WHEN** the updated app starts
-- **THEN** the probe is listed with the same driver, without pairing again
+- **THEN** the probe is kept with the same driver, without pairing again
 
 ### Requirement: Permissions without location
 

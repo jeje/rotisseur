@@ -2,8 +2,8 @@
 
 How the Android app shows what its specs require: voice, flows, empty and error states,
 notifications and the theme. This document requires nothing new. The requirements live in the
-specs of [`add-android-direct-mode`](../openspec/changes/add-android-direct-mode/specs/) and in
-[`cook-progress`](../openspec/specs/cook-progress/spec.md); where this document and a spec
+specs under [`openspec/specs/`](../openspec/specs/) and in the stage 3 changes under
+[`openspec/changes/`](../openspec/changes/), one per pull request; where this document and a spec
 disagree, the spec wins and this document is fixed. Words follow [`CONTEXT.md`](../CONTEXT.md).
 
 Each screen has an identifier (A1, C5, E3…) that the rest of this document refers to.
@@ -37,7 +37,10 @@ Each screen has an identifier (A1, C5, E3…) that the rest of this document ref
 - Remaining time: "mm:ss" counting down, "h:mm:ss" from one hour. Durations: "N min" under one
   hour, "1 h 05 min" from one hour. Times of day follow the phone's 12 or 24-hour setting.
 - A probe is named by its type's display name, which comes from its driver ("Thermomix Sensor").
-  A second probe of the same type is "Thermomix Sensor (2)", numbered in the order of pairing.
+  A second probe of the same type is "Thermomix Sensor (2)". Saved probes are numbered in the
+  order of pairing, and a nearby probe not saved yet after them, so that a nearby probe never goes
+  by a saved probe's name. Once paired, a probe takes its number among the saved probes, which can
+  differ from the one the scan showed. The core gives these names, the same in every client.
 
 ### Languages
 
@@ -52,8 +55,8 @@ before "°C". The French strings are the one exception to English in the reposit
 
 ```mermaid
 flowchart TD
-    first([First launch]) --> A1[A1 Welcome]
-    later([Later launches]) --> B
+    start([App start]) -->|no saved probe| A1[A1 Welcome]
+    start -->|saved probes| B
     A1 --> A2[A2 Permissions]
     A2 --> A3[A3 Nearby probes]
     A3 -->|probe picked, Continue| A4[A4 System dialog]
@@ -70,12 +73,14 @@ flowchart TD
 ```
 
 A permission the phone already grants is skipped (A2), and A6 shows only when Android reports
-the app as battery-optimised. The cook screen's own states are in [Cook states](#cook-states).
+the app as battery-optimised. Once the last probe is forgotten, B shows its empty state, B1, until
+the app closes; the next start, with no probe saved, opens the wizard. The cook screen's own
+states are in [Cook states](#cook-states).
 
 ## First launch and pairing
 
-Requirements: `probe-pairing` (First-run wizard, Supported probes only, System pairing dialog,
-Saved probes, Permissions without location).
+Requirements: `probe-pairing` (First-run wizard, Supported probes only, Scan list, System
+pairing dialog, Saved probes, Permissions without location) and `probe-listing`.
 
 The wizard runs on first launch, and again from "Pair a probe". It is full-screen, one decision
 per screen, with the main button at the bottom.
@@ -96,7 +101,9 @@ per screen, with the main button at the bottom.
 | A2 button | Continue | Continuer |
 | A3 title | Nearby probes | Sondes à proximité |
 | A3 body | Choose yours, then continue. | Choisissez la vôtre, puis continuez. |
-| A3 row | The type's name, over "Signal: Good" | Le nom du type, sur « Signal : bon » |
+| A3 while the scan waits its turn | Preparing the search… | Préparation de la recherche… |
+| A3 row | The probe's name, over "Signal: Good", "Signal: Fair" or "Signal: Weak" | Le nom de la sonde, sur « Signal : bon », « Signal : moyen » ou « Signal : faible » |
+| A3 row, already saved | The probe's saved name, dimmed, over "Already in your probes" | Le nom enregistré de la sonde, grisé, sur « Déjà dans vos sondes » |
 | A3 caption, while empty | If nothing shows within 30 seconds, Rotisseur tells you what to check. | Si rien n'apparaît en 30 secondes, Rotisseur vous dit quoi vérifier. |
 | A3 button | Continue | Continuer |
 | A5 title | Probe paired | Sonde associée |
@@ -120,10 +127,16 @@ per screen, with the main button at the bottom.
   still finds the charger. Android's prompt still speaks of the devices' relative position,
   which the app does not word.
 - **A3 Nearby probes.** Rotisseur scans with the drivers' discovery filters and lists each probe
-  under its type's name, a second one of the same type numbered as in [Voice](#voice). A linear
-  progress bar runs while it searches. The person picks a probe, which shows a check mark, and
-  Continue turns on. The search is bounded: after 30 seconds without a result, D9. No spinner
-  that never ends.
+  under its name, numbered as in [Voice](#voice), over the strength at which the scan hears it:
+  Good from -70 dBm, Fair from -85 dBm, Weak below. The core holds these thresholds, measured on
+  a phone running Android 17: a charger at 0.5 m or 3 m reads Good, behind a wall Fair
+  ([measurements](research/2026-12-21-scan-signal.md)). A probe already saved shows dimmed under
+  its saved name, "Already in your probes", and cannot be picked, so that D9 no longer misleads
+  when it is the only probe in reach. When Android makes the scan wait its turn (five scan starts within
+  30 seconds), the screen says "Preparing the search…"; the 30 seconds and the linear progress
+  bar start only with the scan. Continue shows from the start, disabled until the person picks a
+  probe, which shows a check mark. The search is bounded: after 30 seconds of scanning without a
+  result, D9. No spinner that never ends.
 - **A4 System dialog.** Android's own dialog, which the app does not draw, for the probe picked
   in A3 alone. Android looks for that device again, then asks for confirmation under the name
   the charger advertises ("TM Sensor"). After approval the probe is saved, without a bond;
@@ -139,13 +152,14 @@ per screen, with the main button at the bottom.
 
 ## Your probes
 
-Requirement: `probe-pairing` › Saved probes.
+Requirements: `probe-pairing` › Saved probes, Presence of saved probes, and `probe-listing`.
 
 | Screen | English | French |
 | --- | --- | --- |
 | Title | Your probes | Vos sondes |
 | Button | Pair a probe | Associer une sonde |
 | B1 empty | No probe yet / Pair a probe to follow your cooks. | Aucune sonde / Associez une sonde pour suivre vos cuissons. |
+| B2 row, nearby | Nearby | À proximité |
 | B2 row | Last seen 2 min ago | Vue il y a 2 min |
 | B3 row, cooking | Cooking · 52 °C, with "12:34 left" | Cuisson · 52 °C, avec « 12:34 restant » |
 | B3 row, older | Last seen yesterday 20:14 | Vue hier à 20:14 |
@@ -154,9 +168,15 @@ Requirement: `probe-pairing` › Saved probes.
 | B4 body | Rotisseur stops following it and releases the Android pairing. You can pair it again later. | Rotisseur cesse de la suivre et libère l'association Android. Vous pourrez l'associer à nouveau. |
 | B4 buttons | Forget / Cancel | Oublier / Annuler |
 
-- **B1** shows after the last probe is forgotten; on first launch the wizard shows instead.
-- **Rows** show the type and the last-seen time, or the cook under way with its remaining time.
-  A tap opens the cook screen.
+- **B1** shows once the last probe is forgotten, rather than the wizard; "Pair a probe" leads
+  from it to A1. On first launch the wizard shows instead.
+- **Rows** show the probe's name, numbered as in [Voice](#voice), and its presence, asked to the
+  core without connecting: "Nearby" when heard within the last 30 seconds, the last-seen time
+  otherwise, and no such line for a probe never heard. While the list shows, Rotisseur scans and
+  updates the last-seen time of each saved probe it hears; it starts that scan again every 4
+  minutes, before Android slows it down, so that a probe in reach never blinks to its last-seen
+  time. A row with a cook under way shows the cook and its remaining time instead. A tap opens the
+  cook screen.
 - **B4 Forget** opens from the Forget icon at the end of the row, easier to find than a long
   press or an overflow menu, as a bottom sheet. Forgetting releases the system association.
 - **Settings** (gear) holds the app version and the open-source licences. The language follows
@@ -441,7 +461,7 @@ D5 and D6, and the time of "Ready around 19:42".
   and about a folded phone's outer screen; at 411 dp; and at about 700 dp, an unfolded phone.
   Comfort on one phone never sets a size for all.
 - Icons from [Lucide](https://github.com/lucide-icons/lucide) (ISC licence), 1.8 stroke.
-- Sora and Lucide enter the repository with the Compose theme (task 1.3), each with its licence
+- Sora and Lucide enter the repository with the Compose theme, each with its licence
   and an entry in `NOTICE`.
 - Components are built on Compose Foundation from these tokens; Material components are used
   only where the system expects them (dialogs, permission requests, an icon's tooltip), restyled
@@ -451,5 +471,5 @@ D5 and D6, and the time of "Ready around 19:42".
 
 | Point | Decided by |
 | --- | --- |
-| Thresholds from the signal in dBm to Good, Fair, Weak, None: the scan's in A3, the driver's on the cook screen | Tasks 2.3 and 3.1 |
-| Colours of the Live Update chip and segment on each Android skin, and several Live Updates at once | Task 4.1 |
+| Thresholds from the driver's signal to Good, Fair, Weak, None on the cook screen | `add-android-background-following` |
+| Colours of the Live Update chip and segment on each Android skin, and several Live Updates at once | `add-android-cook-notifications` |

@@ -16,7 +16,7 @@ background, until the cook ends or the person stops following it.
 
 - **GIVEN** a cook followed in direct mode
 - **WHEN** the phone is locked for 30 minutes
-- **THEN** the notification keeps updating, at least once per estimate update of the probe
+- **THEN** the cook's values keep updating, at least once per estimate update of the probe
 
 ### Requirement: Automatic reconnection
 

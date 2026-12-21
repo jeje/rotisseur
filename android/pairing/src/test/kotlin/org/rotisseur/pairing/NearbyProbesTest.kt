@@ -1,5 +1,6 @@
-// `probe-pairing` › Supported probes only › Other Bluetooth devices around, and the numbering of a
-// second probe of the same type (docs/UX.md, Voice).
+// `probe-pairing` › Supported probes only › Other Bluetooth devices around; the probe labels,
+// numbered as docs/UX.md (Voice) says, the scan signal level of a nearby probe and the presence of
+// a saved probe, all the core's (`probe-listing`).
 package org.rotisseur.pairing
 
 import kotlin.test.Test
@@ -8,6 +9,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import uniffi.rotisseur_uniffi.Advertisement
+import uniffi.rotisseur_uniffi.Presence
+import uniffi.rotisseur_uniffi.ScanSignalLevel
 import uniffi.rotisseur_uniffi.claimant
 import uniffi.rotisseur_uniffi.drivers
 
@@ -55,7 +58,7 @@ class NearbyProbesTest {
         )
         assertEquals(
             listOf("Thermomix Sensor", "retired-probe", "Thermomix Sensor (2)"),
-            savedProbeLabels(saved, drivers),
+            savedProbeLabels(saved),
         )
     }
 
@@ -67,8 +70,8 @@ class NearbyProbesTest {
         assertEquals("Thermomix Sensor (2)", picked.label)
         // Saved alone, it is the first of its type, and the address may come back in lower case.
         val saved = listOf(SavedProbe(THERMOMIX, picked.address.lowercase()))
-        assertEquals("Thermomix Sensor", savedProbeLabel(picked.address, saved, drivers))
-        assertEquals(null, savedProbeLabel(madeUpAddress(1), saved, drivers))
+        assertEquals("Thermomix Sensor", savedProbeLabel(picked.address, saved))
+        assertEquals(null, savedProbeLabel(madeUpAddress(1), saved))
     }
 
     @Test
@@ -85,6 +88,22 @@ class NearbyProbesTest {
             charger(madeUpAddress(0xAB).lowercase(), rssi = -55),
         )
         assertEquals(listOf(-55), nearbyProbes(sightings, emptyList(), drivers, ::claimant).map { it.rssi })
+    }
+
+    @Test
+    fun `scan signal level of a nearby probe`() {
+        val listed = nearbyProbes(listOf(charger(madeUpAddress(1), rssi = -60)), emptyList(), drivers, ::claimant)
+        assertEquals(listOf(ScanSignalLevel.GOOD), listed.map { it.signal })
+    }
+
+    @Test
+    fun `presence of a saved probe`() {
+        val heard = SavedProbe(THERMOMIX, madeUpAddress(1), lastSeenMillis = T)
+        assertEquals(Presence.Nearby, heard.presence(T + 10_000))
+        assertEquals(Presence.Away(T.toULong()), heard.presence(T + 600_000))
+        assertEquals(Presence.Unseen, heard.copy(lastSeenMillis = null).presence(T))
+        assertEquals(Presence.Unseen, heard.copy(lastSeenMillis = -1).presence(T))
+        assertEquals(Presence.Away(T.toULong()), heard.presence(-1))
     }
 
     @Test
@@ -107,6 +126,11 @@ class NearbyProbesTest {
         assertEquals(23.seconds, starts.reserve())
         clock += 40.seconds
         assertEquals(Duration.ZERO, starts.reserve())
+    }
+
+    private companion object {
+        /** A time on the wall clock, in milliseconds since the epoch. */
+        const val T = 1_800_000_000_000
     }
 
     private fun charger(address: String, rssi: Int = -60) =

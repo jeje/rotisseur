@@ -1,7 +1,7 @@
 // Pairing without Android: the drivers' discovery filters as scan filter specifications, scan
 // results sorted by the core, the saved probes and their clean-up, and the permission route
-// (openspec/changes/add-android-direct-mode/design.md). Tested on a JDK against the host build of
-// the core and the probe fixtures, like `core`.
+// (openspec/changes/archive/2026-12-21-add-android-direct-mode/design.md). Tested on a JDK
+// against the host build of the core and the probe fixtures, like `core`.
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
