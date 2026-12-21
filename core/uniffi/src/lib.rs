@@ -7,6 +7,7 @@
 
 mod discovery;
 mod drivers;
+mod listing;
 mod session;
 mod snapshot;
 
@@ -14,6 +15,9 @@ pub use discovery::{
     Advertisement, DiscoveryCondition, DiscoveryFilter, DiscoveryRule, ManufacturerData, claimant,
 };
 pub use drivers::{Capability, CharacteristicId, DriverInfo, GattOperation, drivers};
+pub use listing::{
+    Presence, ScanSignalLevel, address_key, presence, probe_labels, scan_signal_level,
+};
 use rotisseur_core::driver::Uuid;
 pub use session::{BindingError, Disconnection, FrameError, ProbeSession};
 pub use snapshot::{Channel, ChannelKind, CookState, CookStatus, Snapshot};

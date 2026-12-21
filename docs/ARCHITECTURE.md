@@ -7,9 +7,10 @@ How the code of Rotisseur fits together. Why it is built this way:
 ## The shared core
 
 One Rust workspace in `core/` holds everything that must give the same values on every client:
-decoding the probes, turning estimates into a displayed time, and telling whether the probe is
-heard. The Android app reaches it through UniFFI and `rotisseur-uniffi` (stage 3), the ESPHome
-gateway through a C library prebuilt per chip family (stage 4).
+decoding the probes, turning estimates into a displayed time, telling whether the probe is
+heard, and naming and describing the probes a client lists. The Android app reaches it through
+UniFFI and `rotisseur-uniffi` (stage 3), the ESPHome gateway through a C library prebuilt per chip
+family (stage 4).
 
 ```mermaid
 flowchart BT
@@ -19,7 +20,7 @@ flowchart BT
   progress["rotisseur-cook-progress<br/>approximate, precise, done"]
   link["rotisseur-link<br/>waiting, connected, silent, lost, docked"]
   events["rotisseur-cook-events<br/>target reached, probe lost, cook ended"]
-  core["rotisseur-core<br/>every driver, for clients"]
+  core["rotisseur-core<br/>every driver and the probe listing, for clients"]
   uniffi["rotisseur-uniffi<br/>the core for Kotlin"]
 
   driver --> model
@@ -47,8 +48,8 @@ flowchart BT
 | `rotisseur-cook-progress` | `core/cook-progress/` | What a person sees of the remaining time: estimating, about N min, a smoothed countdown, done |
 | `rotisseur-link` | `core/link/` | Whether a probe is heard, across connections, and why not when it is not: waiting, connected, silent, lost or docked, with the time it was last heard |
 | `rotisseur-cook-events` | `core/cook-events/` | When a cook calls for attention, decided once for every client: target reached, probe lost and found, cook ended with its summary |
-| `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, and the entry point of the bindings |
-| `rotisseur-uniffi` | `core/uniffi/` | The core for clients in other languages, through UniFFI: drivers as data, the scan rule, probe sessions, as owned types |
+| `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, the probe listing (the address key, the probe labels, a scan's signal level, whether a saved probe is nearby), and the entry point of the bindings |
+| `rotisseur-uniffi` | `core/uniffi/` | The core for clients in other languages, through UniFFI: drivers as data, the scan rule, probe sessions, the probe listing, as owned types |
 | `rotisseur-testkit` | `core/testkit/` | Test support: reads `probes/<probe>/fixtures/` |
 
 ## Rules
@@ -62,7 +63,10 @@ flowchart BT
   it.
 - **No clock of its own.** Every function takes the time it runs at, so tests drive a
   deterministic clock. Clients pass a monotonic clock, never the wall clock, which can be set
-  during a cook; they turn a time into a time of day only to show it.
+  during a cook; they turn a time into a time of day only to show it. One exception: the
+  presence of a saved probe (`rotisseur-core`'s `listing`) takes wall-clock times, since its
+  last-seen time outlives the app's process; a last-seen time later than the current time counts
+  as away.
 - **Read-only towards probes.** A connection script holds reads and subscriptions only: the
   contract can express neither a write nor bonding. A probe that requires a write brings it into
   the contract, with the section of `PROTOCOL.md` that documents it.

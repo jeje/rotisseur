@@ -75,7 +75,7 @@ Gradle version catalog (`gradle/libs.versions.toml`), Kotlin 2.5, Android Gradle
 Compose BOM 2026.12, JVM target 17, minSdk 29, targetSdk 36, configuration cache on, official
 Kotlin code style, Android lint as the only linter. Rotisseur started from the same versions and
 checked them again at stage 3: minSdk 31, so the Bluetooth scan needs no location permission, and
-targetSdk 37 (`openspec/changes/add-android-direct-mode/design.md`).
+targetSdk 37 (`openspec/changes/archive/2026-12-21-add-android-direct-mode/design.md`).
 
 ## Adapted
 

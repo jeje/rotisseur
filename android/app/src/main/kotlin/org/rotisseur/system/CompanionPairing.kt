@@ -21,7 +21,6 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.rotisseur.pairing.Association
 import org.rotisseur.pairing.Associations
-import org.rotisseur.pairing.SavedProbe
 
 /**
  * The request for the probe at [address] alone: Android looks for that one device again, and asks
@@ -94,16 +93,19 @@ class CompanionAssociations(private val manager: CompanionDeviceManager) : Assoc
             manager.associations.map { Association(null, it) }
         }
 
-    /** Releases every association of the probe's address; one already gone is left alone. */
-    override suspend fun release(probe: SavedProbe) {
-        for (association in current().filter { it.address.equals(probe.address, ignoreCase = true) }) {
-            val id = association.id
+    override suspend fun release(association: Association) {
+        val id = association.id
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && id != null) {
                 manager.disassociate(id)
             } else {
                 @Suppress("DEPRECATION")
                 manager.disassociate(association.address)
             }
+        } catch (refused: IllegalArgumentException) {
+            // Android throws for an association it no longer holds: removed from the system
+            // settings since current() read it, it is released already. Any other refusal stands.
+            if (association in current()) throw refused
         }
     }
 }

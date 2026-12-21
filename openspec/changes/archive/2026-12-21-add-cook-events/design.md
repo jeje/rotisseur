@@ -15,7 +15,7 @@ See `proposal.md` for why. What the core offers today:
 - `Timestamp` is milliseconds on a monotonic clock the client chooses; the core reads no clock.
   Shared crates are `no_std` and allocation-free, and the architecture test forbids them any
   dependency on a crate under `core/drivers/`.
-- `cook-alerts` (in `add-android-direct-mode`) holds today both when to alert and how.
+- `cook-alerts` (in `add-android-cook-notifications`) holds today both when to alert and how.
 
 Protocol facts the design relies on (`docs/PROTOCOL.md`):
 

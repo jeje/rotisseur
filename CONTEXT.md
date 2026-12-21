@@ -5,6 +5,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Term | Meaning |
 | --- | --- |
 | Active scan | A scan that asks each device for its scan response, and so receives both packets. Android and macOS scan this way, the Mac bench among them |
+| Address key | The form in which clients compare Bluetooth addresses: upper case, so that two spellings of one address are one probe. `address_key` in the core |
 | Advertising packet | What a probe broadcasts without being asked. Every scanner receives it, passive or active |
 | Ambient (probe) | Temperature at the probe's ceramic end. Lags far behind the oven: never call it the oven temperature |
 | Approximate display | "About 45 min", rounded to 5 minutes, shown while the charger's estimates still move by more than 2 minutes |
@@ -30,17 +31,23 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Gateway | An ESP32 running ESPHome with the Rotisseur component. It is the charger's client and shares values with everyone |
 | Gateway mode | The app receives values from a gateway and decodes nothing |
 | Heard | The probe is heard when a frame brings new readings from it: a channel measured by the probe, received again, even at the same value. A damaged frame, or one from the charger alone, does not count. The time it was last heard spans connections |
+| Last seen | The time a client last heard a saved probe, from its scan or its readings. Kept with the saved probe on the wall clock, since it outlives the app's process |
 | Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost or docked. Computed in the core from the times the client gives. `LinkState` in the core |
 | Lost | The link state once a connection has ended without the probe reported docked, until the probe is heard again, is reported docked, or a new connection turns silent |
+| Nearby | The presence of a saved probe that a client's scan heard within the last 30 seconds. `Presence::Nearby` in the core |
 | Passive scan | A scan that only listens, and so receives advertising packets alone. The ESPHome Bluetooth proxies measured scan this way: Home Assistant sets a proxy's scan mode, and so the gateway's on a board shared with a proxy |
 | Peak core | The highest core reading of a cook, from the start of cooking to its end. Shown instead of the last one, which tells little once the probe is out of the food |
 | Precise display | Minutes and seconds, counting down and smoothing small corrections, once estimates have settled |
+| Presence | Whether a saved probe is nearby, away since its last-seen time, or never seen, inferred without connecting. `Presence` in the core |
 | Probe | The thermometer in the food |
 | Probe found | After a probe-lost event, the cook event once the probe is heard again, docked, or its cook is over, so that clients withdraw their alert |
+| Probe label | How a client names a probe: its type's display name, followed by "(2)", "(3)"… from the second probe of a type on, saved probes first in the order of pairing, then nearby ones |
+| Probe listing | The rules every client follows to list probes: address key, probe labels, scan signal level and presence. `probe-listing` in the specs, the `listing` module of `rotisseur-core` |
 | Probe lost | The cook event once the probe has gone unheard for more than 60 s during a cook under way, counted at the earliest from the first snapshot that reported the cook and from the last time the link was found docked, not docked. Not the lost link state: out of reach, the connection stays open and the link turns silent |
 | Remaining time | What clients show of a cook: estimating, approximate display, precise display, done, or nothing. `RemainingTime` in the core |
-| Saved probe | A probe a client has paired with and keeps: its driver key, its address and its address type |
+| Saved probe | A probe a client has paired with and keeps: its driver key, its address, its address type when the system gives it, its association and its last-seen time |
 | Scan response | A second packet a probe sends only to an active scanner that asks for it. Android and macOS merge it with the advertising packet |
+| Scan signal level | Good, Fair or Weak, from the signal strength of a probe's advertisement as a scan received it, by thresholds held in the core. A client without a reading shows None |
 | Session | One connection to a charger, in a driver: frames in, snapshot out |
 | Silence threshold | How long a connection may go without new readings before it is silent. Each driver declares its own: 10 s for the Thermomix Sensor |
 | Silent | The link state of an open connection that has brought no new readings for its driver's silence threshold, the probe not reported docked. A client may drop it |

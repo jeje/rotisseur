@@ -1,5 +1,6 @@
-// The probes the app lists while it scans: the devices a driver claims, under their type's name,
-// a second one of the same type numbered (`probe-pairing` › Supported probes only, docs/UX.md A3).
+// The probes the app lists: while it scans, the devices a driver claims, under their probe labels
+// (`probe-pairing` › Supported probes only, docs/UX.md A3); the saved probes, under theirs. The
+// labels, the address key, the scan signal level and the presence are the core's (`probe-listing`).
 package org.rotisseur.pairing
 
 import kotlin.time.ComparableTimeMark
@@ -8,6 +9,12 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import uniffi.rotisseur_uniffi.Advertisement
 import uniffi.rotisseur_uniffi.DriverInfo
+import uniffi.rotisseur_uniffi.Presence
+import uniffi.rotisseur_uniffi.ScanSignalLevel
+import uniffi.rotisseur_uniffi.addressKey
+import uniffi.rotisseur_uniffi.probeLabels
+import uniffi.rotisseur_uniffi.scanSignalLevel
+import uniffi.rotisseur_uniffi.presence as corePresence
 
 /**
  * How long the search lasts without a probe before the app says what to check (docs/UX.md A3 and
@@ -69,11 +76,14 @@ data class NearbyProbe(
     val rssi: Int,
 )
 
+/** How strongly the scan heard this probe, for people: the core's scan signal level of [NearbyProbe.rssi]. */
+val NearbyProbe.signal: ScanSignalLevel
+    get() = scanSignalLevel(rssi)
+
 /**
  * The probes to list from [sightings], in the order they were first seen: one per address, with
  * its latest signal; only devices that [claimant] gives to a driver among [drivers]; none that is
- * already saved. A probe is named after its driver; the second of a type, counting the saved ones
- * first, is "Name (2)".
+ * already saved. Each goes by its probe label, numbered after the saved probes.
  */
 fun nearbyProbes(
     sightings: List<ScanSighting>,
@@ -81,56 +91,50 @@ fun nearbyProbes(
     drivers: List<DriverInfo>,
     claimant: (Advertisement) -> String?,
 ): List<NearbyProbe> {
-    val names = drivers.associate { it.key to it.name }
+    val registered = drivers.map { it.key }.toSet()
     val savedAddresses = saved.map { addressKey(it.address) }.toSet()
     val latest = LinkedHashMap<String, Pair<ScanSighting, String>>()
     for (sighting in sightings) {
         val address = addressKey(sighting.address)
         if (address in savedAddresses) continue
-        val key = claimant(sighting.advertisement)?.takeIf { it in names } ?: continue
+        val key = claimant(sighting.advertisement)?.takeIf { it in registered } ?: continue
         latest[address] = sighting to key
     }
-    val countByKey = saved.groupingBy { it.driverKey }.eachCount().toMutableMap()
-    return latest.values.map { (sighting, key) ->
-        val count = (countByKey[key] ?: 0) + 1
-        countByKey[key] = count
+    val keys = latest.values.map { (_, key) -> key }
+    val labels = probeLabels(saved.map { it.driverKey } + keys).drop(saved.size)
+    return latest.values.zip(labels) { (sighting, key), label ->
         NearbyProbe(
             address = sighting.address,
             addressType = sighting.addressType,
             driverKey = key,
-            label = probeLabel(names.getValue(key), count),
+            label = label,
             rssi = sighting.rssi,
         )
     }
 }
 
 /**
- * The names of the [saved] probes, in their order: each under its type's name, numbered from the
- * second of a type on, as [nearbyProbes] numbers them. A probe whose driver the core no longer
- * knows goes by its driver's key.
+ * The probe labels of the [saved] probes, in their order, as [nearbyProbes] numbers them. A probe
+ * whose driver the core no longer knows goes by its driver's key.
  */
-fun savedProbeLabels(saved: List<SavedProbe>, drivers: List<DriverInfo>): List<String> {
-    val names = drivers.associate { it.key to it.name }
-    val countByKey = mutableMapOf<String, Int>()
-    return saved.map { probe ->
-        val count = (countByKey[probe.driverKey] ?: 0) + 1
-        countByKey[probe.driverKey] = count
-        probeLabel(names[probe.driverKey] ?: probe.driverKey, count)
-    }
+fun savedProbeLabels(saved: List<SavedProbe>): List<String> = probeLabels(saved.map { it.driverKey })
+
+/**
+ * The probe label of the probe saved at [address] among [saved], as the list of saved probes shows
+ * it, or null when none is saved there.
+ */
+fun savedProbeLabel(address: String, saved: List<SavedProbe>): String? {
+    val index = saved.indexOfFirst { sameAddress(it.address, address) }
+    return if (index < 0) null else savedProbeLabels(saved)[index]
 }
 
 /**
- * The name of the probe saved at [address] among [saved], as the list of saved probes shows it, or
- * null when none is saved there.
+ * Whether this saved probe is nearby at [nowMillis], since the epoch on the wall clock: the core's
+ * presence, from the last time the app heard it. A time before the epoch, which no clock of the
+ * app gives, is no time: a last-seen time is never heard, a current time the epoch.
  */
-fun savedProbeLabel(address: String, saved: List<SavedProbe>, drivers: List<DriverInfo>): String? {
-    val index = saved.indexOfFirst { addressKey(it.address) == addressKey(address) }
-    return if (index < 0) null else savedProbeLabels(saved, drivers)[index]
-}
+fun SavedProbe.presence(nowMillis: Long): Presence =
+    corePresence(lastSeenMillis?.takeIf { it >= 0 }?.toULong(), nowMillis.coerceAtLeast(0).toULong())
 
-/** A probe's name: its type's, numbered from the second probe of that type on. */
-fun probeLabel(typeName: String, number: Int): String =
-    if (number <= 1) typeName else "$typeName ($number)"
-
-/** Bluetooth addresses compare without regard to case. */
-internal fun addressKey(address: String): String = address.uppercase()
+/** Whether [a] and [b] are the address of one probe: their address keys, the core's, are equal. */
+fun sameAddress(a: String, b: String): Boolean = addressKey(a) == addressKey(b)

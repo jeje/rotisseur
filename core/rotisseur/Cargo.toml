@@ -1,6 +1,6 @@
 [package]
 name = "rotisseur-core"
-description = "Rotisseur's shared core: every driver, the model, cook progress, link state and cook events."
+description = "Rotisseur's shared core: every driver, the model, cook progress, link state, cook events and probe listing."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

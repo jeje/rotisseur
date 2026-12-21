@@ -1,6 +1,6 @@
 // The app's theme: the tokens of docs/UX.md, the typeface, the icons and the components. It does
 // not depend on the core, so its screenshot tests run on a JDK without building the core for
-// Android (openspec/changes/add-android-direct-mode/design.md).
+// Android (openspec/changes/archive/2026-12-21-add-android-direct-mode/design.md).
 
 plugins {
     alias(libs.plugins.android.library)

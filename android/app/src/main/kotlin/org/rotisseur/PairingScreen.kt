@@ -1,6 +1,7 @@
-// The temporary pairing screen (openspec/changes/add-android-direct-mode/tasks.md, 2.2): enough of
-// the saved probes, the permissions and the nearby probes to pair a probe on a phone. The wizard
-// and the list of saved probes (docs/UX.md A, B and D) replace it.
+// The temporary pairing screen
+// (openspec/changes/archive/2026-12-21-add-android-direct-mode/tasks.md, 2.2): enough of the saved
+// probes, the permissions and the nearby probes to pair a probe on a phone. The wizard and the
+// list of saved probes (docs/UX.md A, B and D) replace it.
 package org.rotisseur
 
 import android.Manifest
@@ -92,6 +93,7 @@ import org.rotisseur.pairing.SavedProbe
 import org.rotisseur.pairing.SavedProbeStore
 import org.rotisseur.pairing.ScanSighting
 import org.rotisseur.pairing.nearbyProbes
+import org.rotisseur.pairing.sameAddress
 import org.rotisseur.pairing.savedProbeLabel
 import org.rotisseur.pairing.savedProbeLabels
 import org.rotisseur.pairing.scanFilters
@@ -176,7 +178,6 @@ fun PairingScreen(
             when (step) {
                 Step.PROBES -> ProbesStep(
                     saved = saved,
-                    drivers = drivers,
                     onForget = { probe -> scope.launch { store.forget(probe) } },
                     onPair = ::startPairing,
                 )
@@ -222,7 +223,6 @@ private fun stepSaver(context: Context) = Saver<Step, String>(
 @Composable
 private fun ColumnScope.ProbesStep(
     saved: List<SavedProbe>?,
-    drivers: List<DriverInfo>,
     onForget: (SavedProbe) -> Unit,
     onPair: () -> Unit,
 ) {
@@ -233,7 +233,7 @@ private fun ColumnScope.ProbesStep(
         when {
             saved == null -> Unit
             saved.isEmpty() -> NoProbes()
-            else -> saved.zip(savedProbeLabels(saved, drivers)).forEach { (probe, label) ->
+            else -> saved.zip(savedProbeLabels(saved)).forEach { (probe, label) ->
                 Card {
                     ProbeRow(RotisseurIcons.Thermometer, label) {
                         IconButton(
@@ -417,7 +417,7 @@ private fun ColumnScope.SearchStep(
             // the latest if several. None there: Android associated nothing, back to the list.
             val association = associationFromResult(result.resultCode, result.data)
                 ?: CompanionAssociations(manager).current()
-                    .filter { it.address.equals(probe.address, ignoreCase = true) }
+                    .filter { sameAddress(it.address, probe.address) }
                     .maxByOrNull { it.id ?: Int.MIN_VALUE }
             if (association == null) {
                 dialogShown = false
@@ -442,7 +442,7 @@ private fun ColumnScope.SearchStep(
     // the saved probes, as the screen may be remade between the save and its end.
     LaunchedEffect(dialogShown, saved) {
         val probe = chosen
-        if (dialogShown && probe != null) savedProbeLabel(probe.address, saved, drivers)?.let(onPaired)
+        if (dialogShown && probe != null) savedProbeLabel(probe.address, saved)?.let(onPaired)
     }
 
     TopBar(null, onBack = onBack)
@@ -491,7 +491,7 @@ private fun ColumnScope.SearchStep(
         }
         // Nothing found, or Android did not find the chosen probe again: the list is out of date.
         if (!nothingFound) nearby.forEach { probe ->
-            val selected = chosen?.address.equals(probe.address, ignoreCase = true)
+            val selected = chosen?.let { sameAddress(it.address, probe.address) } ?: false
             Card(
                 Modifier
                     .clip(RotisseurTheme.shapes.card)
@@ -666,7 +666,7 @@ private fun Context.scanOrNull(bluetooth: BluetoothAdapter, drivers: List<Driver
 
 /** These sightings with [sighting] in place of the previous one at its address. */
 private fun List<ScanSighting>.with(sighting: ScanSighting): List<ScanSighting> {
-    val index = indexOfFirst { it.address.equals(sighting.address, ignoreCase = true) }
+    val index = indexOfFirst { sameAddress(it.address, sighting.address) }
     return if (index < 0) this + sighting else toMutableList().apply { set(index, sighting) }
 }
 

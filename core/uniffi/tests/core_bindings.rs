@@ -375,3 +375,41 @@ fn every_recorded_disconnection() {
     }
     assert!(disconnections > 0, "no recorded disconnection under the probe fixtures");
 }
+
+// The probe listing
+
+/// A made-up address ending in `last`, from the range RFC 7042 reserves for documentation.
+fn made_up_address(last: u8) -> String {
+    format!("00:00:5E:00:53:{last:02X}")
+}
+
+#[test]
+fn same_listing_as_the_core() {
+    for address in [made_up_address(0xAB), made_up_address(0xAB).to_lowercase(), made_up_address(1)]
+    {
+        let core = rotisseur_core::listing::address_key(&address).to_string();
+        assert_eq!(rotisseur_uniffi::address_key(&address), core, "{address}");
+    }
+
+    let registered = DRIVERS[0].key();
+    for keys in [vec![registered, registered], vec![registered, "retired-probe", registered]] {
+        let core: Vec<String> =
+            rotisseur_core::listing::probe_labels(&keys).map(|label| label.to_string()).collect();
+        let owned: Vec<String> = keys.iter().map(ToString::to_string).collect();
+        assert_eq!(rotisseur_uniffi::probe_labels(&owned), core, "{keys:?}");
+    }
+
+    for signal_dbm in [-70, -71, -85, -86] {
+        let core = rotisseur_core::listing::scan_signal_level(signal_dbm);
+        let bound = rotisseur_uniffi::scan_signal_level(signal_dbm);
+        assert!(same_name(&core, &bound), "{signal_dbm} dBm: {bound:?}, the core says {core:?}");
+    }
+
+    let now = 1_800_000_000_000;
+    let window = rotisseur_core::listing::NEARBY_WITHIN_MILLIS;
+    for last_seen in [None, Some(now), Some(now - window + 1), Some(now - window), Some(now + 1)] {
+        let core = rotisseur_core::listing::presence(last_seen, now);
+        let bound = rotisseur_uniffi::presence(last_seen, now);
+        assert!(same_name(&core, &bound), "{last_seen:?}: {bound:?}, the core says {core:?}");
+    }
+}

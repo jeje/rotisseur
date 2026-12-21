@@ -35,12 +35,19 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.AssociationInfoBuilder
 import org.robolectric.util.ReflectionHelpers
 import org.rotisseur.pairing.Association
+import org.rotisseur.pairing.Associations
 import org.rotisseur.pairing.SavedProbe
 import org.rotisseur.pairing.SavedProbeStore
 import org.rotisseur.pairing.SavedProbes
 import org.rotisseur.pairing.SavedProbesSerializer
 
 private const val THERMOMIX = "thermomix-sensor"
+
+/**
+ * The core's address key, an address in upper case, for the store: Robolectric's Android never
+ * loads the core's native library. `:pairing` tests the store with the core's own.
+ */
+private val ADDRESS_KEY: (String) -> String = String::uppercase
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [MIN_SDK, RECENT_SDK])
@@ -75,7 +82,7 @@ class CompanionPairingTest {
     @Test
     fun `association`() = runTest {
         val address = madeUpAddress(1)
-        val store = SavedProbeStore(dataStore(backgroundScope), CompanionAssociations(manager))
+        val store = SavedProbeStore(dataStore(backgroundScope), CompanionAssociations(manager), ADDRESS_KEY)
         val sender = PendingIntent.getActivity(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE).intentSender
 
         // Android finds the device and hands over its dialog.
@@ -109,7 +116,7 @@ class CompanionPairingTest {
         recordAssociation(probe.address, id = 1)
         recordAssociation(other.address, id = 2)
         val associations = CompanionAssociations(manager)
-        val store = SavedProbeStore(dataStore(backgroundScope), associations)
+        val store = SavedProbeStore(dataStore(backgroundScope), associations, ADDRESS_KEY)
         store.save(probe)
         store.save(other)
 
@@ -121,11 +128,33 @@ class CompanionPairingTest {
     }
 
     @Test
+    fun `forget a probe whose association the system settings removed meanwhile`() = runTest {
+        val probe = SavedProbe(THERMOMIX, madeUpAddress(1), associationId = 1)
+        recordAssociation(probe.address, id = 1)
+        val system = CompanionAssociations(manager)
+        val read = system.current()
+        system.release(read.single())
+        // The store still holds the associations it read before the system settings removed it.
+        val store = SavedProbeStore(
+            dataStore(backgroundScope),
+            object : Associations by system {
+                override suspend fun current() = read
+            },
+            ADDRESS_KEY,
+        )
+        store.save(probe)
+
+        store.forget(probe)
+
+        assertEquals(emptyList(), store.probes.first())
+    }
+
+    @Test
     fun `association removed outside the app`() = runTest {
         val kept = SavedProbe(THERMOMIX, madeUpAddress(1), associationId = 1)
         val removed = SavedProbe(THERMOMIX, madeUpAddress(2), associationId = 2)
         recordAssociation(kept.address, id = 1)
-        val store = SavedProbeStore(dataStore(backgroundScope), CompanionAssociations(manager))
+        val store = SavedProbeStore(dataStore(backgroundScope), CompanionAssociations(manager), ADDRESS_KEY)
         store.save(kept)
         store.save(removed)
 

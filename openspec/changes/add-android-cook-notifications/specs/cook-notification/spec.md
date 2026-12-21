@@ -1,10 +1,5 @@
 # Spec Delta
 
-## Purpose
-
-Shows a cook in progress at a glance, from the lock screen and the status bar, without opening
-the app.
-
 ## ADDED Requirements
 
 ### Requirement: Ongoing cook notification
@@ -49,16 +44,5 @@ Wherever the app shows the ambient value, it SHALL label it "ambient (probe)", n
 
 #### Scenario: Expanded notification
 
-- **WHEN** the expanded notification of a Thermomix Sensor cook is built
+- **WHEN** the expanded notification of a cook whose probe declares an ambient channel is built
 - **THEN** its ambient line reads "ambient (probe)"
-
-### Requirement: Readable figures
-
-Temperatures and times SHALL use tabular figures, so every digit has the same width and values
-do not shift as they change.
-
-#### Scenario: Screenshot test
-
-- **WHEN** 11 °C, 19 °C and 88 °C are rendered in each figure style of the theme in screenshot
-  tests
-- **THEN** the three values have the same width

@@ -39,8 +39,8 @@ out-of-reach tests). The rule rests here on the time the probe was last heard in
 - `docs/UX.md`: the cook ended summary shows the peak core, "cœur max" in French, instead of the
   final core, and its example takes the recorded cook's figures.
 - `CONTEXT.md` names the cook event.
-- `add-android-direct-mode`'s `cook-alerts` delta is cut down to how the app alerts, and refers
-  to `cook-events` for when.
+- `add-android-cook-notifications`'s `cook-alerts` delta is cut down to how the app alerts, and
+  refers to `cook-events` for when.
 
 ## Capabilities
 
@@ -52,7 +52,7 @@ out-of-reach tests). The rule rests here on the time the probe was last heard in
 ### Modified Capabilities
 
 None. `cook-alerts` is not in `openspec/specs/` yet: its delta lives in the open change
-`add-android-direct-mode`, edited in place.
+`add-android-cook-notifications`, edited in place.
 
 ## Out of scope
 
@@ -63,8 +63,8 @@ None. `cook-alerts` is not in `openspec/specs/` yet: its delta lives in the open
   per-probe object groups the session, the link state, the cook progress and the cook events, so
   that the app only feeds frames, connections and time. Until then no client calls the tracker.
 - How a client alerts: sound, vibration, acknowledgement, notification channels and the summary's
-  wording stay in `cook-alerts`, task 4.2 of `add-android-direct-mode`, and in the gateway's
-  stage 4 change.
+  wording stay in `cook-alerts`, task 2.1 of `add-android-cook-notifications`, and in the
+  gateway's stage 4 change.
 - Probes that report no cook state, which would compare the core with a target the app holds:
   added with the first such driver (stage 5).
 - What the charger sends about a running cook while it has lost the probe (`docs/PROTOCOL.md`
@@ -82,5 +82,5 @@ None. `cook-alerts` is not in `openspec/specs/` yet: its delta lives in the open
 - `core/rotisseur`: re-exports `cook_events`.
 - `docs/PROTOCOL.md` § 6, `docs/UX.md` (C7, E8), `CONTEXT.md`, `docs/ARCHITECTURE.md` (crate
   graph and table).
-- `openspec/changes/add-android-direct-mode/specs/cook-alerts/spec.md`. A parallel session edits
-  other files of that change and `docs/UX.md`; whichever pull request merges second rebases.
+- `openspec/changes/add-android-cook-notifications/specs/cook-alerts/spec.md`. A parallel session
+  edits other files of that change and `docs/UX.md`; whichever pull request merges second rebases.

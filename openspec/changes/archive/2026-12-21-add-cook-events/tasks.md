@@ -46,22 +46,24 @@
   reached in 27 min · peak core 70 °C / 65 °C atteints en 27 min · cœur max 70 °C", with a line
   for a summary without a time to target, its wording reviewed by the maintainer — verify:
   `just lint-md` passes, and no "final core" or "cœur final" is left in `docs/UX.md`
-- [x] 3.3 Cut `add-android-direct-mode`'s `cook-alerts` delta down to how the app alerts,
-  referring to `cook-events` for when — verify: `openspec validate add-android-direct-mode
+- [x] 3.3 Cut `add-android-cook-notifications`'s `cook-alerts` delta down to how the app alerts,
+  referring to `cook-events` for when — verify: `openspec validate add-android-cook-notifications
   --strict` passes, and the delta holds no threshold or once-only rule of its own
 
 ## 4. Integration
 
 - [x] 4.1 `just check` passes — verify: CI gate green on the pull request
 - [x] 4.2 Stage 3 exit check (a complete real cook followed on a physical phone, with the
-  notification and alerts): not reachable from the core alone; `add-android-direct-mode` owns it,
-  and takes the cook events in with background following (step 7) and the alerts (task 4.2) —
-  verify: the pull request description says so
+  notification and alerts): not reachable from the core alone; `add-android-release` owns it;
+  `add-android-background-following` takes the cook events in with the followed probe (task 1.1),
+  and `add-android-cook-notifications` with the alerts (task 2.1) — verify: the pull request
+  description says so
 
 ## Workflow follow-up
 
-- `add-android-direct-mode` (step 7's per-probe object, task 4.2) and `add-esphome-gateway`
-  (stage 4) refer to `cook-events` when they are taken up, in their own sessions.
+- `add-android-background-following` (task 1.1's followed probe), `add-android-cook-notifications`
+  (task 2.1) and `add-esphome-gateway` (stage 4) refer to `cook-events` when they are taken up, in
+  their own sessions.
 - The Android work brings `android/ui` in line with `docs/UX.md`: D5's "Waiting for the probe… /
   En attente de la sonde…" (string `reconnecting_title`, still "Reconnecting…"), D6 and E7's "No
   signal from the probe. / Aucun signal de la sonde." with no duration (string `probe_lost_text`,

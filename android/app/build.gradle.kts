@@ -1,5 +1,6 @@
 // The Android app: Jetpack Compose over the shared core, which it loads as a native library built
-// for Android by cargo-ndk (openspec/changes/add-android-direct-mode/design.md).
+// for Android by cargo-ndk
+// (openspec/changes/archive/2026-12-21-add-android-direct-mode/design.md).
 
 plugins {
     alias(libs.plugins.android.application)
