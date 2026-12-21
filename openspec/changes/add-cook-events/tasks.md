@@ -50,8 +50,8 @@
 
 ## 4. Integration
 
-- [ ] 4.1 `just check` passes — verify: CI gate green on the pull request
-- [ ] 4.2 Stage 3 exit check (a complete real cook followed on a physical phone, with the
+- [x] 4.1 `just check` passes — verify: CI gate green on the pull request
+- [x] 4.2 Stage 3 exit check (a complete real cook followed on a physical phone, with the
   notification and alerts): not reachable from the core alone; `add-android-direct-mode` owns it,
   and takes the cook events in with background following (step 7) and the alerts (task 4.2) —
   verify: the pull request description says so
