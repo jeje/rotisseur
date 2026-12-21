@@ -104,7 +104,7 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   and fixed, the TP904's random static and fixed, so a client finds a saved probe again by its
   address. `PROTOCOL.md` § 2 records the packet each field travels in, without the address.
 - ✅ Driver contract additions for pairing (`add-pairing-contract`): a discovery filter given as
-  data, which the Android app also turns into the Companion Device Manager dialog's filters.
+  data, which the Android app also turns into its scan filters.
   The app and the gateway each link the core and ask it, through `claimant()`, which driver a
   device belongs to: the gateway needs no app. It recognises the probe from the
   advertising packet alone, since passive scanners never receive the scan response. Each driver

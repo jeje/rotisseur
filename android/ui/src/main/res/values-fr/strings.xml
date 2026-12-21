@@ -41,6 +41,13 @@
     <string name="reconnecting_text">Dernière mesure il y a %1$d s.</string>
     <string name="probe_lost_title">Sonde perdue</string>
     <string name="probe_lost_text">Aucun signal depuis %1$s. Rapprochez le téléphone du chargeur ; Rotisseur réessaie.</string>
+    <string name="no_probe_title">Aucune sonde trouvée</string>
+    <string name="no_probe_text">Vérifiez ces points, puis réessayez :</string>
+    <string-array name="no_probe_checks">
+        <item>La sonde est hors de son chargeur.</item>
+        <item>Le chargeur est à quelques mètres.</item>
+        <item>Le Bluetooth est activé.</item>
+    </string-array>
     <string name="target_reached_title">Cible atteinte : %1$s</string>
     <string name="target_reached_text">Sortez le plat.</string>
 </resources>

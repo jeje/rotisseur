@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,7 +23,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ParagraphStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import org.rotisseur.ui.R
@@ -126,10 +131,13 @@ fun WideTile(label: String, value: String, modifier: Modifier = Modifier, tone: 
 
 /**
  * A banner at the top of the screen it concerns: what happened in [title] and [text], and the
- * way out in [action] when there is one, beside the text or, with large text, under it. It sits
- * on its state colour at 14 % over the background, with the icon and the title in the full state
- * colour. [tabularFigures] is for a [text] whose figure changes while the banner shows, such as
- * the age of the last reading, so the line does not shift.
+ * way out in [action] when there is one. A text action goes under the text, at the end, so that
+ * the text keeps the width; with [actionIcon], the action is that icon in the top corner, beside
+ * the title, with [action] read aloud and shown on a long press. It sits on its state colour at 14 % over the
+ * background, with the icon and the title in the full state colour. [items], such as things to
+ * check, follow [text] as a bulleted list, so that a wrapped line does not read as a new item.
+ * [tabularFigures] is for a [text] whose figure changes while the banner shows, such as the age of
+ * the last reading, so the line does not shift.
  */
 @Composable
 fun Banner(
@@ -139,42 +147,88 @@ fun Banner(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     tabularFigures: Boolean = false,
+    items: List<String> = emptyList(),
     action: String? = null,
+    actionIcon: ImageVector? = null,
     onAction: () -> Unit = {},
 ) {
     val colors = RotisseurTheme.colors
     val typography = RotisseurTheme.typography
     val stateColor = tone.color()
-    Row(
+    val textAction = action != null && actionIcon == null
+    Box(
         modifier
             .fillMaxWidth()
             .clip(RotisseurTheme.shapes.banner)
-            .background(colors.stateBackground(stateColor))
-            .padding(start = 16.dp, top = 14.dp, end = if (action == null) 16.dp else 4.dp, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .background(colors.stateBackground(stateColor)),
     ) {
-        Icon(icon, null, tint = stateColor)
-        FlowRow(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-            itemVerticalAlignment = Alignment.CenterVertically,
+        Row(
+            Modifier
+                .fillMaxWidth()
+                // A text action's touch target brings its own room, which the padding gives back.
+                .padding(
+                    start = 16.dp,
+                    top = 14.dp,
+                    end = if (textAction) 4.dp else 16.dp,
+                    bottom = if (textAction) 4.dp else 14.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, typography.body.copy(fontWeight = FontWeight.SemiBold), stateColor)
-                Text(text, typography.caption.let { if (tabularFigures) it.tabularFigures() else it }, colors.text2)
-            }
-            if (action != null) {
-                Box(
-                    Modifier
-                        .heightIn(min = RotisseurDimensions.touchTarget)
-                        .clip(RotisseurTheme.shapes.pill)
-                        .clickable(role = Role.Button, onClick = onAction)
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
+            Icon(icon, null, tint = stateColor)
+            Column(Modifier.weight(1f)) {
+                Column(
+                    Modifier.padding(end = if (textAction) 12.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(action, typography.body.copy(fontWeight = FontWeight.SemiBold), colors.accent)
+                    Text(
+                        title,
+                        typography.body.copy(fontWeight = FontWeight.SemiBold),
+                        stateColor,
+                        // Room for an icon action in the corner; the text below runs under it.
+                        Modifier.padding(end = if (actionIcon != null) 36.dp else 0.dp),
+                    )
+                    val body = buildAnnotatedString {
+                        if (items.isEmpty()) {
+                            append(text)
+                        } else {
+                            // Each item is a paragraph, whose line height is trimmed at both ends by default,
+                            // which would set the items closer together than the lines of a wrapped one. Only
+                            // the outer edges of the whole text are trimmed, so every step is one line height.
+                            withStyle(trimmed(LineHeightStyle.Trim.FirstLineTop)) { append(text) }
+                            withBulletList {
+                                items.forEachIndexed { index, item ->
+                                    val trim = if (index == items.lastIndex) LineHeightStyle.Trim.LastLineBottom else LineHeightStyle.Trim.None
+                                    withStyle(trimmed(trim)) { withBulletListItem { append(item) } }
+                                }
+                            }
+                        }
+                    }
+                    Text(body, typography.caption.let { if (tabularFigures) it.tabularFigures() else it }, colors.text2)
+                }
+                if (action != null && actionIcon == null) {
+                    Box(
+                        Modifier
+                            .align(Alignment.End)
+                            .heightIn(min = RotisseurDimensions.touchTarget)
+                            .clip(RotisseurTheme.shapes.pill)
+                            .clickable(role = Role.Button, onClick = onAction)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(action, typography.body.copy(fontWeight = FontWeight.SemiBold), colors.accent)
+                    }
                 }
             }
+        }
+        if (action != null && actionIcon != null) {
+            // In the corner, centred on the title's line like the leading icon.
+            IconButton(
+                actionIcon,
+                action,
+                onAction,
+                Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp),
+                tint = colors.accent,
+            )
         }
     }
 }
@@ -182,11 +236,12 @@ fun Banner(
 /**
  * A screen's top bar: back when [onBack] is set, the [title], and [actions] at the end, such as
  * the signal icon and the overflow menu. The bar grows when large text wraps the title, so a
- * probe's number, as in "Thermomix Sensor (2)", always shows.
+ * probe's number, as in "Thermomix Sensor (2)", always shows. Without a title, as on the screens
+ * whose title opens their content (`docs/UX.md`, A and B), the bar keeps only back and [actions].
  */
 @Composable
 fun TopBar(
-    title: String,
+    title: String?,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
@@ -198,15 +253,23 @@ fun TopBar(
         if (onBack != null) {
             IconButton(RotisseurIcons.ChevronLeft, stringResource(R.string.cd_back), onBack)
         }
-        Text(
-            title,
-            RotisseurTheme.typography.topBar,
-            RotisseurTheme.colors.text,
-            Modifier
-                .weight(1f)
-                .padding(start = if (onBack == null) RotisseurDimensions.margin else 4.dp, top = 8.dp, bottom = 8.dp)
-                .semantics { heading() },
-        )
+        if (title == null) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            Text(
+                title,
+                RotisseurTheme.typography.topBar,
+                RotisseurTheme.colors.text,
+                Modifier
+                    .weight(1f)
+                    .padding(start = if (onBack == null) RotisseurDimensions.margin else 4.dp, top = 8.dp, bottom = 8.dp)
+                    .semantics { heading() },
+            )
+        }
         actions()
     }
 }
+
+/** A paragraph whose line height is trimmed only at [trim], spread proportionally like the default. */
+private fun trimmed(trim: LineHeightStyle.Trim) =
+    ParagraphStyle(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, trim))

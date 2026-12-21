@@ -1,0 +1,136 @@
+// The probes the app lists while it scans: the devices a driver claims, under their type's name,
+// a second one of the same type numbered (`probe-pairing` › Supported probes only, docs/UX.md A3).
+package org.rotisseur.pairing
+
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+import uniffi.rotisseur_uniffi.Advertisement
+import uniffi.rotisseur_uniffi.DriverInfo
+
+/**
+ * How long the search lasts without a probe before the app says what to check (docs/UX.md A3 and
+ * D9). The caption under the list states it, so the two never disagree. It counts from the scan's
+ * start: a scan that waits its turn ([ScanStarts]) makes the search that much longer.
+ */
+val SEARCH_TIMEOUT: Duration = 30.seconds
+
+/**
+ * The scans this app starts, so that none starts while Android would drop it: Android starts at
+ * most 5 scans of an app within 30 seconds, and quietly ignores the next one, which would end in
+ * "nothing found" (AOSP, `AppScanStats.isScanningTooFrequently`). Turning the phone, leaving the
+ * app and trying again each start a scan. Android counts the app's scans across its processes,
+ * this counts the scans of one: a process Android has just ended may have started some that are
+ * not counted here.
+ */
+class ScanStarts(private val timeSource: TimeSource.WithComparableMarks) {
+    private val starts = ArrayDeque<ComparableTimeMark>()
+
+    /**
+     * Counts one more scan, and returns how long to wait before starting it. A scan the caller
+     * gives up during the wait still counts, which can only make a later wait longer.
+     */
+    @Synchronized
+    fun reserve(): Duration {
+        val now = timeSource.markNow()
+        val wait = if (starts.size < ALLOWED) Duration.ZERO else (WINDOW - (now - starts.first())).coerceAtLeast(Duration.ZERO)
+        starts.addLast(now + wait)
+        if (starts.size > ALLOWED) starts.removeFirst()
+        return wait
+    }
+
+    private companion object {
+        const val ALLOWED = 5
+
+        // Android's 30 seconds, and a second for the two clocks to disagree.
+        val WINDOW = 31.seconds
+    }
+}
+
+/**
+ * One scan result, without Android. [addressType] is null when Android does not tell it, before
+ * API 35. A device advertising in two packets reaches the app as one result: Android merges the
+ * scan response into it.
+ */
+data class ScanSighting(
+    val address: String,
+    val addressType: AddressType?,
+    val rssi: Int,
+    val advertisement: Advertisement,
+)
+
+/** A probe the person can pick: a device a driver claims, not saved yet. */
+data class NearbyProbe(
+    val address: String,
+    val addressType: AddressType?,
+    val driverKey: String,
+    val label: String,
+    val rssi: Int,
+)
+
+/**
+ * The probes to list from [sightings], in the order they were first seen: one per address, with
+ * its latest signal; only devices that [claimant] gives to a driver among [drivers]; none that is
+ * already saved. A probe is named after its driver; the second of a type, counting the saved ones
+ * first, is "Name (2)".
+ */
+fun nearbyProbes(
+    sightings: List<ScanSighting>,
+    saved: List<SavedProbe>,
+    drivers: List<DriverInfo>,
+    claimant: (Advertisement) -> String?,
+): List<NearbyProbe> {
+    val names = drivers.associate { it.key to it.name }
+    val savedAddresses = saved.map { addressKey(it.address) }.toSet()
+    val latest = LinkedHashMap<String, Pair<ScanSighting, String>>()
+    for (sighting in sightings) {
+        val address = addressKey(sighting.address)
+        if (address in savedAddresses) continue
+        val key = claimant(sighting.advertisement)?.takeIf { it in names } ?: continue
+        latest[address] = sighting to key
+    }
+    val countByKey = saved.groupingBy { it.driverKey }.eachCount().toMutableMap()
+    return latest.values.map { (sighting, key) ->
+        val count = (countByKey[key] ?: 0) + 1
+        countByKey[key] = count
+        NearbyProbe(
+            address = sighting.address,
+            addressType = sighting.addressType,
+            driverKey = key,
+            label = probeLabel(names.getValue(key), count),
+            rssi = sighting.rssi,
+        )
+    }
+}
+
+/**
+ * The names of the [saved] probes, in their order: each under its type's name, numbered from the
+ * second of a type on, as [nearbyProbes] numbers them. A probe whose driver the core no longer
+ * knows goes by its driver's key.
+ */
+fun savedProbeLabels(saved: List<SavedProbe>, drivers: List<DriverInfo>): List<String> {
+    val names = drivers.associate { it.key to it.name }
+    val countByKey = mutableMapOf<String, Int>()
+    return saved.map { probe ->
+        val count = (countByKey[probe.driverKey] ?: 0) + 1
+        countByKey[probe.driverKey] = count
+        probeLabel(names[probe.driverKey] ?: probe.driverKey, count)
+    }
+}
+
+/**
+ * The name of the probe saved at [address] among [saved], as the list of saved probes shows it, or
+ * null when none is saved there.
+ */
+fun savedProbeLabel(address: String, saved: List<SavedProbe>, drivers: List<DriverInfo>): String? {
+    val index = saved.indexOfFirst { addressKey(it.address) == addressKey(address) }
+    return if (index < 0) null else savedProbeLabels(saved, drivers)[index]
+}
+
+/** A probe's name: its type's, numbered from the second probe of that type on. */
+fun probeLabel(typeName: String, number: Int): String =
+    if (number <= 1) typeName else "$typeName ($number)"
+
+/** Bluetooth addresses compare without regard to case. */
+internal fun addressKey(address: String): String = address.uppercase()

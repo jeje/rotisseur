@@ -1,7 +1,8 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# The Android SDK: ANDROID_HOME, else Android Studio's, else Homebrew's (android-commandlinetools).
-export ANDROID_HOME := env("ANDROID_HOME", if path_exists(home_directory() / "Library/Android/sdk") == "true" { home_directory() / "Library/Android/sdk" } else { "/opt/homebrew/share/android-commandlinetools" })
+# The Android SDK: ANDROID_HOME, else Android Studio's once its licences are accepted, else
+# Homebrew's (android-commandlinetools).
+export ANDROID_HOME := env("ANDROID_HOME", if path_exists(home_directory() / "Library/Android/sdk/licenses/android-sdk-license") == "true" { home_directory() / "Library/Android/sdk" } else { "/opt/homebrew/share/android-commandlinetools" })
 
 # The NDK that the Android build names.
 android_ndk := `sed -nE 's/^android-ndk = "(.*)"$/\1/p' android/gradle/libs.versions.toml`
@@ -87,14 +88,14 @@ core-test:
     cargo build --locked --release --target riscv32imc-unknown-none-elf -p rotisseur-core
 
 # Android build: the core's Kotlin bindings, generated from the host library and tested on a JDK
-# against the probe fixtures (docs/decisions/0004-core-bindings.md); the theme, its screenshot
-# tests and lint; then the app, with the core built for Android by cargo-ndk: its build, unit
-# tests and lint. JDK pinned in mise.toml, Gradle through its wrapper. The pinned Rust is installed
-# first: Gradle builds the core for the host and for Android at once, and two rustup installs of
-# one toolchain at once collide.
+# against the probe fixtures (docs/decisions/0004-core-bindings.md); the pairing logic over them,
+# tested on a JDK too; the theme, its screenshot tests and lint; then the app, with the core built
+# for Android by cargo-ndk: its build, unit tests and lint. JDK pinned in mise.toml, Gradle through
+# its wrapper. The pinned Rust is installed first: Gradle builds the core for the host and for
+# Android at once, and two rustup installs of one toolchain at once collide.
 [working-directory('android')]
 android-check: android-ndk rust-toolchain
-    ./gradlew --warning-mode fail :core:test {{ ui_screenshots }} :ui:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+    ./gradlew --warning-mode fail :core:test :pairing:test {{ ui_screenshots }} :ui:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 
 # Make the screenshots that a CI run rendered the new reference images. When a change alters the
 # theme's look, CI fails and keeps what it rendered as the run's `ui-screenshots` artifact: look at
