@@ -94,4 +94,24 @@
     <string name="action_allow">Autoriser</string>
     <string name="action_not_now">Plus tard</string>
     <string name="action_open_settings">Ouvrir les réglages</string>
+
+    <!-- Vos sondes (B), et les réglages. -->
+    <string name="probes_title">Vos sondes</string>
+    <string name="action_pair_probe">Associer une sonde</string>
+    <string name="probes_empty_title">Aucune sonde</string>
+    <string name="probes_empty_text">Associez une sonde pour suivre vos cuissons.</string>
+    <string name="search_interrupted_title">Recherche interrompue</string>
+    <string name="search_interrupted_text">Android a arrêté la recherche de vos sondes. Rotisseur réessaie de lui-même.</string>
+    <string name="presence_nearby">À proximité</string>
+    <string name="presence_minutes_ago">Vue il y a %1$s</string>
+    <string name="presence_today">Vue à %1$s</string>
+    <string name="presence_yesterday">Vue hier à %1$s</string>
+    <string name="presence_earlier">Vue le %1$s</string>
+    <string name="forget_title">Oublier %1$s ?</string>
+    <string name="forget_text">Rotisseur cesse de la suivre et libère l\'association Android. Vous pourrez l\'associer à nouveau.</string>
+    <string name="action_forget">Oublier</string>
+    <string name="cd_forget">Oublier %1$s</string>
+    <string name="settings_title">Réglages</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_licences">Licences open source</string>
 </resources>

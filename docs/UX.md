@@ -157,7 +157,8 @@ per screen, with the main button at the bottom.
 
 ## Your probes
 
-Requirements: `probe-pairing` › Saved probes, Presence of saved probes, and `probe-listing`.
+Requirements: `probe-pairing` › Saved probes, List of saved probes, Presence of saved probes, List
+that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
 
 | Screen | English | French |
 | --- | --- | --- |
@@ -168,10 +169,15 @@ Requirements: `probe-pairing` › Saved probes, Presence of saved probes, and `p
 | B2 row | Last seen 2 min ago | Vue il y a 2 min |
 | B3 row, cooking | Cooking · 52 °C, with "12:34 left" | Cuisson · 52 °C, avec « 12:34 restant » |
 | B3 row, older | Last seen yesterday 20:14 | Vue hier à 20:14 |
+| B3 row, earlier today | Last seen at 09:00 | Vue à 09:00 |
+| B3 row, before yesterday | Last seen 20 Dec | Vue le 20 déc. |
 | B row, Forget icon | Forget Thermomix Sensor, read aloud and on a long press | Oublier Thermomix Sensor, lu à voix haute et à l'appui long |
 | B4 title | Forget Thermomix Sensor? | Oublier Thermomix Sensor ? |
 | B4 body | Rotisseur stops following it and releases the Android pairing. You can pair it again later. | Rotisseur cesse de la suivre et libère l'association Android. Vous pourrez l'associer à nouveau. |
 | B4 buttons | Forget / Cancel | Oublier / Annuler |
+| Settings title | Settings | Réglages |
+| Banner | D1, D2, D2b or D10 when the list cannot scan | D1, D2, D2b ou D10 quand la liste ne peut pas chercher |
+| Settings rows | Version / Open-source licences | Version / Licences open source |
 
 - **B1** shows once the last probe is forgotten, rather than the wizard; "Pair a probe" leads
   from it to A1. On first launch the wizard shows instead.
@@ -182,10 +188,17 @@ Requirements: `probe-pairing` › Saved probes, Presence of saved probes, and `p
   minutes, before Android slows it down, so that a probe in reach never blinks to its last-seen
   time. A row with a cook under way shows the cook and its remaining time instead. A tap opens the
   cook screen.
+- **Banners**: when the list cannot scan, a banner under the title says why, with its way out:
+  Nearby devices refused (D2, or D2b once Android no longer asks), Bluetooth off (D1), or the scan
+  refused by Android twice in a row (D10), tried again on its own after 10 s, 30 s, then every
+  minute. Meanwhile no row says "Nearby". The scan starts again as soon as the cause goes, without
+  waiting for its next turn.
 - **B4 Forget** opens from the Forget icon at the end of the row, easier to find than a long
   press or an overflow menu, as a bottom sheet. Forgetting releases the system association.
-- **Settings** (gear) holds the app version and the open-source licences. The language follows
-  the phone.
+- **Last-seen time**: minutes under an hour, the time for earlier today and yesterday, the date
+  before, with its year when not this year; times and dates in the phone's own format.
+- **Settings** (gear) holds the app version and the open-source licences, each opening its text.
+  The language follows the phone.
 
 ## Following a cook
 
@@ -309,6 +322,7 @@ concern; full screens are kept for states that block everything.
 | D7 | Probe docked | Row: In its charger. Snackbar: Probe back in its charger: following ended. | Ligne : Dans son chargeur. Message : Sonde rangée dans son chargeur : suivi terminé. | None: following ends quietly |
 | D8 | Charger refuses the phone | The charger is busy / It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again, or follow your cooks through the Rotisseur gateway. | Le chargeur est occupé / Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l'un d'eux et réessayez, ou suivez vos cuissons par la passerelle Rotisseur. | Try again, as an icon / About the gateway |
 | D9 | Nothing found in 30 s | No probe found / Check these, then try again: • The probe is out of its charger. • The charger is within a few metres. • Bluetooth is on. | Aucune sonde trouvée / Vérifiez ces points, puis réessayez : • La sonde est hors de son chargeur. • Le chargeur est à quelques mètres. • Le Bluetooth est activé. | Try again, as an icon / Cancel |
+| D10 | The list's scan refused by Android twice in a row | Search interrupted / Android stopped the search for your probes. Rotisseur tries again on its own. | Recherche interrompue / Android a arrêté la recherche de vos sondes. Rotisseur réessaie de lui-même. | Try again, as an icon |
 
 - **D5 and D6** keep the last values on screen, dimmed to the muted colour, with the age of the
   last reading. The remaining time keeps counting (`cook-progress` › Countdown between
