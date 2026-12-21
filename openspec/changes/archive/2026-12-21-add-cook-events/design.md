@@ -67,6 +67,7 @@ impl CookEvents {
         -> impl Iterator<Item = CookEvent> + use<>;
     pub fn tick(&mut self, now: Timestamp, link: &LinkTracker)
         -> impl Iterator<Item = CookEvent> + use<>;
+    #[must_use] pub const fn time_to_target_seconds(&self) -> Option<u32>;
 }
 ```
 
@@ -76,9 +77,10 @@ sending, nothing else brings the time to the core, which compares it with when t
 heard. `on_snapshot` follows the cook and decides target reached and cook ended; both decide probe
 lost and found, which depend on the time and the link. Each call returns the events it raised, at
 most one of each kind, in a fixed order: probe found, target reached, cook ended, probe lost. The
-iterator runs over a four-slot array of options, flattened, as `Channels::iter` does: no heap, no
-list type of our own, and it borrows nothing, so the client may call the tracker again while it
-holds the events.
+iterator runs over an array of options, four slots for `on_snapshot` and two for `tick`, flattened,
+as `Channels::iter` does: no heap, no list type of our own, and it borrows nothing, so the client
+may call the tracker again while it holds the events. `time_to_target_seconds` gives the time to
+target of the cook under way once known (decision 6), for the target screen.
 
 Why: "once" lives in the core, so every client alerts at the same moments; the gateway needs no
 other rule than the app's. A returned value leaves the client nothing to drain, and a test reads
@@ -119,9 +121,11 @@ they would drift).
 
 `on_snapshot` reads `snapshot.cook`; a snapshot without one changes nothing. The cook is **under way**
 while the latest state is target set, cooking, target reached, resting, or unknown after one of
-them, as `CONTEXT.md` defines a cook. It **started cooking** once a state of cooking, target
-reached or resting is seen. When an idle or ended state follows a cook that started cooking, the
-cook-ended event is raised, and the tracker starts over for the next cook.
+them, as `CONTEXT.md` defines a cook; after an ended state, target reached and resting start no
+cook and raise no event until an idle, target set or cooking state. It **started cooking** once a
+state of cooking, target reached or resting is seen. When an idle or ended state follows a cook
+that started cooking, the cook-ended event is raised, and the tracker starts over for the next
+cook.
 
 A tracker started afresh on a cook already at its target counts it as started cooking, so the cook
 ended event follows, with no time to target (`cook-events`, "Cook summary").
@@ -129,10 +133,18 @@ ended event follows, with no time to target (`cook-events`, "Cook summary").
 ### 5. Probe lost: more than 60 seconds unheard, a constant of the core
 
 During a cook under way, `on_snapshot` and `tick` raise probe lost when `now` is more than
-60 000 ms after `link.last_heard()`, or after the `now` of the first snapshot that reported the
-cook if the probe was never heard, unless `link.state(now)` is docked. They raise it once, and
-probe found at the first call that sees `last_heard()` move past the time the silence began,
-whether the cook is still under way or not, so that a client always withdraws its alert.
+60 000 ms after the latest of the `now` of the first snapshot that reported the cook,
+`link.last_heard()` if the probe was ever heard, and the last `now` at which `link.state(now)` was
+docked, unless it is docked at `now`: a probe heard before its cook began, or taken out of its
+charger, is not lost at once. The tracker keeps that last docked `now` itself, since the link
+keeps no time of docking. A new connection reports how the last one ended until it brings a
+reading or turns silent, so a probe taken out of its charger is found docked until then, and the
+tracker learns it at its calls only: with a timer every second, the silence starts at most a
+second early. They raise it once, and probe found at the
+first call that sees `last_heard()` move past the time the silence began, the link docked, or the
+cook no longer under way, so that a client always withdraws its alert. `on_snapshot` decides
+probe found after following the cook, so that a cook that ends withdraws the alert in the same
+call.
 
 Why a constant, not a driver method like `silent_after_millis()`: the silence threshold follows a
 probe's sending rate; 60 seconds is how long a person can be left unaware during a cook, the same
@@ -145,8 +157,11 @@ link turns silent, never lost; on the recorded cases a rule on `Lost` would neve
 
 When a snapshot in the target reached state follows one in the cooking state, the time to target
 is that snapshot's `elapsed_cooking_seconds`: 1594 s, 26 min 34 s, in the recorded cook. It stays
-`None` when the tracker did not see that change. A cook taken back to cooking keeps the last such
-change, which goes with the last target the summary gives.
+`None` when the tracker did not see that change, a state not yet understood in between included:
+states 03 to 05 may follow a target that a gap hid. A cook taken back to cooking clears it, and the
+next change sets it again: the summary gives the last one, which goes with the last target.
+`time_to_target_seconds()` gives the same value while the cook is under way, from the frame that
+brought it: the target screen shows it to the nearest minute, 27 min in the recorded cook.
 
 Why the probe's count: it starts with cooking, on the probe's side, and the recorded cook shows it
 within 0.4 s of the time between the frames. A tracker started afresh, or a cook the tracker
@@ -155,11 +170,11 @@ includes the time past the target.
 
 ### 7. Peak core, from the start of cooking to the end
 
-The summary keeps the highest core reading received from the first snapshot of a cook that
-started cooking to its end, and the last target the cook reported, since the idle status that
-ends it reports none. In the recorded cook the core peaks at 69.8 °C, 4.8 °C over the 65 °C
-target, then falls to 35.8 °C at the end, once the probe is out of the food: the last core would
-tell nothing.
+The summary keeps the highest core reading received from the start of cooking, the first snapshot in
+a cooking, target reached or resting state, to its end, and none the session held from before, and
+the last target the cook reported, since the idle status that ends it reports none. In the recorded
+cook the core peaks at 69.8 °C, 4.8 °C over the 65 °C target, then falls to 35.8 °C at the end, once
+the probe is out of the food: the last core would tell nothing.
 
 ### 8. Overshoot left out
 
@@ -190,20 +205,26 @@ At the crate's boundary, in `core/cook-events/tests/`, each test named after its
 scenario, on a deterministic clock:
 
 - the recorded cook, replayed through the Thermomix Sensor driver, `on_snapshot` after every
-  frame:
-  one target reached event at the first `06` frame; one cook ended event at the idle frame, with
-  a 65 °C target, reached, 26 min 34 s and a 69.8 °C peak;
+  frame and `tick` every second: one target reached event at the first `06` frame and one cook
+  ended event at the idle frame, and no other, with a 65 °C target, reached, 26 min 34 s and a
+  69.8 °C peak; the time to target given from the first `06` frame on, and not before;
 - the out-of-reach recording, `on_snapshot` after every frame and `tick` every second: no cook,
   so no probe lost event, although the probe goes unheard for 309 s;
 - synthetic snapshots for the edges: lost at 61 s and not at 60 s, silent on an open connection,
-  never heard, docked, found again, a restart after the target, unknown and cooking states after
-  the target, a cook stopped before its target, a target set then cleared, ended then idle.
+  heard before the cook, never heard, docked on an open connection and after it closes, taken out of
+  its charger, found again, docked after the loss, a cook ended during the loss, lost between
+  connections, a restart after the target, unknown, cooking, resting and ended states after the
+  target, back to cooking after the target then the end, an unknown state before the target, a core
+  received before cooking, a connection gap across the target, a cook stopped before its target, one
+  ended before its target then taken up again, a target set then cleared, ended then idle, and the
+  events of one call in their order.
 
 ## Risks / Trade-offs
 
-- [A connection gap that spans the target: the first target reached snapshot after it still
-  follows a cooking one, so the probe's count includes the gap] → the time to target is too long
-  by at most the gap; it is a summary, not an alert.
+- [A connection gap that spans the target: the first status after it is read from the setup and
+  carries no count, and the next one's count may include the time since the target] → the time
+  to target waits for that count, and is too long by at most the gap; it is a summary, not an
+  alert.
 - [The client drops the events a call returned] → they are lost: no call returns them again. The
   per-probe object of step 7 hands them on as it receives them, and Rust warns of an iterator
   left unused.
@@ -212,10 +233,30 @@ scenario, on a deterministic clock:
 - [What the charger reports about the cook while it has lost the probe is unknown] → the cook stays
   as last reported, so a probe lost during a cook keeps it under way; a recording of a loss during
   a cook would confirm or change that.
+- [A probe put back in its charger during a cook: what the charger then reports about the cook
+  is unknown] → docking does not end the cook: it stays under way, with no probe-lost event while
+  docked, until an idle or ended state; the app stops following at docking (`cook-following`),
+  so it hands out no cook-ended event then. A recording of a probe docked mid-cook would confirm
+  or change that.
+- [A connection gap that hides the idle, target set or cooking state after an ended one] → the
+  tracker still holds the cook over, so the next cook raises no target-reached event until one of
+  those states comes. Latent: no driver maps a state to ended yet; settle it with the first one
+  that does.
+- [A target set just after a cook done, with no idle state between] → it is the same cook, taken
+  back: its next target reached raises an event, and one cook-ended event closes both, with the
+  peak of both and the last target. Kept until a recording of a target changed after `06`
+  (`docs/PROTOCOL.md` § 6, question 10) tells a changed target from a new cook.
+- [A connection gap that hides both the end of a cook done and the start of the next, the first
+  status after it being target reached] → the new cook merges into the old one: no target-reached
+  event, and one cook-ended event with the peak of both. The display shows the same: nothing in
+  the statuses tells the two cooks apart.
 - [States `03` to `05` map to unknown] → they keep the cook under way and done, and never raise
-  an event, until a meat cook is recorded.
+  an event, until a meat cook is recorded. A tracker started afresh on one starts no cook, so it
+  raises no probe-lost event until a known state comes.
 
 ## Open Questions
 
-- Whether a target changed after `06` sends the cook back to `02`, then `06` (a hypothesis): the
-  rule raises a second target reached event either way, as the spec asks.
+- Whether a target changed after `06` sends the cook back to `02`, then `06` (a hypothesis,
+  `docs/PROTOCOL.md` § 6, question 10): if it does, the rule raises a second target reached
+  event, as the spec asks and `docs/UX.md` (E6) expects; if the charger stays in `06`, it raises
+  none. A read-only recording of a target raised once `06` shows will tell.

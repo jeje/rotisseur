@@ -117,6 +117,9 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   measurement of the probe taken out of its charger's reach
   ([log](research/2026-12-18-out-of-reach.md)): the charger keeps the connection open and marks
   its status frames.
+- ✅ Cook events (`add-cook-events`): the moments a client alerts on, target reached, probe lost
+  and found again, and cook ended with its summary, decided once in the core from the snapshots
+  and the link state. The app, and later the gateway, only show them.
 - First-run pairing wizard: scan filtered on supported probes, select, continue; then a list of
   saved probes. Android Companion Device Manager for the system pairing dialog and background start.
 - Foreground service of type `connectedDevice` holding the Bluetooth link.
@@ -208,4 +211,6 @@ everything needed to write its driver, without sending personal data.
 - What the Thermomix screen shows once a cook ends (`docs/PROTOCOL.md` § 6, question 8).
 - Whether the probe or its charger signals a core far past the target (`docs/PROTOCOL.md` § 6,
   question 9), on the bench.
+- Whether a target raised once `06` shows sends the cook back to `02` (`docs/PROTOCOL.md` § 6,
+  question 10), on the bench.
 - Cooking Center APK, only if a question cannot be answered by captures.

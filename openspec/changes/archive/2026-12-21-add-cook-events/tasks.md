@@ -20,15 +20,17 @@
   `on_snapshot` following the cook as in decisions 4, 6 and 7, `on_snapshot` and `tick` deciding
   probe lost and found as in decision 5, each returning the events it raised in the order of
   decision 1, the 60 s threshold a named constant — verify: tests in `core/cook-events/tests/`, on
-  the test clock, for "Called again",
-  "Restart after the target", "Unknown state after the target", "Back to cooking after the
-  target", "Probe unheard during cooking", "Silent on an open connection", "Probe never heard",
-  "Probe docked", "Probe heard again", "Target set then cleared", "Ended then idle", "Cook stopped
-  before the target" and "Restart after the target, then the end"
+  the test clock, for "Called again", "Restart after the target", "Unknown state after the target",
+  "Back to cooking after the target", "Probe unheard during cooking", "Silent on an open
+  connection", "Probe heard before the cook", "Probe never heard", "Probe docked", "Probe taken out
+  of its charger", "Probe heard again", "Probe docked after the loss", "Cook ended during the loss",
+  "Target set then cleared", "Ended then idle", "Cook stopped before the target", "Restart after the
+  target, then the end" and "Back to cooking after the target, then the end"
 - [x] 2.3 Replay the recorded files through the Thermomix Sensor driver into a `LinkTracker` and
-  `CookEvents` — verify: tests for "Recorded cook reaching its target", "Recorded cook ended" and
-  "Recorded cook summary" (the TM7 cook, `on_snapshot` after every frame) and "Probe out of reach
-  without a cook" (the out-of-reach recording, `tick` every second of the test clock)
+  `CookEvents` — verify: tests for "Recorded cook reaching its target", "Recorded time to target
+  at the target", "Recorded cook ended" and "Recorded cook summary" (the TM7 cook, `on_snapshot`
+  after every frame and `tick` every second, no other event) and "Probe out of reach without a
+  cook" (the out-of-reach recording, `tick` every second of the test clock)
 - [x] 2.4 Name the cook event in `CONTEXT.md`, next to "Cook"; add `rotisseur-cook-events` to the
   graph and the table of `docs/ARCHITECTURE.md` — verify: `just lint-md` and `just check-links`
   pass, and every term the `cook-events` spec uses is in `CONTEXT.md`
@@ -60,3 +62,7 @@
 
 - `add-android-direct-mode` (step 7's per-probe object, task 4.2) and `add-esphome-gateway`
   (stage 4) refer to `cook-events` when they are taken up, in their own sessions.
+- The Android work brings `android/ui` in line with `docs/UX.md`: D5's "Waiting for the probe… /
+  En attente de la sonde…" (string `reconnecting_title`, still "Reconnecting…"), D6 and E7's "No
+  signal from the probe. / Aucun signal de la sonde." with no duration (string `probe_lost_text`,
+  still "No signal for %1$s."), and the 27 min of E8's example (the component sheet shows 28 min).

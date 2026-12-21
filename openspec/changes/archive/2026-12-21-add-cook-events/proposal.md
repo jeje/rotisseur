@@ -23,10 +23,12 @@ out-of-reach tests). The rule rests here on the time the probe was last heard in
     the cook going back to cooking, arms it again;
   - **probe lost**, once per loss, when a cook is under way and the probe has not been heard for
     more than 60 seconds; never while the probe is docked;
-  - **probe found**, when the probe is heard again after a probe lost event;
+  - **probe found**, when the probe is heard again, docked, or its cook is over after a probe
+    lost event;
   - **cook ended**, when a cook that started cooking returns to idle or ends, with a summary: the
     target, whether it was reached, the time to target counted from the start of cooking, and the
-    peak core temperature.
+    peak core temperature. The time to target of the cook under way is also there to read, for
+    the target screen.
 - The rule that keeps a cook done through the states that follow the target, written today
   inside `cook-progress`, moves to `rotisseur-model` so that both crates share it. No behaviour
   of `cook-progress` changes.

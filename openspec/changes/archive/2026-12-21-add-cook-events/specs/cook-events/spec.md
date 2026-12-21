@@ -54,11 +54,11 @@ back to cooking alerts again when it reaches its target.
 
 ### Requirement: Probe lost
 
-While a cook is under way, from its target being set until it is idle or ended, the core SHALL
-raise one probe-lost event when the probe has not been heard for more than 60 seconds, counted
-from when it was last heard, or, if it never was, from the first snapshot that reported the cook.
-It SHALL raise none while the link is docked: a probe back in its charger ends a cook, never loses
-it.
+While a cook is under way, from its target being set until it is idle or ended, the core SHALL raise
+one probe-lost event once the probe has gone unheard for more than 60 seconds, counted from the
+latest of the first snapshot that reported the cook, the last time the probe was heard and the last
+time the link was found docked. It SHALL raise none while the link is docked: a probe in its charger
+is put away, not lost.
 
 #### Scenario: Probe unheard during cooking
 
@@ -74,6 +74,13 @@ it.
 - **WHEN** only snapshots without new readings arrive until T + 61 s
 - **THEN** a probe-lost event is raised at T + 61 s
 
+#### Scenario: Probe heard before the cook
+
+- **GIVEN** a probe last heard at time T, with no cook under way
+- **WHEN** a snapshot first reports a cook in the target set state at T + 300 s, and no new
+  reading arrives
+- **THEN** no probe-lost event is raised at T + 360 s, and one is raised at T + 361 s
+
 #### Scenario: Probe never heard
 
 - **GIVEN** a tracker started afresh that receives at time T a snapshot reporting a cook in the
@@ -87,6 +94,13 @@ it.
 - **WHEN** the link is docked from T + 1 s, and the tracker is called at T + 120 s
 - **THEN** no probe-lost event is raised
 
+#### Scenario: Probe taken out of its charger
+
+- **GIVEN** a cook in the cooking state whose probe is docked, the tracker last finding the link
+  docked at time D
+- **WHEN** the probe leaves its charger, and its new connection brings no reading
+- **THEN** no probe-lost event is raised at D + 60 s, and one is raised at D + 61 s
+
 #### Scenario: Probe out of reach without a cook
 
 - **GIVEN** the recording of the probe taken out of its charger's reach, in which no cook is
@@ -96,9 +110,10 @@ it.
 
 ### Requirement: Probe found
 
-After a probe-lost event, the first new readings from the probe SHALL raise one probe-found
-event, so that a client can withdraw its alert. A later loss of more than 60 seconds during the
-same cook SHALL raise a new probe-lost event.
+After a probe-lost event, the core SHALL raise one probe-found event at the first call that
+hears the probe again, finds the link docked, or finds the cook no longer under way, so that a
+client can withdraw its alert. A later loss of more than 60 seconds during a cook under way SHALL
+raise a new probe-lost event.
 
 #### Scenario: Probe heard again
 
@@ -106,6 +121,20 @@ same cook SHALL raise a new probe-lost event.
 - **WHEN** new readings arrive at T + 30 s
 - **THEN** one probe-found event is raised, and a probe-lost event again if the probe then goes
   unheard for more than 60 seconds
+
+#### Scenario: Probe docked after the loss
+
+- **GIVEN** a cook whose probe-lost event was raised at time T
+- **WHEN** the link is docked at T + 9 s, and the tracker is called then and later
+- **THEN** one probe-found event is raised at T + 9 s, and no other event after it
+
+#### Scenario: Cook ended during the loss
+
+- **GIVEN** a cook that started cooking, whose probe-lost event was raised at time T
+- **WHEN** a snapshot in the idle state arrives at T + 9 s, the probe still unheard, then a new
+  cook is first reported at T + 19 s
+- **THEN** the idle snapshot raises one probe-found event, then the cook-ended event, and the
+  new cook raises a probe-lost event at T + 80 s, 61 s after it was first reported
 
 ### Requirement: Cook ended
 
@@ -137,7 +166,7 @@ The cook-ended event SHALL carry the cook's target, whether the target was reach
 core temperature received from the start of cooking to the end, and the time to target as the
 probe counts it from the start of cooking. The time to target SHALL be given only when the
 tracker saw the cook go from cooking to target reached, since the probe's count goes on after the
-target.
+target; a cook taken back to cooking SHALL give the count at the last such change.
 
 #### Scenario: Recorded cook summary
 
@@ -145,6 +174,15 @@ target.
 - **WHEN** the cook-ended event is raised
 - **THEN** its summary gives a 65 °C target, reached, in 26 min 34 s, with a peak core of 69.8 °C,
   whereas the last core received is lower
+
+#### Scenario: Back to cooking after the target, then the end
+
+- **GIVEN** a cook that reached its target with the probe counting 1594 s, then went back to
+  cooking
+- **WHEN** it reaches its target again with the probe counting 1900 s, then a snapshot in the
+  idle state arrives
+- **THEN** the core gives no time to target while the cook is back to cooking, and the summary
+  gives the target reached in 1900 s
 
 #### Scenario: Cook stopped before the target
 
@@ -159,3 +197,15 @@ target.
   state
 - **WHEN** a snapshot in the idle state arrives
 - **THEN** the summary gives the target, reached, with no time to target
+
+### Requirement: Time to target under way
+
+The core SHALL give the time to target of the cook under way, once known, by the rule of the cook
+summary, so that a client shows it at the target: none before the tracker sees the cook go from
+cooking to target reached, and none while the cook is back to cooking.
+
+#### Scenario: Recorded time to target at the target
+
+- **GIVEN** the recorded cook, replayed on the test clock
+- **WHEN** the first snapshot in the target reached state is processed
+- **THEN** the core gives a time to target of 26 min 34 s, and gave none before it
