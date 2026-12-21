@@ -53,6 +53,13 @@
     <string name="reconnecting_text">Last reading %1$d s ago.</string>
     <string name="probe_lost_title">Probe lost</string>
     <string name="probe_lost_text">No signal for %1$s. Bring the phone closer to the charger; Rotisseur keeps trying.</string>
+    <string name="no_probe_title">No probe found</string>
+    <string name="no_probe_text">Check these, then try again:</string>
+    <string-array name="no_probe_checks">
+        <item>The probe is out of its charger.</item>
+        <item>The charger is within a few metres.</item>
+        <item>Bluetooth is on.</item>
+    </string-array>
     <string name="target_reached_title">Target reached: %1$s</string>
     <string name="target_reached_text">Take the dish out.</string>
 </resources>

@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import org.rotisseur.ui.theme.RotisseurDimensions
@@ -46,6 +47,12 @@ internal fun StateTone.color(): Color = when (this) {
 /** One piece of text in a style of the theme. */
 @Composable
 internal fun Text(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    BasicText(text, modifier, style.copy(color = color))
+}
+
+/** Text with spans or paragraphs of its own, such as a bulleted list, in a style of the theme. */
+@Composable
+internal fun Text(text: AnnotatedString, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     BasicText(text, modifier, style.copy(color = color))
 }
 

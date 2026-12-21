@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The probe is a Bluetooth Low Energy device, paired through the companion-device dialog. -->
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="true" />
+    <uses-feature
+        android:name="android.software.companion_device_setup"
+        android:required="true" />
+
+    <!-- Nearby devices. The scan never derives a location, so the app asks for none
+         (`probe-pairing` › Permissions without location). -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- An associated probe lets the app run in the background without a battery-optimisation
+         exemption to ask for (design.md, hypotheses to check on a phone). -->
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

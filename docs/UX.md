@@ -28,6 +28,10 @@ Each screen has an identifier (A1, C5, E3…) that the rest of this document ref
   probe", not "You denied the permission".
 - Buttons are verbs: "Pair a probe", "Try again", "Stop following". Sentence case everywhere;
   tile labels are set in capitals by their style, not in the strings.
+- Two actions that phones show the same way everywhere are an icon alone, on a row or a banner:
+  Forget, a broken link (`link-off`), and Try again, a circular arrow (`rotate-cw`). The icon is
+  read aloud with its verb, and the object when a screen holds several ("Forget Thermomix
+  Sensor"), and a long press shows the same words. A screen's main action keeps its words.
 - Temperatures in whole degrees Celsius: "65 °C", with a no-break space (U+00A0) before "°C".
   The same space joins a number and its unit: "28 min", "18 s".
 - Remaining time: "mm:ss" counting down, "h:mm:ss" from one hour. Durations: "N min" under one
@@ -51,10 +55,11 @@ flowchart TD
     first([First launch]) --> A1[A1 Welcome]
     later([Later launches]) --> B
     A1 --> A2[A2 Permissions]
-    A2 --> A3[A3 Searching]
-    A3 -->|probe found| A4[A4 System dialog]
+    A2 --> A3[A3 Nearby probes]
+    A3 -->|probe picked, Continue| A4[A4 System dialog]
     A3 -->|nothing in 30 s| D9[D9 Nothing found]
     D9 -->|Try again| A3
+    A4 -->|cancelled| A3
     A4 -->|approved| A5[A5 Paired]
     A5 -->|battery-optimised| A6[A6 Battery hint]
     A5 --> B[B Your probes]
@@ -70,25 +75,30 @@ the app as battery-optimised. The cook screen's own states are in [Cook states](
 ## First launch and pairing
 
 Requirements: `probe-pairing` (First-run wizard, Supported probes only, System pairing dialog,
-Saved probes).
+Saved probes, Permissions without location).
 
 The wizard runs on first launch, and again from "Pair a probe". It is full-screen, one decision
 per screen, with the main button at the bottom.
 
 | Screen | English | French |
 | --- | --- | --- |
-| A1 title | Pair your probe | Associez votre sonde |
-| A1 body | It takes about a minute. Rotisseur only reads your probe: it never changes its settings. | Cela prend environ une minute. Rotisseur lit votre sonde sans jamais modifier ses réglages. |
+| A1 title, first launch | Welcome to Rotisseur | Bienvenue dans Rotisseur |
+| A1 title, from "Pair a probe" | Pair your probe | Associez votre sonde |
+| A1 body | Rotisseur follows your cook through a wireless probe, connected to this phone over Bluetooth. It only reads the probe: it never changes its settings. | Rotisseur suit votre cuisson grâce à une sonde sans fil, reliée à ce téléphone en Bluetooth. Il lit la sonde sans jamais modifier ses réglages. |
+| A1 supported probes | "Supported probes", over the name of each probe type | « Sondes prises en charge », sur le nom de chaque type de sonde |
+| A1 steps heading | Pairing takes about a minute | L'association prend environ une minute |
 | A1 steps | Take the probe out of its charger / Keep the charger close to the phone / Approve the pairing when Android asks | Sortez la sonde de son chargeur / Gardez le chargeur près du téléphone / Acceptez l'association quand Android la demande |
 | A1 button | Start | Commencer |
 | A2 title | Two permissions | Deux autorisations |
 | A2 body | Rotisseur asks only for what a cook needs. | Rotisseur ne demande que ce qu'une cuisson exige. |
-| A2 nearby devices | To connect to the charger and follow the cook. | Pour se connecter au chargeur et suivre la cuisson. |
+| A2 nearby devices | To find the probe, connect to the charger and follow the cook. | Pour trouver la sonde, se connecter au chargeur et suivre la cuisson. |
 | A2 notifications | To show the cook on the lock screen and tell you when the target is reached. | Pour afficher la cuisson sur l'écran verrouillé et vous prévenir quand la cible est atteinte. |
 | A2 button | Continue | Continuer |
-| A3 title | Looking for your probe | Recherche de votre sonde |
-| A3 body | Android is searching. Keep the probe out of its charger. | Android cherche la sonde. Laissez-la hors de son chargeur. |
-| A3 caption | If nothing shows within 30 seconds, Rotisseur tells you what to check. | Si rien n'apparaît en 30 secondes, Rotisseur vous dit quoi vérifier. |
+| A3 title | Nearby probes | Sondes à proximité |
+| A3 body | Choose yours, then continue. | Choisissez la vôtre, puis continuez. |
+| A3 row | The type's name, over "Signal: Good" | Le nom du type, sur « Signal : bon » |
+| A3 caption, while empty | If nothing shows within 30 seconds, Rotisseur tells you what to check. | Si rien n'apparaît en 30 secondes, Rotisseur vous dit quoi vérifier. |
+| A3 button | Continue | Continuer |
 | A5 title | Probe paired | Sonde associée |
 | A5 body | You'll find it in your probes. Open it to follow a cook. | Vous la retrouverez dans vos sondes. Ouvrez-la pour suivre une cuisson. |
 | A5 button | Done | Terminé |
@@ -96,19 +106,36 @@ per screen, with the main button at the bottom.
 | A6 body | Android may pause Rotisseur to save battery, and the cook would stop updating. Allow it to run in the background. | Android peut mettre Rotisseur en pause pour économiser la batterie : la cuisson ne serait plus suivie. Autorisez-le à fonctionner en arrière-plan. |
 | A6 buttons | Allow / Not now | Autoriser / Plus tard |
 
-- **A2 Permissions.** Nearby devices (`BLUETOOTH_CONNECT`, Android 12 and later) and
-  notifications (`POST_NOTIFICATIONS`, Android 13 and later), asked one after the other from
-  this screen. A permission the phone grants without asking is not shown. Refusals lead to D2
-  and D3.
-- **A3 Searching.** The app sends its companion device request, built from the drivers'
-  discovery filters, and Android searches. The search is bounded: after 30 seconds without a
-  result, D9. No spinner that never ends.
-- **A4 System dialog.** Android's own dialog, which the app does not draw. It lists the name the
-  charger advertises ("TM Sensor"). After approval the probe is saved, without a bond.
+- **A1 Welcome.** On first launch the title welcomes the person; from "Pair a probe" it names
+  the task, and the rest of the screen is the same. The supported probes are the registered
+  drivers, each under its type's name, asked to the core and never listed in the app: a new
+  driver shows here without a change to the app. The body names Bluetooth before A2 asks for
+  Nearby devices, so the permission comes as no surprise.
+- **A2 Permissions.** Nearby devices (`BLUETOOTH_SCAN`, declared as never used for location, and
+  `BLUETOOTH_CONNECT`) and notifications (`POST_NOTIFICATIONS`, Android 13 and later), asked one
+  after the other from this screen. Rotisseur never asks for location. A permission the phone
+  grants without asking is not shown. Refusals lead to D2 and D3, and to D2b once Android no
+  longer asks. Checked on a phone running Android 17: Nearby devices comes as one prompt for
+  both permissions, then notifications as a second; the scan declared as never used for location
+  still finds the charger. Android's prompt still speaks of the devices' relative position,
+  which the app does not word.
+- **A3 Nearby probes.** Rotisseur scans with the drivers' discovery filters and lists each probe
+  under its type's name, a second one of the same type numbered as in [Voice](#voice). A linear
+  progress bar runs while it searches. The person picks a probe, which shows a check mark, and
+  Continue turns on. The search is bounded: after 30 seconds without a result, D9. No spinner
+  that never ends.
+- **A4 System dialog.** Android's own dialog, which the app does not draw, for the probe picked
+  in A3 alone. Android looks for that device again, then asks for confirmation under the name
+  the charger advertises ("TM Sensor"). After approval the probe is saved, without a bond;
+  cancelling returns to A3. Without a device profile, and none fits a probe, the dialog's text
+  is Android's default, which speaks of syncing information such as a caller's name.
 - **A5 Paired.** The type's name comes from the driver that claims the device, asked to the
   core, never from Android.
 - **A6 Battery hint.** Shown only when Android reports the app as battery-optimised (design,
-  risks). "Allow" opens the system request; "Not now" ends the wizard.
+  risks). Checked on a phone running Android 17, the association exempts the app (battery
+  "Unrestricted"), and the exemption stays after the probe is forgotten; A6 remains a safety
+  net for phones that behave otherwise. "Allow" opens the system request; "Not now" ends the
+  wizard.
 
 ## Your probes
 
@@ -122,6 +149,7 @@ Requirement: `probe-pairing` › Saved probes.
 | B2 row | Last seen 2 min ago | Vue il y a 2 min |
 | B3 row, cooking | Cooking · 52 °C, with "12:34 left" | Cuisson · 52 °C, avec « 12:34 restant » |
 | B3 row, older | Last seen yesterday 20:14 | Vue hier à 20:14 |
+| B row, Forget icon | Forget Thermomix Sensor, read aloud and on a long press | Oublier Thermomix Sensor, lu à voix haute et à l'appui long |
 | B4 title | Forget Thermomix Sensor? | Oublier Thermomix Sensor ? |
 | B4 body | Rotisseur stops following it and releases the Android pairing. You can pair it again later. | Rotisseur cesse de la suivre et libère l'association Android. Vous pourrez l'associer à nouveau. |
 | B4 buttons | Forget / Cancel | Oublier / Annuler |
@@ -129,8 +157,8 @@ Requirement: `probe-pairing` › Saved probes.
 - **B1** shows after the last probe is forgotten; on first launch the wizard shows instead.
 - **Rows** show the type and the last-seen time, or the cook under way with its remaining time.
   A tap opens the cook screen.
-- **B4 Forget** opens from the row's overflow menu, easier to find than a long press, as a
-  bottom sheet. Forgetting releases the system association.
+- **B4 Forget** opens from the Forget icon at the end of the row, easier to find than a long
+  press or an overflow menu, as a bottom sheet. Forgetting releases the system association.
 - **Settings** (gear) holds the app version and the open-source licences. The language follows
   the phone.
 
@@ -251,12 +279,11 @@ concern; full screens are kept for states that block everything.
 | D2 | Nearby devices refused | Rotisseur can't reach your probe / Allow Nearby devices so Rotisseur can connect to the charger. | Rotisseur ne peut pas joindre votre sonde / Autorisez « Appareils à proximité » pour que Rotisseur se connecte au chargeur. | Allow: asks again |
 | D2b | Refused for good | Android won't ask again. Allow it in the app settings: Permissions › Nearby devices › Allow | Android ne le demandera plus. Autorisez-le dans les réglages de l'app : Autorisations › Appareils à proximité › Autoriser | Open settings |
 | D3 | Notifications off, on the cook screen | Notifications are off / You won't be told when the target is reached. | Notifications désactivées / Vous ne serez pas prévenu quand la cible sera atteinte. | Turn on |
-| D4 | Location services off while pairing | Location is off / Android needs it to search for Bluetooth devices while pairing. Rotisseur doesn't use your location. | La localisation est désactivée / Android en a besoin pour chercher les appareils Bluetooth pendant l'association. Rotisseur n'utilise pas votre position. | Turn on |
 | D5 | Probe unheard, no probe-lost alert out (`cook-events` › Probe lost) | Waiting for the probe… / Last reading 18 s ago. | En attente de la sonde… / Dernière mesure il y a 18 s. | None: values dimmed, no alert |
 | D6 | Probe unheard, while alert E7 is out | Probe lost / No signal from the probe. Bring the phone closer to the charger; Rotisseur keeps trying. Last reading at 19:24 | Sonde perdue / Aucun signal de la sonde. Rapprochez le téléphone du chargeur ; Rotisseur réessaie. Dernière mesure à 19:24 | Keeps reconnecting; alert E7 |
 | D7 | Probe docked | Row: In its charger. Snackbar: Probe back in its charger: following ended. | Ligne : Dans son chargeur. Message : Sonde rangée dans son chargeur : suivi terminé. | None: following ends quietly |
-| D8 | Charger refuses the phone | The charger is busy / It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again, or follow your cooks through the Rotisseur gateway. | Le chargeur est occupé / Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l'un d'eux et réessayez, ou suivez vos cuissons par la passerelle Rotisseur. | Try again / About the gateway |
-| D9 | Nothing found in 30 s | No probe found / Check these, then try again: The probe is out of its charger. The charger is within a few metres. Bluetooth and location are on. | Aucune sonde trouvée / Vérifiez ces points, puis réessayez : La sonde est hors de son chargeur. Le chargeur est à quelques mètres. Bluetooth et localisation sont activés. | Try again / Cancel |
+| D8 | Charger refuses the phone | The charger is busy / It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again, or follow your cooks through the Rotisseur gateway. | Le chargeur est occupé / Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l'un d'eux et réessayez, ou suivez vos cuissons par la passerelle Rotisseur. | Try again, as an icon / About the gateway |
+| D9 | Nothing found in 30 s | No probe found / Check these, then try again: • The probe is out of its charger. • The charger is within a few metres. • Bluetooth is on. | Aucune sonde trouvée / Vérifiez ces points, puis réessayez : • La sonde est hors de son chargeur. • Le chargeur est à quelques mètres. • Le Bluetooth est activé. | Try again, as an icon / Cancel |
 
 - **D5 and D6** keep the last values on screen, dimmed to the muted colour, with the age of the
   last reading. The remaining time keeps counting (`cook-progress` › Countdown between
@@ -402,20 +429,27 @@ D5 and D6, and the time of "Ready around 19:42".
 - Radius 22 dp for cards, 20 dp for rows and tiles, 30 dp for the top of bottom sheets; buttons
   and chips are pills. Primary buttons are 54 dp tall.
 - Touch targets of at least 48 dp; screen margins of 20 dp.
-- Large text never breaks a word: tiles, buttons, a wide tile's value and a banner's action go
-  under their neighbour when they no longer fit beside it, and the top bar grows with its title.
-  A screenshot at 360 dp, 200 % and in French checks it.
+- Large text never breaks a word: tiles, buttons and a wide tile's value go under their
+  neighbour when they no longer fit beside it, and the top bar grows with its title. A screenshot
+  at 360 dp, 200 % and in French checks it.
+- A banner's text action sits under its text, at the end, so the text keeps the banner's width;
+  an icon action sits in the top corner, level with the title, and the text runs under it.
+- Things to check in a banner are a bulleted list, so a wrapped line does not read as a new
+  item.
+- Content is at most 600 dp wide, centred, so an unfolded phone or a tablet does not stretch
+  cards and lines across the screen. Screens are checked at 360 dp, the narrowest common phone
+  and about a folded phone's outer screen; at 411 dp; and at about 700 dp, an unfolded phone.
+  Comfort on one phone never sets a size for all.
 - Icons from [Lucide](https://github.com/lucide-icons/lucide) (ISC licence), 1.8 stroke.
 - Sora and Lucide enter the repository with the Compose theme (task 1.3), each with its licence
   and an entry in `NOTICE`.
 - Components are built on Compose Foundation from these tokens; Material components are used
-  only where the system expects them (dialogs, permission requests), restyled with the tokens.
+  only where the system expects them (dialogs, permission requests, an icon's tooltip), restyled
+  with the tokens.
 
 ## Open points
 
 | Point | Decided by |
 | --- | --- |
-| The system dialog lists the advertised name ("TM Sensor"), while `probe-pairing` lists devices under their type's name. Either the dialog stays the scan step, or an in-app list (A4-bis) shows the type's name first, which needs the Bluetooth scan permission | Task 2.2 |
-| Whether Location services must be on for the companion device search, per Android version (D4) | Task 2.2 |
-| Thresholds from the signal in dBm to Good, Fair, Weak, None | Task 3.1 |
+| Thresholds from the signal in dBm to Good, Fair, Weak, None: the scan's in A3, the driver's on the cook screen | Tasks 2.3 and 3.1 |
 | Colours of the Live Update chip and segment on each Android skin, and several Live Updates at once | Task 4.1 |

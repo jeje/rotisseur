@@ -43,4 +43,10 @@ object RotisseurDimensions {
 
     /** The size of an icon. */
     val icon = 24.dp
+
+    /**
+     * The widest a screen's content grows, centred, so that cards and lines stay readable on an
+     * unfolded phone or a tablet.
+     */
+    val contentMaxWidth = 600.dp
 }

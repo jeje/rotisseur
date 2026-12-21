@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.rotisseur.ui.R
@@ -30,6 +31,7 @@ import org.rotisseur.ui.icons.Bell
 import org.rotisseur.ui.icons.BluetoothOff
 import org.rotisseur.ui.icons.BluetoothSearching
 import org.rotisseur.ui.icons.CircleCheck
+import org.rotisseur.ui.icons.RotateCw
 import org.rotisseur.ui.icons.RotisseurIcons
 import org.rotisseur.ui.icons.SignalHigh
 import org.rotisseur.ui.icons.SignalLow
@@ -41,8 +43,8 @@ import org.rotisseur.ui.theme.RotisseurTheme
 
 /**
  * The theme's components in the states `docs/UX.md` gives them, with hand-written values, for
- * the screenshot tests: target reached (C6), reconnecting (D5), the banners, the chips, the
- * buttons and the signal levels.
+ * the screenshot tests: target reached (C6), reconnecting (D5), the banners, among them nothing
+ * found (D9) with its icon action and its list, the chips, the buttons and the signal levels.
  */
 @Composable
 internal fun ComponentSheet(modifier: Modifier = Modifier) {
@@ -148,6 +150,15 @@ private fun Banners() {
             StateTone.Warn,
             RotisseurIcons.Bell,
             action = stringResource(R.string.action_turn_on),
+        )
+        Banner(
+            stringResource(R.string.no_probe_title),
+            stringResource(R.string.no_probe_text),
+            StateTone.Warn,
+            RotisseurIcons.TriangleExclamationPoint,
+            items = stringArrayResource(R.array.no_probe_checks).toList(),
+            action = stringResource(R.string.action_try_again),
+            actionIcon = RotisseurIcons.RotateCw,
         )
         Banner(
             stringResource(R.string.probe_lost_title),

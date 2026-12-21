@@ -20,9 +20,41 @@ Bluetooth clients; with a Thermomix connected, one slot is left for the phone.
 
 ## Decisions
 
-- **Companion Device Manager** for association: the system dialog replaces location-based
-  Bluetooth permissions, and an associated device lets the app start its foreground service from
-  the background when the probe appears. No bonding.
+- **Pairing in two steps: the app's list, then the system dialog.** The app scans on its own,
+  with the drivers' discovery filters translated into scan filters: one filter per rule, its name
+  and its service required together, the filters combined by OR. It lists each device that the
+  core's `claimant()` recognises under its type's name, taken from `drivers()`. The person picks
+  one; the Companion Device Manager then receives that device's address alone, in a single device
+  filter with `setSingleDevice(true)`, and its dialog only confirms it. The system dialog shows
+  the name the device advertises and cannot tell two probes of the same type apart; the app's
+  list can. No bonding. An associated device lets the app start its foreground service from the
+  background when the probe appears.
+- **Background start.** The app declares `REQUEST_COMPANION_RUN_IN_BACKGROUND`, which Android may
+  grant with the association. The battery hint (A6 in `docs/UX.md`) stays, shown only when
+  Android still reports the app as battery-optimised.
+- **Permissions without location.** minSdk 31, so the Bluetooth scan takes `BLUETOOTH_SCAN`
+  declared with `neverForLocation`: no location permission, and Location services need not be
+  on. Android 10 and 11 required a location permission to scan, which is why they are left out.
+  The app also asks for `BLUETOOTH_CONNECT`, and `POST_NOTIFICATIONS` on Android 13 and later,
+  and declares `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_CONNECTED_DEVICE`. Once Android no
+  longer shows a request, after two refusals, the app leads the person to its system settings.
+- **Saved probes in DataStore.** A DataStore file in JSON, through kotlinx.serialization, is the
+  source of truth. An entry holds the driver key, the address, the address type, the association
+  identifier, and the last-seen time. The identifier is empty on Android 12, where associations
+  are known by address alone. Forgetting calls `disassociate`, then removes the entry. At start,
+  an entry without a matching system association is removed; when no entry remains, the wizard
+  shows again. The Companion Device Manager sits behind an interface, one implementation for
+  Android 12 (API 31 and 32) and one for API 33 and later.
+- **Module `android/pairing`.** A JVM module, built like `android/core` and tested on the JDK
+  against the host build of the core and the fixtures under `probes/`. It holds the translation
+  of discovery rules into scan filter specifications, the sorting of scan results by `claimant()`
+  and the numbering of a second probe of the same type, the saved-probe model and its DataStore
+  serializer (`datastore-core` has no Android dependency), the start-up clean-up against an
+  interface over the associations, and the permission route. The app keeps thin adapters over
+  Android: the Bluetooth scanner and `ScanFilter.Builder`, the Companion Device Manager, DataStore
+  on a file, the permission launchers. Their tests run on Robolectric at API 31 and at API 33 or
+  later, with the driver lookup injected so that they never load the core's native library.
+  `just android-check` gains `:pairing:test`.
 - **Foreground service of type `connectedDevice`** holds the GATT link during a cook, and stops
   when following ends.
 - **Live Update** through `Notification.ProgressStyle` with `setRequestPromotedOngoing(true)` and
@@ -52,7 +84,7 @@ Bluetooth clients; with a Thermomix connected, one slot is left for the phone.
   system typeface.
 - **Toolchain**, checked again when the stage starts: Gradle version catalog, Kotlin 2.5,
   Android Gradle Plugin 9.5, Compose BOM 2026.12, compileSdk 37.1 (which Compose 1.13 needs),
-  minSdk 29, targetSdk 37, Android lint with every warning an error and no baseline. The core is
+  minSdk 31, targetSdk 37, Android lint with every warning an error and no baseline. The core is
   built for one ABI for now, arm64-v8a, by cargo-ndk 4.1 against NDK r30.
 
 ## Risks / Trade-offs
@@ -62,3 +94,9 @@ Bluetooth clients; with a Thermomix connected, one slot is left for the phone.
 - [The charger's second slot is taken] → the slot explanation, and the gateway (stage 4).
 - [Promoted notifications differ between Android skins] → the classic notification carries the
   same content, and both are covered by screenshot tests.
+- Three hypotheses, checked on a physical phone with task 2.2, before the screens of task 2.3:
+  - [`neverForLocation` drops the charger from the scan results, as Android does for some
+    beacons] → the permissions decision is reopened.
+  - [`BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` come as two prompts rather than one, "Nearby
+    devices"] → A2 asks them from the same screen either way; only its text changes.
+  - [The association does not exempt the app from battery optimisation] → A6 shows, as planned.

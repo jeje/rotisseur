@@ -20,5 +20,6 @@ with the same edit, and list it here.
 
 Icons: battery-charging, battery-exclamation-point, battery-full, bell, bell-ring, bluetooth,
 bluetooth-off, bluetooth-searching, check, chevron-left, chevron-right, circle-check,
-ellipsis-vertical, flag, lock, map-pin-off, settings, shield-check, signal, signal-high,
-signal-low, signal-medium, signal-zero, thermometer, triangle-exclamation-point, wifi.
+ellipsis-vertical, flag, link-off, lock, map-pin-off, rotate-cw, settings, shield-check, signal,
+signal-high, signal-low, signal-medium, signal-zero, thermometer, triangle-exclamation-point,
+wifi.
