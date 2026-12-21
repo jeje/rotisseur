@@ -159,10 +159,8 @@ impl CookProgress {
     /// display keeps counting down.
     pub fn update(&mut self, status: &CookStatus, now: Timestamp) {
         let previous = self.status.replace(*status);
-        match status.state {
-            CookState::TargetReached => self.target_reached = true,
-            CookState::Resting | CookState::Ended | CookState::Unknown { .. } => {}
-            _ => self.target_reached = false,
+        if let Some(target_reached) = status.state.target_reached() {
+            self.target_reached = target_reached;
         }
         let estimate = match *status {
             CookStatus { state: CookState::Cooking, remaining_seconds: Some(estimate), .. } => {

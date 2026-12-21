@@ -133,6 +133,27 @@ pub enum CookState {
     },
 }
 
+impl CookState {
+    /// Whether this state says that the cook has reached its target, for a client that follows
+    /// the states one after the other and holds the answer the states before gave:
+    ///
+    /// - `Some(true)` for target reached;
+    /// - `Some(false)` for idle, target set and cooking: a new cook, or one taken back to cooking,
+    ///   has not reached its target yet;
+    /// - `None` for resting, ended and unknown, which keep the answer the states before gave: a
+    ///   cook that reached its target stays done through what follows it.
+    ///
+    /// The display shows a cook done and the alert fires on the same rule.
+    #[must_use]
+    pub const fn target_reached(self) -> Option<bool> {
+        match self {
+            Self::TargetReached => Some(true),
+            Self::Idle | Self::TargetSet | Self::Cooking => Some(false),
+            Self::Resting | Self::Ended | Self::Unknown { .. } => None,
+        }
+    }
+}
+
 /// The cook a probe follows, when the probe reports one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CookStatus {

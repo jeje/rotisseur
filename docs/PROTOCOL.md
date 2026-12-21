@@ -266,3 +266,15 @@ explained. Rotisseur does not use it until it is: open question 7 (§ 6) says wh
    still shows the target that `EstimatorCookSetup` keeps, and what ended the cook. The driver
    reports no target in the idle state, a choice to revisit: note the screen at that moment
    during the next recorded cook.
+9. Whether the probe or its charger signals a core far past the target. The maintainer has seen
+   the Thermomix show a red warning then; no recording shows it. The recorded cook went 4.8 °C
+   over its 65 °C target with no field that looks like a flag: in its `06` statuses only the
+   temperatures, bytes 8-9, the counters, the signal and the CRC change, bytes 6-7 stay at
+   `0x0814` (64.6 °C), and `EstimatorCookSetup` stays `06200800000000`. Bench test: leave the
+   probe in the food past the target until the warning shows, note the time and the core the
+   screen shows, and record every characteristic.
+10. Whether a target changed once `06` shows sends the cook back to `02`, then to `06` at the new
+    target. Rotisseur's alerts assume it does (`docs/UX.md`, E6), a hypothesis: no recording has
+    a target changed during a cook. Bench test, read-only: raise the target on the Thermomix once
+    `06` shows, for example from 65 °C to 70 °C, and record every characteristic until the new
+    target is reached.

@@ -1,9 +1,10 @@
 //! Rotisseur's shared core: the brand-free model, the driver contract, every driver, the cook
-//! progress rules and the link state. Clients use this crate; it is the only one that knows every
-//! driver.
+//! progress rules, the link state and the cook events. Clients use this crate; it is the only one
+//! that knows every driver.
 
 #![no_std]
 
+pub use rotisseur_cook_events as cook_events;
 pub use rotisseur_cook_progress as cook_progress;
 pub use rotisseur_driver as driver;
 pub use rotisseur_link as link;

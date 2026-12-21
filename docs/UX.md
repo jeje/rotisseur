@@ -218,15 +218,18 @@ The link has its own states, over any of these:
 stateDiagram-v2
     direction LR
     F: Following
-    D5: D5 Reconnecting
+    D5: D5 Probe unheard
     D6: D6 Probe lost, alert E7
     D7: D7 Docked
     [*] --> F
-    F --> D5: link lost
-    D5 --> F: link back
-    D5 --> D6: 60 s without a link
-    D6 --> F: link back, alert withdrawn
+    F --> D5: probe unheard
+    D5 --> F: probe heard
+    D5 --> D6: over 60 s, cook under way
+    D6 --> F: probe heard, alert withdrawn
+    D6 --> D5: cook over, alert withdrawn
     F --> D7: probe docked
+    D5 --> D7: probe docked
+    D6 --> D7: probe docked, alert withdrawn
     D7 --> [*]: following ends
 ```
 
@@ -237,8 +240,8 @@ stateDiagram-v2
 | C3 | Cooking, no estimate (estimating) | Cooking | "Estimating…" / "Cooking for 3 min", never a number |
 | C4 | Cooking, estimates settling (approximate) | Cooking | "about 15 min" / "Settling as the probe learns the cook", rounded to 5 and never below 5, no end time |
 | C5 | Cooking, estimates settled (precise) | Cooking | "12:34" / "Ready around 19:42", smoothed countdown |
-| C6 | Target reached (done) | Target reached, green | "Take the dish out" / "Reached in 28 min.", and "Got it" |
-| C7 | Cook ended | Cook ended | Summary tiles: time to target, final core; "Put the probe back in its charger." |
+| C6 | Target reached (done) | Target reached, green | "Take the dish out" / "Reached in 27 min.", and "Got it" |
+| C7 | Cook ended | Cook ended | Summary tiles: time to target, peak core; "Put the probe back in its charger." |
 
 | Text | English | French |
 | --- | --- | --- |
@@ -250,15 +253,20 @@ stateDiagram-v2
 | C3 | Estimating… / Cooking for N min | Estimation… / En cuisson depuis N min |
 | C4 | about N min / Settling as the probe learns the cook | environ N min / S'affine au fil de la cuisson |
 | C5 | Ready around 19:42 | Prêt vers 19:42 |
-| C6 | Take the dish out / Reached in 28 min. / Got it | Sortez le plat / Atteinte en 28 min. / C'est noté |
-| C7 | Time to target / Final core / Put the probe back in its charger. / Done | Jusqu'à la cible / Cœur final / Remettez la sonde dans son chargeur. / Terminé |
+| C6 | Take the dish out / Reached in 27 min. / Got it | Sortez le plat / Atteinte en 27 min. / C'est noté |
+| C7 | Time to target / Peak core / Put the probe back in its charger. / Done | Jusqu'à la cible / Cœur max / Remettez la sonde dans son chargeur. / Terminé |
 | Signal | Good / Fair / Weak / None | Bon / Moyen / Faible / Aucun |
 | Button | Stop following | Arrêter le suivi |
 
 - **C6** stays "done" through resting and the states that follow, until the cook is idle
   (`cook-progress` › Target reached). "Got it" acknowledges the alert; it does not end
-  following.
-- **C7** shows the same summary as the notification that replaces the ongoing one (E8).
+  following. "Reached in N min." gives the time to target the core holds for the cook under way
+  (`CookEvents::time_to_target_seconds`), to the nearest minute: 1594 s reads 27 min. Without
+  one, as for a cook followed from the target on, the line is left out.
+- **C7** shows the same summary as the notification that replaces the ongoing one (E8). The peak
+  core is the highest core reading from the start of cooking (`cook-events` › Cook summary): once
+  the probe is out of the food, the last reading tells little. A summary without a time to target
+  leaves that tile out.
 
 ## Empty and error states
 
@@ -271,8 +279,8 @@ concern; full screens are kept for states that block everything.
 | D2 | Nearby devices refused | Rotisseur can't reach your probe / Allow Nearby devices so Rotisseur can connect to the charger. | Rotisseur ne peut pas joindre votre sonde / Autorisez « Appareils à proximité » pour que Rotisseur se connecte au chargeur. | Allow: asks again |
 | D2b | Refused for good | Android won't ask again. Allow it in the app settings: Permissions › Nearby devices › Allow | Android ne le demandera plus. Autorisez-le dans les réglages de l'app : Autorisations › Appareils à proximité › Autoriser | Open settings |
 | D3 | Notifications off, on the cook screen | Notifications are off / You won't be told when the target is reached. | Notifications désactivées / Vous ne serez pas prévenu quand la cible sera atteinte. | Turn on |
-| D5 | Link lost, under 60 s | Reconnecting… / Last reading 18 s ago. | Reconnexion… / Dernière mesure il y a 18 s. | None: values dimmed, no alert |
-| D6 | Link lost, over 60 s | Probe lost / No signal for 1 min. Bring the phone closer to the charger; Rotisseur keeps trying. Last reading at 19:24 | Sonde perdue / Aucun signal depuis 1 min. Rapprochez le téléphone du chargeur ; Rotisseur réessaie. Dernière mesure à 19:24 | Keeps reconnecting; alert E7 |
+| D5 | Probe unheard, no probe-lost alert out (`cook-events` › Probe lost) | Waiting for the probe… / Last reading 18 s ago. | En attente de la sonde… / Dernière mesure il y a 18 s. | None: values dimmed, no alert |
+| D6 | Probe unheard, while alert E7 is out | Probe lost / No signal from the probe. Bring the phone closer to the charger; Rotisseur keeps trying. Last reading at 19:24 | Sonde perdue / Aucun signal de la sonde. Rapprochez le téléphone du chargeur ; Rotisseur réessaie. Dernière mesure à 19:24 | Keeps reconnecting; alert E7 |
 | D7 | Probe docked | Row: In its charger. Snackbar: Probe back in its charger: following ended. | Ligne : Dans son chargeur. Message : Sonde rangée dans son chargeur : suivi terminé. | None: following ends quietly |
 | D8 | Charger refuses the phone | The charger is busy / It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again, or follow your cooks through the Rotisseur gateway. | Le chargeur est occupé / Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l'un d'eux et réessayez, ou suivez vos cuissons par la passerelle Rotisseur. | Try again, as an icon / About the gateway |
 | D9 | Nothing found in 30 s | No probe found / Check these, then try again: • The probe is out of its charger. • The charger is within a few metres. • Bluetooth is on. | Aucune sonde trouvée / Vérifiez ces points, puis réessayez : • La sonde est hors de son chargeur. • Le chargeur est à quelques mètres. • Le Bluetooth est activé. | Try again, as an icon / Cancel |
@@ -280,14 +288,15 @@ concern; full screens are kept for states that block everything.
 - **D5 and D6** keep the last values on screen, dimmed to the muted colour, with the age of the
   last reading. The remaining time keeps counting (`cook-progress` › Countdown between
   estimates).
-- **D7** never raises the probe-lost alert (`cook-alerts` › Probe docked) and removes the
-  notification (`cook-following` › Docking ends following).
+- **D7** never raises the probe-lost alert and withdraws one that is out (`cook-events` › Probe
+  docked, Probe docked after the loss), and removes the notification (`cook-following` › Docking
+  ends following).
 - **D8** is the slot explanation of `cook-following` › Charger slots explained. "Slot" stays an
   internal word; the person reads "places".
 
 ## Notifications and alerts
 
-Requirements: `cook-notification`, `cook-alerts`.
+Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 
 ### Channels
 
@@ -332,14 +341,23 @@ Requirements: `cook-notification`, `cook-alerts`.
 | Alert | Title | Text | Action |
 | --- | --- | --- | --- |
 | E6 Target reached | Target reached: 65 °C / Cible atteinte : 65 °C | Take the dish out. / Sortez le plat. | Got it / C'est noté |
-| E7 Probe lost | Probe lost / Sonde perdue | No signal for 1 min. Bring the phone closer to the charger. / Aucun signal depuis 1 min. Rapprochez le téléphone du chargeur. | Open / Ouvrir |
-| E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 28 min · final core 66 °C / 65 °C atteints en 28 min · cœur final 66 °C | Tap opens the cook screen |
+| E7 Probe lost | Probe lost / Sonde perdue | No signal from the probe. Bring the phone closer to the charger. / Aucun signal de la sonde. Rapprochez le téléphone du chargeur. | Open / Ouvrir |
+| E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 27 min · peak core 70 °C / 65 °C atteints en 27 min · cœur max 70 °C | Tap opens the cook screen |
+| E8, reached with no time to target | Cook ended / Cuisson terminée | 65 °C reached · peak core 70 °C / 65 °C atteints · cœur max 70 °C | Tap opens the cook screen |
+| E8, stopped before the target | Cook ended / Cuisson terminée | Stopped before 65 °C · peak core 52 °C / Arrêtée avant 65 °C · cœur max 52 °C | Tap opens the cook screen |
 
-- **E6** rings and vibrates until "Got it", once per cook. It is a heads-up notification on the
-  alert channel, separate from the ongoing one.
-- **E7** fires after more than 60 seconds without a link during a cook, never when the probe is
-  docked. Rotisseur keeps reconnecting; when it succeeds, the alert is withdrawn.
-- **E8** replaces the ongoing notification when the cook ends, and can be swiped away.
+- **E6** rings and vibrates until "Got it", once each time the cook reaches its target. A target
+  raised from 65 °C to 70 °C once reached would ring again at 70 °C if the cook goes back to
+  cooking first: a hypothesis, no recording shows it yet (`docs/PROTOCOL.md` § 6, question 10).
+  It is a heads-up notification on the alert channel, separate from the ongoing one.
+- **E7** fires once the probe has gone unheard for more than 60 seconds during a cook under way,
+  whether the link is lost or silent on an open connection, never when the probe is docked.
+  Rotisseur keeps reconnecting; the alert is withdrawn once the probe is heard again, docked, or
+  its cook is over (`cook-events` › Probe found).
+- **E8** replaces the ongoing notification when the cook ends, and can be swiped away. Its
+  example is the recorded cook: 65 °C reached in 26 min 34 s, shown to the nearest minute as
+  27 min, a core peaking at 69.8 °C. A cook taken back to cooking after its target gives the time
+  to the last target it reached; a cook followed from the target on gives none.
 
 ## Theme
 

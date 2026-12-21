@@ -13,8 +13,10 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Channel | One temperature of a probe, by kind: core, ambient, food or oven air, in °C, with the time it was received |
 | Charger | The probe's base. It charges the probe and relays its readings over Bluetooth. Rotisseur connects to the charger, never to the probe |
 | Client | A device connected to the charger: a Thermomix, a phone, a gateway |
-| Cook | From the target being set to the cook being reset |
+| Cook | From the target being set to the cook being reset: under way until it is idle or ended, and once ended, over until it is idle, set or cooking again. It has started cooking once it is seen cooking, at its target or resting |
+| Cook event | A moment of a cook that calls for attention: target reached, probe lost, probe found, or cook ended. Decided once in the core, from the snapshots, the link and the time; each client only decides how to alert. `CookEvent` in the core |
 | Cook state | Idle, target set, cooking, target reached, resting, ended, or unknown |
+| Cook summary | What a cook came to, carried by the cook-ended event: its target, whether it was reached, the time to target and the peak core. `CookSummary` in the core |
 | Core | Temperature of the probe's internal sensor, inside the food |
 | Direct mode | The app connects to the charger over Bluetooth and decodes frames itself |
 | Docked | The probe is back in its charger. The charger then closes the link, about 5.5 s later |
@@ -31,8 +33,11 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost or docked. Computed in the core from the times the client gives. `LinkState` in the core |
 | Lost | The link state once a connection has ended without the probe reported docked, until the probe is heard again, is reported docked, or a new connection turns silent |
 | Passive scan | A scan that only listens, and so receives advertising packets alone. The ESPHome Bluetooth proxies measured scan this way: Home Assistant sets a proxy's scan mode, and so the gateway's on a board shared with a proxy |
+| Peak core | The highest core reading of a cook, from the start of cooking to its end. Shown instead of the last one, which tells little once the probe is out of the food |
 | Precise display | Minutes and seconds, counting down and smoothing small corrections, once estimates have settled |
 | Probe | The thermometer in the food |
+| Probe found | After a probe-lost event, the cook event once the probe is heard again, docked, or its cook is over, so that clients withdraw their alert |
+| Probe lost | The cook event once the probe has gone unheard for more than 60 s during a cook under way, counted at the earliest from the first snapshot that reported the cook and from the last time the link was found docked, not docked. Not the lost link state: out of reach, the connection stays open and the link turns silent |
 | Remaining time | What clients show of a cook: estimating, approximate display, precise display, done, or nothing. `RemainingTime` in the core |
 | Saved probe | A probe a client has paired with and keeps: its driver key, its address and its address type |
 | Scan response | A second packet a probe sends only to an active scanner that asks for it. Android and macOS merge it with the advertising packet |
@@ -46,3 +51,4 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Spike | A short, time-boxed experiment that answers a technical question. Its output is a decision; its code is thrown away |
 | Target | The core temperature at which the cook is done, set on the Thermomix |
 | Thermomix | The kitchen appliance that sets up and drives a Sensor cook |
+| Time to target | The probe's elapsed cooking time when the cook reached its target, the last time it did. Known only when the change from cooking to target reached was seen, since the count goes on after the target |
