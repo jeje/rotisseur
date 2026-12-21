@@ -8,7 +8,7 @@ plugins {
 
 // One ABI for now: 64-bit ARM.
 val abi = "arm64-v8a"
-val minimumSdk = 29
+val minimumSdk = 31
 val coreDir: Directory = rootProject.layout.projectDirectory.dir("../core")
 val coreJniLibsDir: Provider<Directory> = layout.buildDirectory.dir("generated/core/jniLibs")
 
@@ -63,6 +63,13 @@ android {
         disable += "ChromeOsAbiSupport"
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric reads the merged manifest and the app's resources.
+            isIncludeAndroidResources = true
+        }
+    }
+
     sourceSets {
         getByName("main").jniLibs.directories.apply {
             clear()
@@ -99,10 +106,19 @@ tasks.named("preBuild") {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":pairing"))
     implementation(project(":ui"))
     // The Android archive of JNA, which holds its native part: the core's bindings load through it.
     implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.compose.material3)
+    implementation(libs.datastore)
+
+    // The system's adapters, on Robolectric's Android: they never load the core's native library.
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
 }

@@ -15,10 +15,18 @@
 
 Starts once `add-pairing-contract` is archived.
 
-- [ ] 2.1 Translate the drivers' discovery filters into the companion device request — verify:
-  test for the `probe-pairing` scenario "System filter from the discovery filters"
-- [ ] 2.2 First-run wizard, filtered scan, companion-device association, saved probes under their
-  driver key, address and address type — verify: tests for every other `probe-pairing` scenario
+- [x] 2.1 Module `android/pairing` on the JDK, and the drivers' discovery filters translated into
+  the app's scan filters — verify: test for the `probe-pairing` scenario "Scan filters from the
+  discovery filters"
+- [x] 2.2 Pairing without screens, behind a temporary "Pair a probe" button: minSdk 31, permissions
+  without location, filtered scan, companion-device association for the picked device on API
+  31-32 and 33 and later, saved probes in DataStore, forgetting, start-up clean-up — verify: tests
+  for every `probe-pairing` scenario but the two of "First-run wizard", and the three
+  hypotheses of `design.md` checked on a physical phone, their outcome recorded in `docs/UX.md`
+- [ ] 2.3 Wizard, list of saved probes and their error states (A, B and D in `docs/UX.md`),
+  navigation and view models, in English and French — verify: tests for the `probe-pairing`
+  scenarios "Supported probes on the welcome screen" and "First launch with a charger nearby",
+  and screenshot tests of each screen in both themes and both languages
 
 ## 3. Following a cook
 

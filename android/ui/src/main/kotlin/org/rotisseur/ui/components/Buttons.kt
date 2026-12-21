@@ -7,6 +7,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +55,12 @@ fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
     )
 }
 
-/** An icon alone, on a 48 dp touch target, such as the top bar's back arrow. */
+/**
+ * An icon alone, on a 48 dp touch target, such as the top bar's back arrow. A long press shows
+ * [contentDescription] in a tooltip, for those who do not recognise the icon. Material's tooltip
+ * is still experimental; the opt-in stays on this one component.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IconButton(
     icon: ImageVector,
@@ -58,14 +69,29 @@ fun IconButton(
     modifier: Modifier = Modifier,
     tint: Color = RotisseurTheme.colors.text,
 ) {
-    Box(
-        modifier
-            .size(RotisseurDimensions.touchTarget)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription, tint = tint)
+    val colors = RotisseurTheme.colors
+    // TooltipBox hands its modifier to an inner box, where a Row's align or weight is lost.
+    Box(modifier) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+            tooltip = {
+                // Not read aloud: the button already carries the same words.
+                PlainTooltip(containerColor = colors.text, contentColor = colors.bg) {
+                    Text(contentDescription, RotisseurTheme.typography.caption, colors.bg)
+                }
+            },
+            state = rememberTooltipState(),
+        ) {
+            Box(
+                Modifier
+                    .size(RotisseurDimensions.touchTarget)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription, tint = tint)
+            }
+        }
     }
 }
 
