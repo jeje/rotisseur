@@ -5,14 +5,12 @@
 //! probe that requires a write brings it into the contract, with the section of its protocol
 //! document that describes it.
 
-#![no_std]
-
 mod discovery;
 
+use crate::model::{Capabilities, Snapshot, Timestamp};
 pub use discovery::{
     Advertisement, DiscoveryCondition, DiscoveryFilter, DiscoveryRule, ManufacturerData,
 };
-use rotisseur_model::{Capabilities, Snapshot, Timestamp};
 
 /// A Bluetooth UUID, from the `uuid` crate that Bluetooth libraries share. Constants are written
 /// with [`uuid!`], which checks them at compile time.

@@ -6,17 +6,13 @@
 
 pub mod listing;
 
-pub use rotisseur_cook_events as cook_events;
-pub use rotisseur_cook_progress as cook_progress;
-pub use rotisseur_driver as driver;
-pub use rotisseur_link as link;
-pub use rotisseur_model as model;
+pub use rotisseur_domain::{cook_events, cook_progress, driver, link, model};
 pub use rotisseur_thermomix_sensor as thermomix_sensor;
 
-use rotisseur_driver::{
+use rotisseur_domain::driver::{
     Advertisement, Disconnection, DiscoveryFilter, Driver, FrameError, GattOperation, Session, Uuid,
 };
-use rotisseur_model::{Capabilities, Snapshot, Timestamp};
+use rotisseur_domain::model::{Capabilities, Snapshot, Timestamp};
 use rotisseur_thermomix_sensor::{ThermomixSensor, ThermomixSensorSession};
 
 /// Every supported probe type, behind one type: clients scan, connect and decode without naming a

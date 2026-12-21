@@ -16,8 +16,8 @@
 
 use std::collections::BTreeMap;
 
-use rotisseur_driver::{Disconnection, Driver, FrameError, GattOperation, Session};
-use rotisseur_model::{Capability, ChannelKind, CookState, CookStatus, Snapshot};
+use rotisseur_domain::driver::{Disconnection, Driver, FrameError, GattOperation, Session};
+use rotisseur_domain::model::{Capability, ChannelKind, CookState, CookStatus, Snapshot};
 use rotisseur_testkit::{
     Event, Frame, OUT_OF_REACH, Scan, at_seconds, expected_frames, frames, hex, recording,
     with_advertisement,

@@ -9,7 +9,7 @@
 
 use core::fmt::{self, Display, Formatter, Write};
 
-use rotisseur_driver::Driver;
+use rotisseur_domain::driver::Driver;
 
 use crate::DRIVERS;
 

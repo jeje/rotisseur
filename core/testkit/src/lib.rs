@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rotisseur_driver::{Advertisement, ManufacturerData, Uuid};
-use rotisseur_model::Timestamp;
+use rotisseur_domain::driver::{Advertisement, ManufacturerData, Uuid};
+use rotisseur_domain::model::Timestamp;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 

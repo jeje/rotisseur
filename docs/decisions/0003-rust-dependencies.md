@@ -31,7 +31,7 @@ Rejected:
 
 ## Consequences
 
-- `rotisseur-driver` re-exports `Uuid` and `uuid!`, so a driver names the type of the contract
+- `rotisseur-domain` re-exports `Uuid` and `uuid!`, so a driver names the type of the contract
   without depending on `uuid` itself.
 - The bindings carry a `Uuid` as its 16 bytes or its text: a UniFFI custom type at stage 3, a
   byte array in the C header at stage 4.

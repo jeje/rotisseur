@@ -1,7 +1,7 @@
 //! Whether each cook state says that the cook has reached its target: the rule the cook progress
 //! and the cook events share.
 
-use rotisseur_model::CookState;
+use rotisseur_domain::model::CookState;
 
 #[test]
 fn every_state_sets_keeps_or_clears_the_target_reached() {

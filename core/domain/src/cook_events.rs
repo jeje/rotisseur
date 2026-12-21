@@ -24,10 +24,8 @@
 //! client gives, never on a clock of their own. Those come from a monotonic clock (see
 //! [`Timestamp`]).
 
-#![no_std]
-
-use rotisseur_link::{LinkState, LinkTracker};
-use rotisseur_model::{ChannelKind, CookState, CookStatus, Snapshot, Timestamp};
+use crate::link::{LinkState, LinkTracker};
+use crate::model::{ChannelKind, CookState, CookStatus, Snapshot, Timestamp};
 
 /// How long the probe may go unheard during a cook before the probe-lost event, in milliseconds:
 /// how long a person can be left unaware, the same for every probe.

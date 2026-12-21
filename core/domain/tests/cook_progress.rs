@@ -7,9 +7,9 @@
     reason = "test code: a failure stops the test, which is how a test fails"
 )]
 
-use rotisseur_cook_progress::{CookProgress, RemainingTime};
-use rotisseur_driver::{Driver, Session};
-use rotisseur_model::{CookState, CookStatus, Timestamp};
+use rotisseur_domain::cook_progress::{CookProgress, RemainingTime};
+use rotisseur_domain::driver::{Driver, Session};
+use rotisseur_domain::model::{CookState, CookStatus, Timestamp};
 use rotisseur_testkit::{Event, at_seconds, recording};
 use rotisseur_thermomix_sensor::{ThermomixSensor, characteristic};
 

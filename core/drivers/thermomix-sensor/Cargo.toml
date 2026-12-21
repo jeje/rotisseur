@@ -9,8 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-rotisseur-model.workspace = true
-rotisseur-driver.workspace = true
+rotisseur-domain.workspace = true
 crc.workspace = true
 
 [dev-dependencies]
