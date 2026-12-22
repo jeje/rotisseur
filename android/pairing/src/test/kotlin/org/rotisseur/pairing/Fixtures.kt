@@ -1,4 +1,4 @@
-// The probe fixtures as the app's scan sees them, and made-up addresses.
+// The probe fixtures as the app's scan sees them, made-up addresses, and the system's associations.
 package org.rotisseur.pairing
 
 import java.io.File
@@ -58,3 +58,22 @@ const val THERMOMIX = "thermomix-sensor"
 
 /** A made-up address, from the range RFC 7042 reserves for documentation. */
 fun madeUpAddress(n: Int): String = "00:00:5E:00:53:%02X".format(n)
+
+/** The system's associations, in memory. */
+class FakeAssociations(vararg associations: Association) : Associations {
+    private val associations = associations.toMutableList()
+    val released = mutableListOf<Association>()
+
+    override suspend fun current(): List<Association> = associations.toList()
+
+    override suspend fun release(association: Association) {
+        released += association
+        associations.remove(association)
+    }
+
+    fun add(association: Association) {
+        associations += association
+    }
+
+    fun removeAll() = associations.clear()
+}

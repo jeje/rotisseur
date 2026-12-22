@@ -75,4 +75,13 @@ class ProbeScanTest {
         val expected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) AddressType.RANDOM else null
         assertEquals(expected, sighting.addressType)
     }
+
+    // `probe-pairing` › Scan list, "Signal not measured": Android's 127 reaches the core as it is.
+    @Test
+    fun `a signal Android could not measure goes on as reported`() {
+        val device = adapter.randomAddressDevice(madeUpAddress(4))
+        val packet = advertisingPacket(name = "Probe")
+
+        assertEquals(127, scanResult(device, packet, rssi = 127).toSighting().rssi)
+    }
 }

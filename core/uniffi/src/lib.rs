@@ -16,7 +16,8 @@ pub use discovery::{
 };
 pub use drivers::{Capability, CharacteristicId, DriverInfo, GattOperation, drivers};
 pub use listing::{
-    Presence, ScanSignalLevel, address_key, presence, probe_labels, scan_signal_level,
+    Presence, ScanSignalLevel, address_key, measured_rssi, presence, probe_labels,
+    scan_signal_level,
 };
 use rotisseur_core::driver::Uuid;
 pub use session::{BindingError, Disconnection, FrameError, ProbeSession};

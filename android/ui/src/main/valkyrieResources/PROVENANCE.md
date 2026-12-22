@@ -1,6 +1,6 @@
 # Icon provenance
 
-These SVG files are icons from [Lucide](https://github.com/lucide-icons/lucide), release 1.94.0
+The SVG files here are icons from [Lucide](https://github.com/lucide-icons/lucide), release 1.94.0
 (tag commit `4efd7845f98665cbc764c055fa90f3ac526ffc90`), taken from the release's
 `lucide-icons-1.94.0.zip` (SHA-256
 `2a80d8b60eb70fb62990c8fe4d36252b793df57ebf7a22da5516aba4ea057c05`). Their licence is in
@@ -23,3 +23,15 @@ bluetooth-off, bluetooth-searching, check, chevron-left, chevron-right, circle-c
 ellipsis-vertical, flag, link-off, lock, map-pin-off, rotate-cw, settings, shield-check, signal,
 signal-high, signal-low, signal-medium, signal-zero, thermometer, triangle-exclamation-point,
 wifi.
+
+## Probe illustrations
+
+`probe-thermomix-sensor.svg` and `probe-generic.svg` are not Lucide's: they are original line
+drawings made for Rotisseur, in Lucide's style (24 px grid, 1.8 stroke, round caps and joins), with
+no logo, brand or generated image. Each driver key has one, and a key without one gets the generic
+probe; `probeIllustration` in `org.rotisseur.ui.wizard` maps the keys. They come under the
+repository's licence.
+
+Illustrations: probe-generic (the same slanted probe, with its signal), probe-thermomix-sensor (its
+upright charger, with the probe slanted beside it). Both draw the probe alike: a filled handle on
+a needle, at the same slant.

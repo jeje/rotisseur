@@ -27,11 +27,22 @@ import androidx.compose.ui.unit.dp
 import org.rotisseur.ui.theme.RotisseurDimensions
 import org.rotisseur.ui.theme.RotisseurTheme
 
-/** The screen's main action: a pill in the accent colour, 54 dp tall. Its text is a verb. */
+/**
+ * The screen's main action: a pill in the accent colour, 54 dp tall. Its text is a verb. Disabled,
+ * it stays in place in the tile colour, its text faint, and is read aloud as dimmed.
+ */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = RotisseurTheme.colors
-    PillButton(text, onClick, modifier, colors.accent, colors.onAccent, RotisseurDimensions.buttonHeight)
+    PillButton(
+        text,
+        onClick,
+        modifier,
+        if (enabled) colors.accent else colors.tile,
+        if (enabled) colors.onAccent else colors.faint,
+        RotisseurDimensions.buttonHeight,
+        enabled = enabled,
+    )
 }
 
 /** A second action next to a [PrimaryButton]: a pill in the tile colour, 54 dp tall. */
@@ -104,13 +115,14 @@ private fun PillButton(
     content: Color,
     height: Dp,
     style: TextStyle = RotisseurTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
+    enabled: Boolean = true,
 ) {
     Box(
         modifier
             .heightIn(min = height)
             .clip(RotisseurTheme.shapes.pill)
             .background(container)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
     ) {

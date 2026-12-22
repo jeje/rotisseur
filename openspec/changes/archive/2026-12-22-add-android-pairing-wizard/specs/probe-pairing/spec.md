@@ -55,6 +55,13 @@ continue from the start, disabled until a probe is picked.
 - **WHEN** the scan list shows
 - **THEN** the probe is listed with a good signal
 
+#### Scenario: Signal not measured
+
+- **GIVEN** the recorded advertisement of a supported probe, received with the signal reported as
+  127 dBm, the Bluetooth Core's "not available"
+- **WHEN** the scan list shows
+- **THEN** the probe is listed without a signal level
+
 #### Scenario: Nothing picked yet
 
 - **GIVEN** probes listed in the scan step, none picked

@@ -16,13 +16,9 @@ val NEARBY_DEVICES: List<String> = listOf(
     Manifest.permission.BLUETOOTH_CONNECT,
 )
 
-/** What the wizard asks for at once: Nearby devices, and notifications from API 33 on. */
-val PAIRING_PERMISSIONS: List<String> =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        NEARBY_DEVICES + Manifest.permission.POST_NOTIFICATIONS
-    } else {
-        NEARBY_DEVICES
-    }
+/** Notifications, a permission from API 33 on; null below, where Android grants them unasked. */
+val NOTIFICATIONS: String? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.POST_NOTIFICATIONS else null
 
 /** Whether the app holds [permission]. */
 fun Context.holds(permission: String): Boolean =

@@ -10,32 +10,4 @@
     <string name="forget_text">Rotisseur cesse de la suivre et libère l\'association Android. Vous pourrez l\'associer à nouveau.</string>
     <string name="action_forget">Oublier</string>
     <string name="cd_forget">Oublier %1$s</string>
-
-    <!-- Autorisations (A2). -->
-    <string name="permissions_title">Deux autorisations</string>
-    <string name="permissions_text">Rotisseur ne demande que ce qu\'une cuisson exige.</string>
-    <string name="permission_nearby_devices">Appareils à proximité</string>
-    <string name="permission_nearby_devices_text">Pour trouver la sonde, se connecter au chargeur et suivre la cuisson.</string>
-    <string name="permission_notifications">Notifications</string>
-    <string name="permission_notifications_text">Pour afficher la cuisson sur l\'écran verrouillé et vous prévenir quand la cible est atteinte.</string>
-    <string name="action_continue">Continuer</string>
-
-    <!-- Sondes à proximité (A3) et sonde associée (A5). -->
-    <string name="nearby_title">Sondes à proximité</string>
-    <string name="nearby_text">Choisissez la vôtre, puis continuez.</string>
-    <plurals name="nearby_caption">
-        <item quantity="one">Si rien n\'apparaît en %d seconde, Rotisseur vous dit quoi vérifier.</item>
-        <item quantity="many">Si rien n\'apparaît en %d secondes, Rotisseur vous dit quoi vérifier.</item>
-        <item quantity="other">Si rien n\'apparaît en %d secondes, Rotisseur vous dit quoi vérifier.</item>
-    </plurals>
-    <string name="paired_title">Sonde associée</string>
-    <string name="paired_text">Vous la retrouverez dans vos sondes. Ouvrez-la pour suivre une cuisson.</string>
-    <string name="action_done">Terminé</string>
-
-    <!-- Erreurs (D2, D2b, D9). -->
-    <string name="nearby_refused_title">Rotisseur ne peut pas joindre votre sonde</string>
-    <string name="nearby_refused_text">Autorisez « Appareils à proximité » pour que Rotisseur se connecte au chargeur.</string>
-    <string name="nearby_refused_for_good_text">Android ne le demandera plus. Autorisez-le dans les réglages de l\'app : Autorisations › Appareils à proximité › Autoriser</string>
-    <string name="action_allow">Autoriser</string>
-    <string name="action_open_settings">Ouvrir les réglages</string>
 </resources>

@@ -46,7 +46,8 @@ fun androidScanFilters(specs: List<ScanFilterSpec>): List<ScanFilter> = specs.ma
 
 /**
  * This scan result as a sighting. Android merges a scan response into the advertising packet, so
- * the name and the data of both reach the core together.
+ * the name and the data of both reach the core together. The signal goes on as Android reports
+ * it, 127 when the controller did not measure it: the core judges it with the rest.
  */
 fun ScanResult.toSighting(): ScanSighting {
     val record = scanRecord
@@ -78,7 +79,7 @@ private fun BluetoothDevice.addressTypeOrNull(): AddressType? {
 }
 
 /** Android's clock that keeps counting in deep sleep, the one its limit on scans reads. */
-private object ElapsedRealtime : AbstractLongTimeSource(DurationUnit.NANOSECONDS) {
+object ElapsedRealtime : AbstractLongTimeSource(DurationUnit.NANOSECONDS) {
     override fun read(): Long = SystemClock.elapsedRealtimeNanos()
 }
 

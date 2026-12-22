@@ -14,7 +14,7 @@ family (stage 4).
 
 ```mermaid
 flowchart BT
-  domain["rotisseur-domain<br/>model, driver contract, link state,<br/>cook progress, cook events"]
+  domain["rotisseur-domain<br/>model, driver contract, link state,<br/>signal, cook progress, cook events"]
   thermomix["rotisseur-thermomix-sensor<br/>a driver"]
   core["rotisseur-core<br/>every driver and the probe listing, for clients"]
   uniffi["rotisseur-uniffi<br/>the core for Kotlin"]
@@ -29,7 +29,7 @@ flowchart BT
 
 | Crate | Path | Holds |
 | --- | --- | --- |
-| `rotisseur-domain` | `core/domain/` | Everything below the drivers, one module each. `model`: brand-free description of a probe, a snapshot of its channels, cook status, battery, signal and docking, and its capabilities. `driver`: the contract every driver fulfils, a key that never changes, a discovery filter given as data, connection script, silence threshold, sessions that turn frames into a snapshot. `link`: whether a probe is heard, across connections, and why not when it is not: waiting, connected, silent, lost or docked, with the time it was last heard. `cook_progress`: what a person sees of the remaining time, estimating, about N min, a smoothed countdown, done. `cook_events`: when a cook calls for attention, decided once for every client, target reached, probe lost and found, cook ended with its summary |
+| `rotisseur-domain` | `core/domain/` | Everything below the drivers, one module each. `model`: brand-free description of a probe, a snapshot of its channels, cook status, battery, signal and docking, and its capabilities. `driver`: the contract every driver fulfils, a key that never changes, a discovery filter given as data, connection script, silence threshold, sessions that turn frames into a snapshot. `link`: whether a probe is heard, across connections, and why not when it is not: waiting, connected, silent, lost or docked, with the time it was last heard. `signal`: whether a signal strength a Bluetooth controller reports was measured, 127 being its "not available". `cook_progress`: what a person sees of the remaining time, estimating, about N min, a smoothed countdown, done. `cook_events`: when a cook calls for attention, decided once for every client, target reached, probe lost and found, cook ended with its summary |
 | `rotisseur-thermomix-sensor` | `core/drivers/thermomix-sensor/` | Thermomix Sensor driver, following [`PROTOCOL.md`](PROTOCOL.md) |
 | `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, the probe listing (the address key, the probe labels, a scan's signal level, whether a saved probe is nearby), the domain's modules re-exported under the same names, and the entry point of the bindings |
 | `rotisseur-uniffi` | `core/uniffi/` | The core for clients in other languages, through UniFFI: drivers as data, the scan rule, probe sessions, the probe listing, as owned types |

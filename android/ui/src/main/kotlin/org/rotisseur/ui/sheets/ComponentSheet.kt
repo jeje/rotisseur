@@ -194,6 +194,7 @@ private fun Buttons() {
             TonalButton(stringResource(R.string.action_cancel), onClick = {})
             PrimaryButton(stringResource(R.string.action_try_again), onClick = {})
         }
+        PrimaryButton(stringResource(R.string.action_continue), onClick = {}, Modifier.fillMaxWidth(), enabled = false)
         TextButton(
             stringResource(R.string.action_stop_following),
             onClick = {},

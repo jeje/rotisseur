@@ -12,9 +12,9 @@ the probes in reach, then Android's dialog.
 - The first-run wizard of `docs/UX.md`, A1 to A6: welcome with the supported probes, permissions,
   the nearby probes, Android's dialog, paired, and the battery hint.
 - Its error states: Bluetooth off (D1), Nearby devices refused (D2, D2b), nothing found (D9).
-- The scan list gives each probe's signal level; a probe already saved shows dimmed under its saved
-  label and cannot be picked again; the way to continue shows from the start, disabled until a
-  probe is picked.
+- The scan list gives each probe's signal level, none when the controller did not measure it; a
+  probe already saved shows dimmed under its saved label and cannot be picked again; the way to
+  continue shows from the start, disabled until a probe is picked.
 - A scan that Android makes wait its turn says that the search is being prepared, and its time
   limit counts from the scan's start.
 - A line drawing for each probe type, on the welcome screen.
@@ -49,4 +49,6 @@ Builds on `probe-pairing`, `probe-listing` and the app of `add-android-direct-mo
 - `android/ui`: the probe illustrations, recorded in its `PROVENANCE.md`, and a disabled state for
   the primary button.
 - `android/pairing`: the wizard's state, tested on the JDK.
+- `core/domain`, `core/uniffi`: `measured_rssi`, which tells a measured signal from the
+  controllers' 127 dBm "not available", shared with the gateway and exposed to the app.
 - `docs/UX.md` points to this change for the A screens.

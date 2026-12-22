@@ -1,6 +1,7 @@
 // The probes the app lists: while it scans, the devices a driver claims, under their probe labels
-// (`probe-pairing` › Supported probes only, docs/UX.md A3); the saved probes, under theirs. The
-// labels, the address key, the scan signal level and the presence are the core's (`probe-listing`).
+// (`probe-pairing` › Supported probes only, Scan list, docs/UX.md A3); the saved probes, under
+// theirs. The labels, the address key, the scan signal level and the presence are the core's
+// (`probe-listing`).
 package org.rotisseur.pairing
 
 import kotlin.time.ComparableTimeMark
@@ -12,6 +13,7 @@ import uniffi.rotisseur_uniffi.DriverInfo
 import uniffi.rotisseur_uniffi.Presence
 import uniffi.rotisseur_uniffi.ScanSignalLevel
 import uniffi.rotisseur_uniffi.addressKey
+import uniffi.rotisseur_uniffi.measuredRssi
 import uniffi.rotisseur_uniffi.probeLabels
 import uniffi.rotisseur_uniffi.scanSignalLevel
 import uniffi.rotisseur_uniffi.presence as corePresence
@@ -57,8 +59,10 @@ class ScanStarts(private val timeSource: TimeSource.WithComparableMarks) {
 
 /**
  * One scan result, without Android. [addressType] is null when Android does not tell it, before
- * API 35. A device advertising in two packets reaches the app as one result: Android merges the
- * scan response into it.
+ * API 35. [rssi] is the signal as Android reports it, in dBm: 127, the Bluetooth Core's "RSSI not
+ * available", when the controller did not measure it, which [nearbyProbes] turns into no signal
+ * through the core. A device advertising in two packets reaches the app as one result: Android
+ * merges the scan response into it.
  */
 data class ScanSighting(
     val address: String,
@@ -67,23 +71,31 @@ data class ScanSighting(
     val advertisement: Advertisement,
 )
 
-/** A probe the person can pick: a device a driver claims, not saved yet. */
+/**
+ * A probe the scan lists: a device a driver claims. One [alreadySaved] goes by its saved label,
+ * and the person cannot pick it again (`probe-pairing` › Scan list).
+ */
 data class NearbyProbe(
     val address: String,
     val addressType: AddressType?,
     val driverKey: String,
     val label: String,
-    val rssi: Int,
+    val rssi: Int?,
+    val alreadySaved: Boolean = false,
 )
 
-/** How strongly the scan heard this probe, for people: the core's scan signal level of [NearbyProbe.rssi]. */
-val NearbyProbe.signal: ScanSignalLevel
-    get() = scanSignalLevel(rssi)
+/**
+ * How strongly the scan heard this probe, for people: the core's scan signal level of
+ * [NearbyProbe.rssi], or null when the scan did not measure it.
+ */
+val NearbyProbe.signal: ScanSignalLevel?
+    get() = rssi?.let(::scanSignalLevel)
 
 /**
  * The probes to list from [sightings], in the order they were first seen: one per address, with
- * its latest signal; only devices that [claimant] gives to a driver among [drivers]; none that is
- * already saved. Each goes by its probe label, numbered after the saved probes.
+ * its latest signal, none when the controller did not measure it; only devices that [claimant] gives to a driver among [drivers]. A probe not
+ * saved goes by its probe label, numbered after the saved probes; a saved one, by its saved label,
+ * whatever driver its advertisement now points to.
  */
 fun nearbyProbes(
     sightings: List<ScanSighting>,
@@ -92,23 +104,25 @@ fun nearbyProbes(
     claimant: (Advertisement) -> String?,
 ): List<NearbyProbe> {
     val registered = drivers.map { it.key }.toSet()
-    val savedAddresses = saved.map { addressKey(it.address) }.toSet()
+    val savedIndex = saved.withIndex().associate { (index, probe) -> addressKey(probe.address) to index }
+    val savedLabels = savedProbeLabels(saved)
     val latest = LinkedHashMap<String, Pair<ScanSighting, String>>()
     for (sighting in sightings) {
-        val address = addressKey(sighting.address)
-        if (address in savedAddresses) continue
         val key = claimant(sighting.advertisement)?.takeIf { it in registered } ?: continue
-        latest[address] = sighting to key
+        latest[addressKey(sighting.address)] = sighting to key
     }
-    val keys = latest.values.map { (_, key) -> key }
-    val labels = probeLabels(saved.map { it.driverKey } + keys).drop(saved.size)
-    return latest.values.zip(labels) { (sighting, key), label ->
+    val newKeys = latest.filterKeys { it !in savedIndex }.values.map { (_, key) -> key }
+    val newLabels = probeLabels(saved.map { it.driverKey } + newKeys).drop(saved.size).iterator()
+    return latest.map { (address, found) ->
+        val (sighting, key) = found
+        val index = savedIndex[address]
         NearbyProbe(
             address = sighting.address,
             addressType = sighting.addressType,
-            driverKey = key,
-            label = label,
-            rssi = sighting.rssi,
+            driverKey = if (index == null) key else saved[index].driverKey,
+            label = if (index == null) newLabels.next() else savedLabels[index],
+            rssi = measuredRssi(sighting.rssi)?.toInt(),
+            alreadySaved = index != null,
         )
     }
 }
