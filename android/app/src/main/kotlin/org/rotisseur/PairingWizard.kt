@@ -479,11 +479,11 @@ private fun Context.batteryOptimised(): Boolean =
     !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
 
 /** The app's page in the system settings, where a permission Android no longer asks for is allowed. */
-private fun Context.appSettings(): Intent =
+internal fun Context.appSettings(): Intent =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
 
 /** The scan for the drivers' probes, or null without the permission or a Bluetooth LE scanner. */
-private fun Context.scanOrNull(bluetooth: BluetoothAdapter, drivers: List<DriverInfo>): Flow<ScanSighting>? {
+internal fun Context.scanOrNull(bluetooth: BluetoothAdapter, drivers: List<DriverInfo>): Flow<ScanSighting>? {
     // Spelled out rather than through holds(), for lint to see the check.
     if (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) return null
     val scanner = bluetooth.bluetoothLeScanner ?: return null

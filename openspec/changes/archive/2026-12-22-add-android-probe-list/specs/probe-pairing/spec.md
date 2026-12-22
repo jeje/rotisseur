@@ -40,3 +40,27 @@ so that a probe in reach stays nearby.
 - **GIVEN** the list showing, its scan started at time T, on a deterministic clock
 - **WHEN** the clock reaches T + 4 min, then T + 8 min
 - **THEN** the app stops the scan and starts it again each time
+
+### Requirement: List that cannot scan
+
+When the list cannot scan, because Bluetooth is off, the Nearby devices permission is missing or
+Android refused the scan twice in a row, the list SHALL say why with a way out, and SHALL NOT show
+any probe nearby. The app SHALL start the scan again as soon as the cause goes, and SHALL try a
+refused scan again within a minute.
+
+#### Scenario: Bluetooth turned off, then on, with the list showing
+
+- **GIVEN** the list showing a saved probe nearby
+- **WHEN** Bluetooth is turned off
+- **THEN** the list says Bluetooth is off, with a way to turn it on, and no probe shows nearby
+- **AND WHEN** Bluetooth is turned on again
+- **THEN** the banner goes and the scan starts at once, not at its next 4-minute turn
+
+#### Scenario: List's scan refused by Android
+
+- **GIVEN** the list showing, on a deterministic clock
+- **WHEN** Android refuses the scan at time T, then again at T + 10 s
+- **THEN** the app tries it again at T + 10 s and T + 40 s, and from the second refusal the list
+  says the search was interrupted, with a way to try again at once
+- **AND WHEN** a scan then runs without being refused
+- **THEN** the banner goes

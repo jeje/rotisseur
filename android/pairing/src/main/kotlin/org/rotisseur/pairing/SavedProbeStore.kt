@@ -63,6 +63,29 @@ class SavedProbeStore(
     }
 
     /**
+     * Records that a scan heard the probe saved at [address] at [nowMillis], on the wall clock:
+     * its last-seen time becomes [nowMillis]. An address no probe is saved at is ignored. To spare
+     * the file a write per advertisement, the time moves only once it is [LAST_SEEN_RESOLUTION]
+     * old, or when it is later than [nowMillis], after the clock was set back.
+     */
+    suspend fun heard(address: String, nowMillis: Long) {
+        val resolution = LAST_SEEN_RESOLUTION.inWholeMilliseconds
+        dataStore.updateData { saved ->
+            val index = saved.probes.indexOfFirst { sameKey(it.address, address) }
+            val lastSeen = saved.probes.getOrNull(index)?.lastSeenMillis
+            val stale = index >= 0 && (lastSeen == null || nowMillis - lastSeen >= resolution || nowMillis < lastSeen)
+            if (!stale) {
+                // Unchanged data: DataStore does not write the file.
+                saved
+            } else {
+                val probes = saved.probes.toMutableList()
+                probes[index] = probes[index].copy(lastSeenMillis = nowMillis)
+                saved.copy(probes = probes)
+            }
+        }
+    }
+
+    /**
      * Forgets every saved probe whose system association is gone, removed from the system
      * settings, and returns the probes that remain.
      */

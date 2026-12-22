@@ -108,4 +108,26 @@
     <string name="action_allow">Allow</string>
     <string name="action_not_now">Not now</string>
     <string name="action_open_settings">Open settings</string>
+
+    <!-- Your probes (B), and Settings. -->
+    <string name="probes_title">Your probes</string>
+    <string name="action_pair_probe">Pair a probe</string>
+    <string name="probes_empty_title">No probe yet</string>
+    <string name="probes_empty_text">Pair a probe to follow your cooks.</string>
+    <string name="search_interrupted_title">Search interrupted</string>
+    <string name="search_interrupted_text">Android stopped the search for your probes. Rotisseur tries again on its own.</string>
+    <string name="presence_nearby">Nearby</string>
+    <!-- The argument is a duration in minutes, duration_minutes, as "2 min". -->
+    <string name="presence_minutes_ago">Last seen %1$s ago</string>
+    <!-- The arguments are a time, or a date, in the phone's format. -->
+    <string name="presence_today">Last seen at %1$s</string>
+    <string name="presence_yesterday">Last seen yesterday %1$s</string>
+    <string name="presence_earlier">Last seen %1$s</string>
+    <string name="forget_title">Forget %1$s?</string>
+    <string name="forget_text">Rotisseur stops following it and releases the Android pairing. You can pair it again later.</string>
+    <string name="action_forget">Forget</string>
+    <string name="cd_forget">Forget %1$s</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_licences">Open-source licences</string>
 </resources>

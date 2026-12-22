@@ -1,0 +1,120 @@
+package org.rotisseur.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.rotisseur.ui.probes.ForgetSheet
+import org.rotisseur.ui.probes.LicenceScreen
+import org.rotisseur.ui.probes.ListNotice
+import org.rotisseur.ui.probes.ProbeListRow
+import org.rotisseur.ui.probes.ProbePresence
+import org.rotisseur.ui.probes.ProbesScreen
+import org.rotisseur.ui.probes.SettingsScreen
+import org.rotisseur.ui.probes.THEME_LICENCES
+import org.rotisseur.ui.theme.RotisseurTheme
+
+/** A phone's screen, as for the wizard. */
+private const val PHONE = "w411dp-h891dp-xhdpi"
+
+// A made-up address, in the range kept for documentation (RFC 7042).
+private fun madeUpAddress(n: Int): String = "00:00:5E:00:53:%02X".format(n)
+
+private val ROWS = listOf(
+    ProbeListRow(madeUpAddress(1), "Thermomix Sensor (1)", "thermomix-sensor", ProbePresence.Nearby),
+    ProbeListRow(madeUpAddress(2), "Thermomix Sensor (2)", "thermomix-sensor", ProbePresence.MinutesAgo(2)),
+    ProbeListRow(madeUpAddress(3), "Thermomix Sensor (3)", "thermomix-sensor", ProbePresence.Yesterday("20:14")),
+    ProbeListRow(madeUpAddress(4), "Probe", "unknown-driver", presence = null),
+)
+
+/**
+ * The list of saved probes (docs/UX.md B), Forget and Settings, in the light and the dark theme,
+ * in English and in French. References are recorded on CI only, as for [ScreenshotTest].
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [SCREENSHOT_SDK], qualifiers = PHONE)
+class ProbeListScreenshotTest(private val theme: String, private val language: String) {
+    private val variant = "$theme-$language"
+
+    @Before
+    fun configure() {
+        RuntimeEnvironment.setQualifiers("+$language-${nightQualifier(theme)}")
+    }
+
+    @Test
+    fun empty() = capture("probes-empty") { Probes(emptyList()) }
+
+    @Test
+    fun list() = capture("probes-list") { Probes(ROWS) }
+
+    @Test
+    fun earlierAndToday() = capture("probes-list-earlier") {
+        Probes(
+            listOf(
+                ProbeListRow(madeUpAddress(1), "Thermomix Sensor", "thermomix-sensor", ProbePresence.Today("09:00")),
+                ProbeListRow(madeUpAddress(2), "Probe", "unknown-driver", ProbePresence.Earlier("20 Dec")),
+            ),
+        )
+    }
+
+    // While the list cannot scan, no probe is said to be nearby.
+    @Test
+    fun bluetoothOff() = capture("probes-bluetooth-off") { Probes(UNHEARD, ListNotice.BluetoothOff) }
+
+    @Test
+    fun nearbyRefusedForGood() = capture("probes-nearby-refused") { Probes(UNHEARD, ListNotice.NearbyRefusedForGood) }
+
+    @Test
+    fun searchInterrupted() = capture("probes-search-interrupted") { Probes(UNHEARD, ListNotice.SearchInterrupted) }
+
+    @Test
+    fun forget() = capture("probes-forget") {
+        // The sheet over the dimmed list, as the app's modal bottom sheet shows it.
+        Box(Modifier.fillMaxSize()) {
+            Probes(ROWS)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+            ForgetSheet("Thermomix Sensor (2)", onForget = {}, onCancel = {}, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+
+    @Test
+    fun settings() = capture("settings") {
+        SettingsScreen("0.1.0 (1)", THEME_LICENCES, onLicence = {}, onBack = {})
+    }
+
+    @Test
+    fun licence() = capture("settings-licence") {
+        LicenceScreen("Lucide", File("src/main/assets/licenses/Lucide-LICENSE.txt").readText(), onBack = {})
+    }
+
+    private fun capture(name: String, content: @Composable () -> Unit) =
+        captureRoboImage("$name-$variant.png") { RotisseurTheme { content() } }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun variants(): List<Array<String>> = listOf("en", "fr").flatMap { language ->
+            listOf("light", "dark").map { theme -> arrayOf(theme, language) }
+        }
+    }
+}
+
+/** [ROWS] while the list cannot scan: the nearby probe shows its last-seen time. */
+private val UNHEARD = ROWS.map { if (it.presence == ProbePresence.Nearby) it.copy(presence = ProbePresence.MinutesAgo(1)) else it }
+
+@Composable
+private fun Probes(rows: List<ProbeListRow>, notice: ListNotice? = null) =
+    ProbesScreen(rows, onPair = {}, onForget = {}, onSettings = {}, notice = notice)
