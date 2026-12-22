@@ -75,10 +75,13 @@ class NearbyProbesTest {
     }
 
     @Test
-    fun `a saved probe is not listed again`() {
+    fun `probe already saved`() {
+        // `probe-pairing` › Scan list › Probe already saved: under its saved label, the new one after it.
         val saved = listOf(SavedProbe(THERMOMIX, madeUpAddress(0xAB)))
-        val sightings = listOf(charger(madeUpAddress(0xAB).lowercase()))
-        assertEquals(emptyList(), nearbyProbes(sightings, saved, drivers, ::claimant))
+        val sightings = listOf(charger(madeUpAddress(0xAB).lowercase()), charger(madeUpAddress(1)))
+        val listed = nearbyProbes(sightings, saved, drivers, ::claimant)
+        assertEquals(listOf("Thermomix Sensor", "Thermomix Sensor (2)"), listed.map { it.label })
+        assertEquals(listOf(true, false), listed.map { it.alreadySaved })
     }
 
     @Test
@@ -91,9 +94,20 @@ class NearbyProbesTest {
     }
 
     @Test
-    fun `scan signal level of a nearby probe`() {
+    fun `signal of a probe`() {
+        // `probe-pairing` › Scan list › Signal of a probe: the recorded advertisement at -60 dBm.
         val listed = nearbyProbes(listOf(charger(madeUpAddress(1), rssi = -60)), emptyList(), drivers, ::claimant)
         assertEquals(listOf(ScanSignalLevel.GOOD), listed.map { it.signal })
+    }
+
+    @Test
+    fun `a signal the controller did not measure has no level`() {
+        // 127 is the Bluetooth Core's "not available", which Android reports as it reads it.
+        val listed = nearbyProbes(listOf(charger(madeUpAddress(1), rssi = 127)), emptyList(), drivers, ::claimant)
+        assertEquals(listOf(null), listed.map { it.rssi })
+        assertEquals(listOf(null), listed.map { it.signal })
+        val weakest = nearbyProbes(listOf(charger(madeUpAddress(1), rssi = -127)), emptyList(), drivers, ::claimant)
+        assertEquals(listOf(-127), weakest.map { it.rssi })
     }
 
     @Test

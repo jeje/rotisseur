@@ -119,18 +119,3 @@ class SavedProbeStoreTest {
     private suspend fun read(json: String): SavedProbes =
         SavedProbesSerializer.readFrom(ByteArrayInputStream(json.encodeToByteArray()))
 }
-
-/** The system's associations, in memory. */
-private class FakeAssociations(vararg associations: Association) : Associations {
-    private val associations = associations.toMutableList()
-    val released = mutableListOf<Association>()
-
-    override suspend fun current(): List<Association> = associations.toList()
-
-    override suspend fun release(association: Association) {
-        released += association
-        associations.remove(association)
-    }
-
-    fun removeAll() = associations.clear()
-}

@@ -405,6 +405,11 @@ fn same_listing_as_the_core() {
         assert!(same_name(&core, &bound), "{signal_dbm} dBm: {bound:?}, the core says {core:?}");
     }
 
+    for reported_dbm in [-128, -127, -60, 126, 127] {
+        let core = rotisseur_core::signal::measured_rssi(reported_dbm);
+        assert_eq!(rotisseur_uniffi::measured_rssi(reported_dbm), core, "{reported_dbm} dBm");
+    }
+
     let now = 1_800_000_000_000;
     let window = rotisseur_core::listing::NEARBY_WITHIN_MILLIS;
     for last_seen in [None, Some(now), Some(now - window + 1), Some(now - window), Some(now + 1)] {

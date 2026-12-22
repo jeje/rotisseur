@@ -6,7 +6,7 @@
 
 pub mod listing;
 
-pub use rotisseur_domain::{cook_events, cook_progress, driver, link, model};
+pub use rotisseur_domain::{cook_events, cook_progress, driver, link, model, signal};
 pub use rotisseur_thermomix_sensor as thermomix_sensor;
 
 use rotisseur_domain::driver::{

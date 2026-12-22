@@ -116,6 +116,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.compose.material3)
     implementation(libs.datastore)
+    implementation(libs.navigation3.runtime)
+    implementation(libs.navigation3.ui)
 
     // The system's adapters, on Robolectric's Android: they never load the core's native library.
     testImplementation(libs.junit)

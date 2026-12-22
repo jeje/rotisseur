@@ -13,32 +13,4 @@
     <string name="forget_text">Rotisseur stops following it and releases the Android pairing. You can pair it again later.</string>
     <string name="action_forget">Forget</string>
     <string name="cd_forget">Forget %1$s</string>
-
-    <!-- Permissions (A2). -->
-    <string name="permissions_title">Two permissions</string>
-    <string name="permissions_text">Rotisseur asks only for what a cook needs.</string>
-    <string name="permission_nearby_devices">Nearby devices</string>
-    <string name="permission_nearby_devices_text">To find the probe, connect to the charger and follow the cook.</string>
-    <string name="permission_notifications">Notifications</string>
-    <string name="permission_notifications_text">To show the cook on the lock screen and tell you when the target is reached.</string>
-    <string name="action_continue">Continue</string>
-
-    <!-- Nearby probes (A3) and paired (A5). -->
-    <string name="nearby_title">Nearby probes</string>
-    <string name="nearby_text">Choose yours, then continue.</string>
-    <!-- The number is the search's bound, SEARCH_TIMEOUT in the pairing module. -->
-    <plurals name="nearby_caption">
-        <item quantity="one">If nothing shows within %d second, Rotisseur tells you what to check.</item>
-        <item quantity="other">If nothing shows within %d seconds, Rotisseur tells you what to check.</item>
-    </plurals>
-    <string name="paired_title">Probe paired</string>
-    <string name="paired_text">You\'ll find it in your probes. Open it to follow a cook.</string>
-    <string name="action_done">Done</string>
-
-    <!-- Errors (D2, D2b, D9). -->
-    <string name="nearby_refused_title">Rotisseur can\'t reach your probe</string>
-    <string name="nearby_refused_text">Allow Nearby devices so Rotisseur can connect to the charger.</string>
-    <string name="nearby_refused_for_good_text">Android won\'t ask again. Allow it in the app settings: Permissions › Nearby devices › Allow</string>
-    <string name="action_allow">Allow</string>
-    <string name="action_open_settings">Open settings</string>
 </resources>

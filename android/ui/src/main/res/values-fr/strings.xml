@@ -50,4 +50,48 @@
     </string-array>
     <string name="target_reached_title">Cible atteinte : %1$s</string>
     <string name="target_reached_text">Sortez le plat.</string>
+
+    <!-- L'assistant de premier lancement (A1 à A6) et ses erreurs (D2, D2b). -->
+    <string name="welcome_title_first_launch">Bienvenue dans Rotisseur</string>
+    <string name="welcome_title_pair">Associez votre sonde</string>
+    <string name="welcome_text">Rotisseur suit votre cuisson grâce à une sonde sans fil, reliée à ce téléphone en Bluetooth. Il lit la sonde sans jamais modifier ses réglages.</string>
+    <string name="welcome_supported">Sondes prises en charge</string>
+    <string name="welcome_steps_title">L\'association prend environ une minute</string>
+    <string-array name="welcome_steps">
+        <item>Sortez la sonde de son chargeur</item>
+        <item>Gardez le chargeur près du téléphone</item>
+        <item>Acceptez l\'association quand Android la demande</item>
+    </string-array>
+    <string name="action_start">Commencer</string>
+    <string name="permissions_title_one">Une autorisation</string>
+    <string name="permissions_title_two">Deux autorisations</string>
+    <string name="permissions_text">Rotisseur ne demande que ce qu\'une cuisson exige.</string>
+    <string name="permission_nearby_devices">Appareils à proximité</string>
+    <string name="permission_nearby_devices_text">Pour trouver la sonde, se connecter au chargeur et suivre la cuisson.</string>
+    <string name="permission_notifications">Notifications</string>
+    <string name="permission_notifications_text">Pour afficher la cuisson sur l\'écran verrouillé et vous prévenir quand la cible est atteinte.</string>
+    <string name="nearby_refused_title">Rotisseur ne peut pas joindre votre sonde</string>
+    <string name="nearby_refused_text">Autorisez « Appareils à proximité » pour que Rotisseur se connecte au chargeur.</string>
+    <string name="nearby_refused_for_good_text">Android ne le demandera plus. Autorisez-le dans les réglages de l\'app : Autorisations › Appareils à proximité › Autoriser</string>
+    <string name="nearby_title">Sondes à proximité</string>
+    <string name="nearby_text">Choisissez la vôtre, puis continuez.</string>
+    <string name="nearby_preparing">Préparation de la recherche…</string>
+    <plurals name="nearby_caption">
+        <item quantity="one">Si rien n\'apparaît en %d seconde, Rotisseur vous dit quoi vérifier.</item>
+        <item quantity="many">Si rien n\'apparaît en %d secondes, Rotisseur vous dit quoi vérifier.</item>
+        <item quantity="other">Si rien n\'apparaît en %d secondes, Rotisseur vous dit quoi vérifier.</item>
+    </plurals>
+    <string name="nearby_signal_good">Signal : bon</string>
+    <string name="nearby_signal_fair">Signal : moyen</string>
+    <string name="nearby_signal_weak">Signal : faible</string>
+    <string name="nearby_already_saved">Déjà dans vos sondes</string>
+    <string name="paired_title">Sonde associée</string>
+    <string name="paired_text">Vous la retrouverez dans vos sondes. Ouvrez-la pour suivre une cuisson.</string>
+    <string name="battery_title">Suivre aussi écran éteint</string>
+    <string name="battery_text">Android peut mettre Rotisseur en pause pour économiser la batterie : la cuisson ne serait plus suivie. Dans les réglages qui s\'ouvrent, trouvez Rotisseur et désactivez l\'optimisation de sa batterie.</string>
+    <string name="action_continue">Continuer</string>
+    <string name="action_done">Terminé</string>
+    <string name="action_allow">Autoriser</string>
+    <string name="action_not_now">Plus tard</string>
+    <string name="action_open_settings">Ouvrir les réglages</string>
 </resources>

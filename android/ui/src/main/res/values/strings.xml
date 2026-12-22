@@ -62,4 +62,50 @@
     </string-array>
     <string name="target_reached_title">Target reached: %1$s</string>
     <string name="target_reached_text">Take the dish out.</string>
+
+    <!-- The first-run wizard (A1 to A6) and its error states (D2, D2b). -->
+    <string name="welcome_title_first_launch">Welcome to Rotisseur</string>
+    <string name="welcome_title_pair">Pair your probe</string>
+    <string name="welcome_text">Rotisseur follows your cook through a wireless probe, connected to this phone over Bluetooth. It only reads the probe: it never changes its settings.</string>
+    <string name="welcome_supported">Supported probes</string>
+    <string name="welcome_steps_title">Pairing takes about a minute</string>
+    <string-array name="welcome_steps">
+        <item>Take the probe out of its charger</item>
+        <item>Keep the charger close to the phone</item>
+        <item>Approve the pairing when Android asks</item>
+    </string-array>
+    <string name="action_start">Start</string>
+    <!-- A2's title follows the number of cards it shows: two strings rather than plurals, as the
+         count is spelled out. -->
+    <string name="permissions_title_one">One permission</string>
+    <string name="permissions_title_two">Two permissions</string>
+    <string name="permissions_text">Rotisseur asks only for what a cook needs.</string>
+    <string name="permission_nearby_devices">Nearby devices</string>
+    <string name="permission_nearby_devices_text">To find the probe, connect to the charger and follow the cook.</string>
+    <string name="permission_notifications">Notifications</string>
+    <string name="permission_notifications_text">To show the cook on the lock screen and tell you when the target is reached.</string>
+    <string name="nearby_refused_title">Rotisseur can\'t reach your probe</string>
+    <string name="nearby_refused_text">Allow Nearby devices so Rotisseur can connect to the charger.</string>
+    <string name="nearby_refused_for_good_text">Android won\'t ask again. Allow it in the app settings: Permissions › Nearby devices › Allow</string>
+    <string name="nearby_title">Nearby probes</string>
+    <string name="nearby_text">Choose yours, then continue.</string>
+    <string name="nearby_preparing">Preparing the search…</string>
+    <!-- The number is the search's bound, SEARCH_TIMEOUT in the pairing module. -->
+    <plurals name="nearby_caption">
+        <item quantity="one">If nothing shows within %d second, Rotisseur tells you what to check.</item>
+        <item quantity="other">If nothing shows within %d seconds, Rotisseur tells you what to check.</item>
+    </plurals>
+    <string name="nearby_signal_good">Signal: Good</string>
+    <string name="nearby_signal_fair">Signal: Fair</string>
+    <string name="nearby_signal_weak">Signal: Weak</string>
+    <string name="nearby_already_saved">Already in your probes</string>
+    <string name="paired_title">Probe paired</string>
+    <string name="paired_text">You\'ll find it in your probes. Open it to follow a cook.</string>
+    <string name="battery_title">Keep following with the screen off</string>
+    <string name="battery_text">Android may pause Rotisseur to save battery, and the cook would stop updating. In the settings that open, find Rotisseur and turn its battery optimisation off.</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_done">Done</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_open_settings">Open settings</string>
 </resources>

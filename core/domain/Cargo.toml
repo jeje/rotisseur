@@ -1,6 +1,6 @@
 [package]
 name = "rotisseur-domain"
-description = "Everything below the drivers: the brand-free model, the driver contract, the link state, cook progress and cook events."
+description = "Everything below the drivers: the brand-free model, the driver contract, the link state, the measured signal, cook progress and cook events."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

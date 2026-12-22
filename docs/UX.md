@@ -94,7 +94,8 @@ per screen, with the main button at the bottom.
 | A1 steps heading | Pairing takes about a minute | L'association prend environ une minute |
 | A1 steps | Take the probe out of its charger / Keep the charger close to the phone / Approve the pairing when Android asks | Sortez la sonde de son chargeur / Gardez le chargeur près du téléphone / Acceptez l'association quand Android la demande |
 | A1 button | Start | Commencer |
-| A2 title | Two permissions | Deux autorisations |
+| A2 title, two cards | Two permissions | Deux autorisations |
+| A2 title, one card | One permission | Une autorisation |
 | A2 body | Rotisseur asks only for what a cook needs. | Rotisseur ne demande que ce qu'une cuisson exige. |
 | A2 nearby devices | To find the probe, connect to the charger and follow the cook. | Pour trouver la sonde, se connecter au chargeur et suivre la cuisson. |
 | A2 notifications | To show the cook on the lock screen and tell you when the target is reached. | Pour afficher la cuisson sur l'écran verrouillé et vous prévenir quand la cible est atteinte. |
@@ -103,6 +104,7 @@ per screen, with the main button at the bottom.
 | A3 body | Choose yours, then continue. | Choisissez la vôtre, puis continuez. |
 | A3 while the scan waits its turn | Preparing the search… | Préparation de la recherche… |
 | A3 row | The probe's name, over "Signal: Good", "Signal: Fair" or "Signal: Weak" | Le nom de la sonde, sur « Signal : bon », « Signal : moyen » ou « Signal : faible » |
+| A3 row, signal not measured | The probe's name alone | Le nom de la sonde seul |
 | A3 row, already saved | The probe's saved name, dimmed, over "Already in your probes" | Le nom enregistré de la sonde, grisé, sur « Déjà dans vos sondes » |
 | A3 caption, while empty | If nothing shows within 30 seconds, Rotisseur tells you what to check. | Si rien n'apparaît en 30 secondes, Rotisseur vous dit quoi vérifier. |
 | A3 button | Continue | Continuer |
@@ -110,7 +112,7 @@ per screen, with the main button at the bottom.
 | A5 body | You'll find it in your probes. Open it to follow a cook. | Vous la retrouverez dans vos sondes. Ouvrez-la pour suivre une cuisson. |
 | A5 button | Done | Terminé |
 | A6 title | Keep following with the screen off | Suivre aussi écran éteint |
-| A6 body | Android may pause Rotisseur to save battery, and the cook would stop updating. Allow it to run in the background. | Android peut mettre Rotisseur en pause pour économiser la batterie : la cuisson ne serait plus suivie. Autorisez-le à fonctionner en arrière-plan. |
+| A6 body | Android may pause Rotisseur to save battery, and the cook would stop updating. In the settings that open, find Rotisseur and turn its battery optimisation off. | Android peut mettre Rotisseur en pause pour économiser la batterie : la cuisson ne serait plus suivie. Dans les réglages qui s'ouvrent, trouvez Rotisseur et désactivez l'optimisation de sa batterie. |
 | A6 buttons | Allow / Not now | Autoriser / Plus tard |
 
 - **A1 Welcome.** On first launch the title welcomes the person; from "Pair a probe" it names
@@ -121,16 +123,17 @@ per screen, with the main button at the bottom.
 - **A2 Permissions.** Nearby devices (`BLUETOOTH_SCAN`, declared as never used for location, and
   `BLUETOOTH_CONNECT`) and notifications (`POST_NOTIFICATIONS`, Android 13 and later), asked one
   after the other from this screen. Rotisseur never asks for location. A permission the phone
-  grants without asking is not shown. Refusals lead to D2 and D3, and to D2b once Android no
-  longer asks. Checked on a phone running Android 17: Nearby devices comes as one prompt for
-  both permissions, then notifications as a second; the scan declared as never used for location
-  still finds the charger. Android's prompt still speaks of the devices' relative position,
-  which the app does not word.
+  grants without asking is not shown, and the title counts the cards shown. Refusals lead to D2
+  and D3, and to D2b once Android no longer asks. Checked on a phone running Android 17: Nearby
+  devices comes as one prompt for both permissions, then notifications as a second; the scan
+  declared as never used for location still finds the charger. Android's prompt still speaks of
+  the devices' relative position, which the app does not word.
 - **A3 Nearby probes.** Rotisseur scans with the drivers' discovery filters and lists each probe
   under its name, numbered as in [Voice](#voice), over the strength at which the scan hears it:
   Good from -70 dBm, Fair from -85 dBm, Weak below. The core holds these thresholds, measured on
   a phone running Android 17: a charger at 0.5 m or 3 m reads Good, behind a wall Fair
-  ([measurements](research/2026-12-21-scan-signal.md)). A probe already saved shows dimmed under
+  ([measurements](research/2026-12-21-scan-signal.md)). A signal Android could not measure (it
+  reports 127) shows no signal line. A probe already saved shows dimmed under
   its saved name, "Already in your probes", and cannot be picked, so that D9 no longer misleads
   when it is the only probe in reach. When Android makes the scan wait its turn (five scan starts within
   30 seconds), the screen says "Preparing the search…"; the 30 seconds and the linear progress
@@ -147,8 +150,10 @@ per screen, with the main button at the bottom.
 - **A6 Battery hint.** Shown only when Android reports the app as battery-optimised (design,
   risks). Checked on a phone running Android 17, the association exempts the app (battery
   "Unrestricted"), and the exemption stays after the probe is forgotten; A6 remains a safety
-  net for phones that behave otherwise. "Allow" opens the system request; "Not now" ends the
-  wizard.
+  net for phones that behave otherwise. "Allow" opens the system's battery-optimisation
+  settings, never Android's direct request, which the Play policy keeps for few apps. Back from
+  them, the wizard ends once the app is no longer battery-optimised, and stays on A6 otherwise;
+  "Not now" ends the wizard.
 
 ## Your probes
 

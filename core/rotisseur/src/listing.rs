@@ -106,7 +106,9 @@ pub const GOOD_FROM_DBM: i32 = -70;
 /// weak stays unmeasured.
 pub const FAIR_FROM_DBM: i32 = -85;
 
-/// The scan signal level of an advertisement received at `signal_dbm`.
+/// The scan signal level of an advertisement received at `signal_dbm`, a measured signal: a client
+/// passes what its controller reports through [`measured_rssi`](crate::signal::measured_rssi)
+/// first, and shows no level when it gives none.
 #[must_use]
 pub const fn scan_signal_level(signal_dbm: i32) -> ScanSignalLevel {
     if signal_dbm >= GOOD_FROM_DBM {

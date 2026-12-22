@@ -65,7 +65,16 @@ pub fn probe_labels(driver_keys: &[String]) -> Vec<String> {
     listing::probe_labels(driver_keys).map(|label| label.to_string()).collect()
 }
 
-/// The scan signal level of an advertisement received at `signal_dbm`.
+/// The signal strength in `reported_dbm`, as a Bluetooth controller reports it, or null when the
+/// controller did not measure it: 127, its "not available", or any value outside -127 to 126.
+#[uniffi::export]
+#[must_use]
+pub fn measured_rssi(reported_dbm: i32) -> Option<i8> {
+    rotisseur_core::signal::measured_rssi(reported_dbm)
+}
+
+/// The scan signal level of an advertisement received at `signal_dbm`, a measured signal: see
+/// [`measured_rssi`].
 #[uniffi::export]
 #[must_use]
 pub fn scan_signal_level(signal_dbm: i32) -> ScanSignalLevel {
