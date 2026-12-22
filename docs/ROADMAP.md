@@ -90,7 +90,8 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   status (state, target, remaining and elapsed time), battery and signal, and declared capabilities.
 - Driver interface: discovery filter, connection script, frame decoding, capabilities.
 - First driver: Thermomix Sensor (`ProbeTemp`, `EstimatorCookStatus`, `EstimatorCookSetup`,
-  batteries, signal, CRC check).
+  signal, CRC check). It withholds the batteries while their scale is a hypothesis: see
+  [Later — Probe and charger batteries](#later--probe-and-charger-batteries).
 - Display logic: an approximate time while the charger's estimates settle, then a local
   countdown between estimate updates that smooths small corrections.
 - Tests at contract boundaries only, driven by the golden fixtures, deterministic clocks.
@@ -185,6 +186,38 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - Documentation site; Google Play closed testing.
 - iOS left to a contributor with an iPhone: the core is already multiplatform, and the fixtures
   define the expected behaviour.
+
+## Later — Probe and charger batteries
+
+Kept for after stage 4, once the first gateway works: nothing of it goes into stages 3 and 4.
+Both values arrive, `ProbeBattery` (2 bytes) and `M+Battery` (3 bytes), but their scale is still
+a hypothesis ([`PROTOCOL.md`](PROTOCOL.md) § 4.4, § 6 question 5): 80 % in every capture,
+unchanged even after a 30 min cook. The Thermomix Sensor driver withholds the battery for that
+reason, so the app has no battery tile (`docs/UX.md`).
+
+- A measurement campaign that settles both scales: several cooks with the probe out of its
+  charger, then a recharge, recorded until the values move. The docked state, already
+  established (§ 4.5), tells the two phases apart. A research log, then `PROTOCOL.md`.
+- Once the scales are established, an OpenSpec change: the driver declares the battery, then the
+  app and the gateway show both batteries. The model holds the probe's battery only, so the
+  charger's needs a value and a capability of its own.
+
+## Later — Wear OS companion
+
+A bonus, kept for after stage 4: the cook read on a watch, without unlocking the phone. Part of
+it comes free with stage 3, from what Wear OS bridges from the phone.
+
+- **Free with stage 3.** The alerts (target reached, probe lost, cook ended) are ordinary
+  notifications, which Wear OS bridges to the watch. The ongoing cook notification is not
+  bridged. From Wear OS 7 a Live Update may be, if the watch maker allows it; a countdown then
+  bridges best as a time to count down to, not as text the app rewrites every second.
+- **What a Wear OS app adds**: an ongoing activity (an icon on the watch face), a tile, a
+  complication and a cook screen, with core, target and remaining time. The phone sends them
+  through the Wear OS Data Layer, in direct and gateway mode alike, as values its core already
+  computed. The watch never opens its own Bluetooth link: the charger takes two clients, and a
+  TM7 holds one.
+- **Order.** During stage 3's real cook, note what a watch shows. Then, only if the bridged Live
+  Update falls short, an OpenSpec change for the app, a module under `android/`.
 
 ## Later — Probes brought by other people
 
