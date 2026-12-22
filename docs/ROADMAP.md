@@ -132,7 +132,7 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   "oven". Details in `docs/UX.md`.
 - Release: signed sideload APK attached to a GitHub release after each merge that changes the app,
   with the licence texts of the Rust crates the core links (decision 0003).
-- Exit check: a complete real cook followed on a physical phone, with the notification and alerts.
+- Exit check: a complete real cook monitored on a physical phone, with the notification and alerts.
 
 ## Stage 4 — Gateway
 
@@ -140,7 +140,7 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   names, outputs through the ESPHome native API, MQTT and the web server event stream.
 - Choosing the charger needs no configuration: each probe-type platform follows the device its
   driver claims, since a home has a single Thermomix Sensor and possibly a probe of another
-  type next to it; an optional `mac_address` pins one. Each probe followed takes one
+  type next to it; an optional `mac_address` pins one. Each probe monitored takes one
   connection from the board's budget.
 - One decoding implementation, per the stage 2 decision: the component either links the Rust
   core, or uses a C++ decoder generated from `probes/` (CI fails when generated code is out of
@@ -171,12 +171,16 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - The core with two drivers: a macro generates `AnyDriver` and `AnySession`, test helpers that
   depend only on the driver contract move to `rotisseur-testkit`, and the `probe-drivers` tests
   run on each probe's own fixtures.
-- Exit check: the same app and the same gateway follow both probes.
+- Exit check: the same app and the same gateway monitor both probes.
 
 ## Stage 6 — macOS
 
+- Before the Mac app: the decisions of the Android `:monitoring` module (cook stage, link view,
+  signal levels, the end of monitoring) move down into the probe monitor of `rotisseur-uniffi`,
+  so that the Mac does not write them a second time; the duration helpers duplicated between the
+  core and Kotlin go with them.
 - Menu bar app with a widget, client of the gateway (values only, no decoding).
-- Exit check: a real cook followed from a Mac out of Bluetooth range.
+- Exit check: a real cook monitored from a Mac out of Bluetooth range.
 
 ## Stage 7 — Publication
 

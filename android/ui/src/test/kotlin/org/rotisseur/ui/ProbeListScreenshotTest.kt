@@ -21,6 +21,7 @@ import org.rotisseur.ui.probes.LicenceScreen
 import org.rotisseur.ui.probes.ListNotice
 import org.rotisseur.ui.probes.ProbeListRow
 import org.rotisseur.ui.probes.ProbePresence
+import org.rotisseur.ui.probes.ProbesNotice
 import org.rotisseur.ui.probes.ProbesScreen
 import org.rotisseur.ui.probes.SettingsScreen
 import org.rotisseur.ui.probes.THEME_LICENCES
@@ -80,6 +81,19 @@ class ProbeListScreenshotTest(private val theme: String, private val language: S
     @Test
     fun searchInterrupted() = capture("probes-search-interrupted") { Probes(UNHEARD, ListNotice.SearchInterrupted) }
 
+    // Monitoring ended with nothing to monitor, no cook or no signal: the row says so, and the
+    // message shows as the list does.
+    @Test
+    fun nothingToMonitor() = capture("probes-nothing-to-monitor") {
+        Probes(
+            listOf(
+                ROWS[0].copy(presence = ProbePresence.NothingToMonitor(30)),
+                ROWS[1].copy(presence = ProbePresence.NothingToMonitor(30, noSignal = true)),
+            ),
+            message = ProbesNotice.NothingToMonitor(30),
+        )
+    }
+
     @Test
     fun forget() = capture("probes-forget") {
         // The sheet over the dimmed list, as the app's modal bottom sheet shows it.
@@ -92,7 +106,12 @@ class ProbeListScreenshotTest(private val theme: String, private val language: S
 
     @Test
     fun settings() = capture("settings") {
-        SettingsScreen("0.1.0 (1)", THEME_LICENCES, onLicence = {}, onBack = {})
+        SettingsScreen(true, {}, "0.1.0 (1)", THEME_LICENCES, onLicence = {}, onBack = {})
+    }
+
+    @Test
+    fun settingsManual() = capture("settings-manual") {
+        SettingsScreen(false, {}, "0.1.0 (1)", THEME_LICENCES, onLicence = {}, onBack = {})
     }
 
     @Test
@@ -116,5 +135,5 @@ class ProbeListScreenshotTest(private val theme: String, private val language: S
 private val UNHEARD = ROWS.map { if (it.presence == ProbePresence.Nearby) it.copy(presence = ProbePresence.MinutesAgo(1)) else it }
 
 @Composable
-private fun Probes(rows: List<ProbeListRow>, notice: ListNotice? = null) =
-    ProbesScreen(rows, onPair = {}, onForget = {}, onSettings = {}, notice = notice)
+private fun Probes(rows: List<ProbeListRow>, notice: ListNotice? = null, message: ProbesNotice? = null) =
+    ProbesScreen(rows, onPair = {}, onOpen = {}, onForget = {}, onSettings = {}, notice = notice, message = message)

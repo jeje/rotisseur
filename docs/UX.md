@@ -69,7 +69,9 @@ flowchart TD
     A6 --> B
     B -->|Pair a probe| A1
     B -->|tap a probe| C[C Cook screen]
-    C -->|back, Stop following, docked| B
+    out([Probe out of its charger]) -->|Follow automatically| N[Ongoing notification]
+    N -->|tap| C
+    C -->|back, Stop following, Done, docked| B
 ```
 
 A permission the phone already grants is skipped (A2), and A6 shows only when Android reports
@@ -177,7 +179,8 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
 | B4 buttons | Forget / Cancel | Oublier / Annuler |
 | Settings title | Settings | Réglages |
 | Banner | D1, D2, D2b or D10 when the list cannot scan | D1, D2, D2b ou D10 quand la liste ne peut pas chercher |
-| Settings rows | Version / Open-source licences | Version / Licences open source |
+| Settings rows | Follow automatically / Version / Open-source licences | Suivre automatiquement / Version / Licences open source |
+| Follow automatically, its line | Starts following when you take a probe out of its charger. | Le suivi démarre quand vous sortez une sonde de son chargeur. |
 
 - **B1** shows once the last probe is forgotten, rather than the wizard; "Pair a probe" leads
   from it to A1. On first launch the wizard shows instead.
@@ -197,33 +200,45 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
   press or an overflow menu, as a bottom sheet. Forgetting releases the system association.
 - **Last-seen time**: minutes under an hour, the time for earlier today and yesterday, the date
   before, with its year when not this year; times and dates in the phone's own format.
-- **Settings** (gear) holds the app version and the open-source licences, each opening its text.
-  The language follows the phone.
+- **Settings** (gear) holds "Follow automatically", a switch on by default, then the app version
+  and the open-source licences, each opening its text. The language follows the phone.
+- **Follow automatically** starts following a saved probe when it is taken out of its charger,
+  even with the app closed and the phone locked: Android tells Rotisseur when the charger starts
+  advertising. Turned off, a probe is followed only from the list. A probe whose following the
+  person ended away from its charger, with "Stop following", "Done" or the summary's 30 minutes,
+  is not followed again on its own until it went back in its charger: Android sees the charger,
+  silent while it holds its probe with its lid closed, gone 5 minutes or more, then back.
+  Opening the probe from the list follows it at once.
 
 ## Following a cook
 
-Requirements: `cook-following`, `cook-notification` › Readable figures, `cook-alerts`, and
+Requirements: `cook-monitoring`, `cook-notification` › Readable figures, `cook-alerts`, and
 `cook-progress` for every remaining-time state.
 
 The cook screen, top to bottom, as C5 shows it:
 
 | Zone | Content in C5 | Type and colour |
 | --- | --- | --- |
-| Top bar | Back, the probe's name, signal icon, overflow menu | Top bar, `text` |
+| Top bar | Back, the probe's name, signal icon | Top bar, `text` |
 | State chip | A dot and "Cooking" | Caption, `text2` on `surface`; the dot in `accent` |
 | Readout | The core, "52 °C", and on the right the TARGET label over "65 °C" | Readout; Label and Title |
 | Progress | A bar from the starting core to the target, "6 °C" and "Target 65 °C" under it | `accent` on a `tile` track; Caption, `muted` |
 | Remaining card | REMAINING, "12:34", "Ready around 19:42" | Label; Countdown; Body, `text2` |
 | Wide tile | AMBIENT (PROBE) and "162 °C" on one line | Label; Display |
-| Two tiles | ELAPSED "18 min", SIGNAL "Good" with its icon | Label; Tile value |
+| Two tiles | ELAPSED "18 min"; SIGNAL with two rows, "Good" over "Phone" and "Fair" over "Probe" | Label; Tile value |
 | Text button | Stop following | Body, `text2` |
 
-Cards and tiles sit on `surface`. In C6 the chip, the readout and the bar turn `ok`; in D5 and
-D6 the values turn `muted`.
+Cards and tiles sit on `surface`. In C6 the chip, the readout and the bar turn `ok`; in D1, D5
+and D6 the values turn `muted`.
 
 - **Tiles follow capabilities.** A tile shows only a value the probe's driver declares
   (`probe-model`): the Thermomix Sensor declares core, ambient, target, remaining time, elapsed
   time and signal, so it has no battery tile.
+- **Signal** shows two links on the thresholds of A3, Good from -70 dBm, Fair from -85 dBm, Weak
+  below, which the core holds: Phone, the strength at which the phone hears the charger, read
+  every 5 seconds; and Probe, the strength at which the charger hears the probe, which the probe
+  reports in its frames. The top bar's icon shows the weaker of the two. A link without a
+  connection, or with a strength that could not be read, says None.
 - **Progress** runs from the core at the start of cooking to the target, the same segment as the
   notification's.
 - **Stop following** ends following and removes the notification, without forgetting the probe.
@@ -259,7 +274,10 @@ stateDiagram-v2
     D5: D5 Probe unheard
     D6: D6 Probe lost, alert E7
     D7: D7 Docked
+    D1: D1 Bluetooth off
     [*] --> F
+    F --> D1: Bluetooth off
+    D1 --> F: Bluetooth on, probe heard
     F --> D5: probe unheard
     D5 --> F: probe heard
     D5 --> D6: over 60 s, cook under way
@@ -270,6 +288,9 @@ stateDiagram-v2
     D6 --> D7: probe docked, alert withdrawn
     D7 --> [*]: following ends
 ```
+
+D1 can come from D5, D6 or D8 as well: while Bluetooth is off, the cook screen shows it whatever
+the link's state.
 
 | Screen | Core state | Chip | Remaining card |
 | --- | --- | --- | --- |
@@ -284,6 +305,7 @@ stateDiagram-v2
 | Text | English | French |
 | --- | --- | --- |
 | Labels | Core / Target / Ambient (probe) / Elapsed / Remaining / Signal | Cœur / Cible / Ambiante (sonde) / Écoulé / Restant / Signal |
+| Signal rows | Phone / Probe | Téléphone / Sonde |
 | Chips | No cook / Target set / Cooking / Target reached / Cook ended | Pas de cuisson / Cible réglée / Cuisson / Cible atteinte / Cuisson terminée |
 | C1 | No cook under way | Aucune cuisson en cours |
 | C1, Thermomix Sensor hint | Set a target on your Thermomix. Rotisseur follows the cook from there. | Réglez une cible sur votre Thermomix : Rotisseur suit la cuisson à partir de là. |
@@ -304,7 +326,14 @@ stateDiagram-v2
 - **C7** shows the same summary as the notification that replaces the ongoing one (E8). The peak
   core is the highest core reading from the start of cooking (`cook-events` › Cook summary): once
   the probe is out of the food, the last reading tells little. A summary without a time to target
-  leaves that tile out.
+  leaves that tile out. Following ends on "Done", once the probe is docked, or 30 minutes after
+  the summary shows, so that a probe left out of its charger does not hold the link for good.
+  It also ends after 30 minutes with nothing to follow: no cook under way and no target set, or
+  the probe unheard; a target set keeps it going. That ending is told on the list (D11): the
+  probe's row says so until the probe is followed again or forgotten, and a message says it once,
+  the next time the list shows, even after Android ended Rotisseur.
+- **The progress bar** counts from the core the cook started from, kept on the phone with the
+  probe followed, so that it comes back unchanged when Android restarts Rotisseur.
 
 ## Empty and error states
 
@@ -313,25 +342,32 @@ concern; full screens are kept for states that block everything.
 
 | Screen | When | English | French | Way out |
 | --- | --- | --- | --- | --- |
-| D1 | Bluetooth off | Bluetooth is off / Turn it on to follow your probes. | Le Bluetooth est désactivé / Activez-le pour suivre vos sondes. | Turn on: the system request |
+| D1 | Bluetooth off: on the list, in the wizard, and on the cook screen during following | Bluetooth is off / Turn it on to follow your probes. | Le Bluetooth est désactivé / Activez-le pour suivre vos sondes. | Turn on: the system request |
 | D2 | Nearby devices refused | Rotisseur can't reach your probe / Allow Nearby devices so Rotisseur can connect to the charger. | Rotisseur ne peut pas joindre votre sonde / Autorisez « Appareils à proximité » pour que Rotisseur se connecte au chargeur. | Allow: asks again |
 | D2b | Refused for good | Android won't ask again. Allow it in the app settings: Permissions › Nearby devices › Allow | Android ne le demandera plus. Autorisez-le dans les réglages de l'app : Autorisations › Appareils à proximité › Autoriser | Open settings |
 | D3 | Notifications off, on the cook screen | Notifications are off / You won't be told when the target is reached. | Notifications désactivées / Vous ne serez pas prévenu quand la cible sera atteinte. | Turn on |
 | D5 | Probe unheard, no probe-lost alert out (`cook-events` › Probe lost) | Waiting for the probe… / Last reading 18 s ago. | En attente de la sonde… / Dernière mesure il y a 18 s. | None: values dimmed, no alert |
 | D6 | Probe unheard, while alert E7 is out | Probe lost / No signal from the probe. Bring the phone closer to the charger; Rotisseur keeps trying. Last reading at 19:24 | Sonde perdue / Aucun signal de la sonde. Rapprochez le téléphone du chargeur ; Rotisseur réessaie. Dernière mesure à 19:24 | Keeps reconnecting; alert E7 |
-| D7 | Probe docked | Row: In its charger. Snackbar: Probe back in its charger: following ended. | Ligne : Dans son chargeur. Message : Sonde rangée dans son chargeur : suivi terminé. | None: following ends quietly |
-| D8 | Charger refuses the phone | The charger is busy / It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again, or follow your cooks through the Rotisseur gateway. | Le chargeur est occupé / Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l'un d'eux et réessayez, ou suivez vos cuissons par la passerelle Rotisseur. | Try again, as an icon / About the gateway |
+| D7 | Probe docked | Row: In its charger, until the charger is seen again later. Snackbar: Probe back in its charger: following ended. | Ligne : Dans son chargeur, jusqu'à ce que le chargeur soit revu. Message : Sonde rangée dans son chargeur : suivi terminé. | None: following ends quietly |
+| D8 | Charger refuses the phone | The charger is busy / It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again. | Le chargeur est occupé / Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l'un d'eux et réessayez. | Try again, as an icon; About the gateway once stage 4 ships, with its sentence back in the text |
 | D9 | Nothing found in 30 s | No probe found / Check these, then try again: • The probe is out of its charger. • The charger is within a few metres. • Bluetooth is on. | Aucune sonde trouvée / Vérifiez ces points, puis réessayez : • La sonde est hors de son chargeur. • Le chargeur est à quelques mètres. • Le Bluetooth est activé. | Try again, as an icon / Cancel |
 | D10 | The list's scan refused by Android twice in a row | Search interrupted / Android stopped the search for your probes. Rotisseur tries again on its own. | Recherche interrompue / Android a arrêté la recherche de vos sondes. Rotisseur réessaie de lui-même. | Try again, as an icon |
+| D11 | Following ended after 30 min with nothing to follow | Row: Following stopped: no cook for 30 min, or no signal for 30 min when the probe was unheard, until the probe is followed again or forgotten. Snackbar, once, with the same words. | Ligne : Suivi arrêté : aucune cuisson depuis 30 min, ou aucun signal depuis 30 min quand la sonde n'était plus entendue, jusqu'à ce que la sonde soit de nouveau suivie ou oubliée. Message, une fois, avec les mêmes mots. | Open the probe to follow it again |
 
+- **D1** on the cook screen takes the place of D5, D6 and D8 and dims the values as they do;
+  both signal rows say None.
+  Once Bluetooth is back on, following reconnects on its own (`cook-monitoring` › Automatic
+  reconnection), and the screen shows the link's state again.
 - **D5 and D6** keep the last values on screen, dimmed to the muted colour, with the age of the
   last reading. The remaining time keeps counting (`cook-progress` › Countdown between
   estimates).
 - **D7** never raises the probe-lost alert and withdraws one that is out (`cook-events` › Probe
-  docked, Probe docked after the loss), and removes the notification (`cook-following` › Docking
+  docked, Probe docked after the loss), and removes the notification (`cook-monitoring` › Docking
   ends following).
-- **D8** is the slot explanation of `cook-following` › Charger slots explained. "Slot" stays an
-  internal word; the person reads "places".
+- **D8** is the slot explanation of `cook-monitoring` › Charger slots explained. "Slot" stays an
+  internal word; the person reads "places". Besides "Try again", following tries again on its own
+  when the charger appears again or the person opens the probe from the list (`cook-monitoring` ›
+  Automatic reconnection).
 
 ## Notifications and alerts
 
@@ -490,5 +526,4 @@ D5 and D6, and the time of "Ready around 19:42".
 
 | Point | Decided by |
 | --- | --- |
-| Thresholds from the driver's signal to Good, Fair, Weak, None on the cook screen | `add-android-background-following` |
 | Colours of the Live Update chip and segment on each Android skin, and several Live Updates at once | `add-android-cook-notifications` |

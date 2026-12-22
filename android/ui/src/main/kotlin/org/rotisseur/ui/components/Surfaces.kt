@@ -61,21 +61,65 @@ fun ValueTile(
     icon: ImageVector? = null,
     tone: ValueTone = ValueTone.Normal,
 ) {
+    Tile(label, modifier) { TileValueRow(value, icon, tone) }
+}
+
+/** One of the values of a [ValuesTile]: [value], with its [icon], and [caption] under it. */
+data class TileValue(val value: String, val caption: String, val icon: ImageVector?)
+
+/**
+ * Several values under one label, each with its icon and a caption under it, as the signal tile's
+ * phone and probe.
+ */
+@Composable
+fun ValuesTile(
+    label: String,
+    values: List<TileValue>,
+    modifier: Modifier = Modifier,
+    tone: ValueTone = ValueTone.Normal,
+) {
     val colors = RotisseurTheme.colors
+    Tile(label, modifier) {
+        values.forEach { item ->
+            TileValueRow(item.value, item.icon, tone) {
+                Text(item.caption, RotisseurTheme.typography.caption, tone.color(colors.text2))
+            }
+        }
+    }
+}
+
+/** A tile's surface, with its [label] above its content. */
+@Composable
+private fun Tile(label: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .clip(RotisseurTheme.shapes.tile)
-            .background(colors.surface)
+            .background(RotisseurTheme.colors.surface)
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Label(label)
-        Row(
-            Modifier.padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) Icon(icon, null, tint = tone.color(colors.text2))
+        content()
+    }
+}
+
+/** A tile's value, after its [icon], with what [under] adds below it. */
+@Composable
+private fun TileValueRow(
+    value: String,
+    icon: ImageVector?,
+    tone: ValueTone,
+    under: @Composable () -> Unit = {},
+) {
+    val colors = RotisseurTheme.colors
+    Row(
+        Modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, null, tint = tone.color(colors.text2))
+        Column {
             Text(value, RotisseurTheme.typography.tileValue, tone.color(colors.text))
+            under()
         }
     }
 }
@@ -267,6 +311,23 @@ fun TopBar(
             )
         }
         actions()
+    }
+}
+
+/**
+ * A short message over the bottom of a screen, in the inverted colours, such as D7's "Probe back
+ * in its charger: monitoring ended." The screen that shows it decides how long it stays.
+ */
+@Composable
+fun Snackbar(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(RotisseurTheme.shapes.tile)
+            .background(RotisseurTheme.colors.text)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(text, RotisseurTheme.typography.body, RotisseurTheme.colors.bg)
     }
 }
 

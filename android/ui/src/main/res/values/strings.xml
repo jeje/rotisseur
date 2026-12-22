@@ -5,6 +5,9 @@
     <string name="unit_celsius" translatable="false">°C</string>
     <string name="temperature_celsius" translatable="false">%1$d °C</string>
     <string name="duration_minutes" translatable="false">%1$d min</string>
+    <!-- From an hour on, docs/UX.md, Voice: "1 h 05 min". -->
+    <string name="duration_hours_minutes" translatable="false">%1$d h %2$02d min</string>
+    <string name="duration_seconds" translatable="false">%1$d s</string>
 
     <!-- Labels, in sentence case: their style sets them in capitals. -->
     <string name="label_target">Target</string>
@@ -25,6 +28,9 @@
     <string name="signal_fair">Fair</string>
     <string name="signal_weak">Weak</string>
     <string name="signal_none">None</string>
+    <!-- Under a level: the link it measures, the phone to the charger, the charger to the probe. -->
+    <string name="signal_phone">Phone</string>
+    <string name="signal_probe">Probe</string>
 
     <!-- Read aloud for icons. -->
     <string name="cd_back">Back</string>
@@ -36,23 +42,55 @@
     <string name="progress_target">Target %1$s</string>
     <string name="reached_title">Take the dish out</string>
     <string name="reached_text">Reached in %1$s.</string>
+    <!-- C1 to C7, docs/UX.md. -->
+    <string name="no_cook_title">No cook under way</string>
+    <string name="no_cook_hint_thermomix_sensor">Set a target on your Thermomix. Rotisseur follows the cook from there.</string>
+    <string name="not_started_title">Not started</string>
+    <string name="not_started_text">Starts when the probe heats up</string>
+    <string name="estimating_title">Estimating…</string>
+    <!-- The argument is a duration, duration_minutes or duration_hours_minutes. -->
+    <string name="estimating_text">Cooking for %1$s</string>
+    <string name="about_value">about %1$s</string>
+    <string name="about_text">Settling as the probe learns the cook</string>
+    <string name="label_time_to_target">Time to target</string>
+    <string name="label_peak_core">Peak core</string>
+    <string name="cook_ended_text">Put the probe back in its charger.</string>
+    <!-- D7: following ended as the probe went back in its charger. -->
+    <string name="docked_message">Probe back in its charger: following ended.</string>
+    <!-- Following ended after a while with nothing to follow. The argument is duration_minutes, as "30 min". -->
+    <string name="nothing_to_monitor_message">Following stopped: no cook for %1$s.</string>
+    <!-- The same, as the probe was unheard all along. The argument is duration_minutes. -->
+    <string name="no_signal_message">Following stopped: no signal for %1$s.</string>
+    <!-- B3: a row of Your probes while a cook is followed, "Cooking · 52 °C", then "12:34 left". -->
+    <string name="row_cook" translatable="false">%1$s · %2$s</string>
+    <string name="row_left">%1$s left</string>
+
 
     <!-- Actions. -->
     <string name="action_got_it">Got it</string>
     <string name="action_stop_following">Stop following</string>
     <string name="action_try_again">Try again</string>
+    <string name="action_about_gateway">About the gateway</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_turn_on">Turn on</string>
+
+    <!-- The notification channel of the probes followed, as Android's settings list it. -->
+    <string name="notification_channel_following">Probes followed</string>
 
     <!-- Banners. -->
     <string name="bluetooth_off_title">Bluetooth is off</string>
     <string name="bluetooth_off_text">Turn it on to follow your probes.</string>
     <string name="notifications_off_title">Notifications are off</string>
     <string name="notifications_off_text">You won\'t be told when the target is reached.</string>
-    <string name="reconnecting_title">Reconnecting…</string>
-    <string name="reconnecting_text">Last reading %1$d s ago.</string>
+    <string name="reconnecting_title">Waiting for the probe…</string>
+    <!-- The argument is a duration, as "18 s" or "2 min". -->
+    <string name="reconnecting_text">Last reading %1$s ago.</string>
     <string name="probe_lost_title">Probe lost</string>
-    <string name="probe_lost_text">No signal for %1$s. Bring the phone closer to the charger; Rotisseur keeps trying.</string>
+    <string name="probe_lost_text">No signal from the probe. Bring the phone closer to the charger; Rotisseur keeps trying.</string>
+    <!-- The argument is a time in the phone's format. -->
+    <string name="probe_lost_last_reading">Last reading at %1$s</string>
+    <string name="charger_busy_title">The charger is busy</string>
+    <string name="charger_busy_text">It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again.</string>
     <string name="no_probe_title">No probe found</string>
     <string name="no_probe_text">Check these, then try again:</string>
     <string-array name="no_probe_checks">
@@ -117,6 +155,10 @@
     <string name="search_interrupted_title">Search interrupted</string>
     <string name="search_interrupted_text">Android stopped the search for your probes. Rotisseur tries again on its own.</string>
     <string name="presence_nearby">Nearby</string>
+    <string name="presence_in_charger">In its charger</string>
+    <!-- The argument is duration_minutes, as "30 min". -->
+    <string name="presence_nothing_to_monitor">Following stopped: no cook for %1$s</string>
+    <string name="presence_no_signal">Following stopped: no signal for %1$s</string>
     <!-- The argument is a duration in minutes, duration_minutes, as "2 min". -->
     <string name="presence_minutes_ago">Last seen %1$s ago</string>
     <!-- The arguments are a time, or a date, in the phone's format. -->
@@ -128,6 +170,8 @@
     <string name="action_forget">Forget</string>
     <string name="cd_forget">Forget %1$s</string>
     <string name="settings_title">Settings</string>
+    <string name="settings_follow_automatically">Follow automatically</string>
+    <string name="settings_follow_automatically_text">Starts following when you take a probe out of its charger.</string>
     <string name="settings_version">Version</string>
     <string name="settings_licences">Open-source licences</string>
 </resources>

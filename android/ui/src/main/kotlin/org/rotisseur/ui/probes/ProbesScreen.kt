@@ -1,10 +1,11 @@
-// Your probes (docs/UX.md, Your probes: B1, B2 and B4): the saved probes with their presence,
-// Forget at the end of each row, "Pair a probe", and the banner that says why the list cannot
-// hear its probes (D1, D2, D2b, D10). The screens draw what they are given and report the
-// person's choices: the app reads the saved probes, scans and forgets.
+// Your probes (docs/UX.md, Your probes: B1 to B4, and D7): the saved probes with their presence
+// or their cook, Forget at the end of each row, "Pair a probe", and the banner that says why the
+// list cannot hear its probes (D1, D2, D2b, D10). The screens draw what they are given and report
+// the person's choices: the app reads the saved probes, scans and forgets.
 package org.rotisseur.ui.probes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,10 +30,15 @@ import org.rotisseur.ui.components.Banner
 import org.rotisseur.ui.components.Card
 import org.rotisseur.ui.components.IconButton
 import org.rotisseur.ui.components.PrimaryButton
+import org.rotisseur.ui.components.Snackbar
 import org.rotisseur.ui.components.StateTone
 import org.rotisseur.ui.components.Text
 import org.rotisseur.ui.components.TextButton
 import org.rotisseur.ui.components.TopBar
+import org.rotisseur.ui.cook.CookScreenStage
+import org.rotisseur.ui.cook.chipText
+import org.rotisseur.ui.cook.countdownText
+import org.rotisseur.ui.cook.durationText
 import org.rotisseur.ui.icons.BluetoothOff
 import org.rotisseur.ui.icons.LinkOff
 import org.rotisseur.ui.icons.RotateCw
@@ -70,17 +76,40 @@ sealed interface ProbePresence {
 
     /** Heard on an earlier [date]: "Last seen 20 Dec". */
     data class Earlier(val date: String) : ProbePresence
+
+    /** Back in its charger, its monitoring just ended (D7): "In its charger". */
+    data object InCharger : ProbePresence
+
+    /**
+     * Its monitoring ended after [minutes] with nothing to monitor, until it is monitored again:
+     * "Following stopped: no cook for 30 min", or "no signal" when the probe was unheard.
+     */
+    data class NothingToMonitor(val minutes: Int, val noSignal: Boolean = false) : ProbePresence
+}
+
+/** A row's cook while it is monitored (B3): where it stands, and the core in whole degrees. */
+data class RowCook(val stage: CookScreenStage, val coreCelsius: Int?)
+
+/** A message over the bottom of the list. */
+sealed interface ProbesNotice {
+    /** D7: a probe went back in its charger, and its monitoring ended. */
+    data object MonitoringEnded : ProbesNotice
+
+    /** A probe's monitoring ended after [minutes] with nothing to monitor, or [noSignal] from it. */
+    data class NothingToMonitor(val minutes: Int, val noSignal: Boolean = false) : ProbesNotice
 }
 
 /**
  * A row of B2: a saved probe's [label], numbered when two share a driver, drawn by its
- * [driverKey], with its [presence], none for a probe never heard.
+ * [driverKey], with its [presence], none for a probe never heard, or, while it is monitored, its
+ * [cook] instead (B3).
  */
 data class ProbeListRow(
     val address: String,
     val label: String,
     val driverKey: String,
     val presence: ProbePresence?,
+    val cook: RowCook? = null,
 )
 
 /** Why the list cannot hear its probes, which its banner says, with one way out. */
@@ -101,18 +130,21 @@ enum class ListNotice {
 /**
  * B, the saved probes: a card per row, or B1 once none is saved, and "Pair a probe". Nothing
  * shows in the list while [rows] is null, until the saved probes are read, so that B1 does not
- * flash. A [notice] shows as a banner under the title, its action calling [onNoticeAction]. The
- * gear opens Settings.
+ * flash. A tap on a row opens its cook screen; the gear opens Settings. A [notice] shows as a
+ * banner under the title, its action calling [onNoticeAction]; a [message] shows over "Pair a
+ * probe".
  */
 @Composable
 fun ProbesScreen(
     rows: List<ProbeListRow>?,
     onPair: () -> Unit,
+    onOpen: (ProbeListRow) -> Unit,
     onForget: (ProbeListRow) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
     notice: ListNotice? = null,
     onNoticeAction: () -> Unit = {},
+    message: ProbesNotice? = null,
 ) {
     WizardScaffold(modifier) {
         TopBar(null) {
@@ -126,10 +158,24 @@ fun ProbesScreen(
                 rows.isEmpty() -> NoProbes()
                 else -> rows.forEach { row ->
                     key(row.address) {
-                        Card { SavedProbeRow(row, onForget = { onForget(row) }) }
+                        Card(Modifier.clip(RotisseurTheme.shapes.card).clickable { onOpen(row) }) {
+                            SavedProbeRow(row, onForget = { onForget(row) })
+                        }
                     }
                 }
             }
+        }
+        if (message != null) {
+            Snackbar(
+                when (message) {
+                    ProbesNotice.MonitoringEnded -> stringResource(R.string.docked_message)
+                    is ProbesNotice.NothingToMonitor -> stringResource(
+                        if (message.noSignal) R.string.no_signal_message else R.string.nothing_to_monitor_message,
+                        stringResource(R.string.duration_minutes, message.minutes),
+                    )
+                },
+                Modifier.padding(start = RotisseurDimensions.margin, end = RotisseurDimensions.margin, top = 8.dp),
+            )
         }
         PrimaryButton(stringResource(R.string.action_pair_probe), onPair, Modifier.bottomAction())
     }
@@ -170,15 +216,18 @@ private fun ListBanner(notice: ListNotice, onAction: () -> Unit) {
     }
 }
 
-/** A saved probe's row: its drawing, its label over its presence, and Forget at the end. */
+/**
+ * A saved probe's row: its drawing, its label over its cook or its presence, and Forget at the
+ * end.
+ */
 @Composable
 private fun SavedProbeRow(row: ProbeListRow, onForget: () -> Unit) {
-    ProbeRow(
-        probeIllustration(row.driverKey),
-        row.label,
-        iconSize = 40.dp,
-        below = row.presence?.let { presence -> { Caption(presenceText(presence)) } },
-    ) {
+    val below: (@Composable () -> Unit)? = when {
+        row.cook != null -> { { RowCookLines(row.cook) } }
+        row.presence != null -> { { Caption(presenceText(row.presence)) } }
+        else -> null
+    }
+    ProbeRow(probeIllustration(row.driverKey), row.label, iconSize = 40.dp, below = below) {
         IconButton(
             RotisseurIcons.LinkOff,
             stringResource(R.string.cd_forget, row.label),
@@ -199,6 +248,28 @@ private fun presenceText(presence: ProbePresence): String = when (presence) {
     is ProbePresence.Today -> stringResource(R.string.presence_today, presence.time)
     is ProbePresence.Yesterday -> stringResource(R.string.presence_yesterday, presence.time)
     is ProbePresence.Earlier -> stringResource(R.string.presence_earlier, presence.date)
+    ProbePresence.InCharger -> stringResource(R.string.presence_in_charger)
+    is ProbePresence.NothingToMonitor -> stringResource(
+        if (presence.noSignal) R.string.presence_no_signal else R.string.presence_nothing_to_monitor,
+        stringResource(R.string.duration_minutes, presence.minutes),
+    )
+}
+
+/** B3: "Cooking · 52 °C", then the time left when the core gives one. */
+@Composable
+private fun RowCookLines(cook: RowCook) {
+    val chip = chipText(cook.stage)
+    Caption(
+        cook.coreCelsius?.let {
+            stringResource(R.string.row_cook, chip, stringResource(R.string.temperature_celsius, it))
+        } ?: chip,
+    )
+    val left = when (val stage = cook.stage) {
+        is CookScreenStage.Countdown -> countdownText(stage.remainingSeconds)
+        is CookScreenStage.About -> stringResource(R.string.about_value, durationText(stage.minutes))
+        else -> null
+    }
+    if (left != null) Caption(stringResource(R.string.row_left, left))
 }
 
 /** No saved probe (B1): the probe's icon, then what to do, centred under the screen's title. */

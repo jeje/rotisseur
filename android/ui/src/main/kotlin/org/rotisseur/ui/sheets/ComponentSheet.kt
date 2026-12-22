@@ -86,7 +86,7 @@ private fun TargetReached() {
         Card(tone = StateTone.Ok) {
             Text(stringResource(R.string.reached_title), RotisseurTheme.typography.sheetTitle, colors.ok)
             Text(
-                stringResource(R.string.reached_text, stringResource(R.string.duration_minutes, 28)),
+                stringResource(R.string.reached_text, stringResource(R.string.duration_minutes, 27)),
                 RotisseurTheme.typography.body,
                 colors.text2,
                 Modifier.padding(top = 4.dp),
@@ -105,7 +105,7 @@ private fun Reconnecting() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Banner(
             stringResource(R.string.reconnecting_title),
-            stringResource(R.string.reconnecting_text, 18),
+            stringResource(R.string.reconnecting_text, stringResource(R.string.duration_seconds, 18)),
             StateTone.Warn,
             RotisseurIcons.BluetoothSearching,
             tabularFigures = true,
@@ -162,7 +162,7 @@ private fun Banners() {
         )
         Banner(
             stringResource(R.string.probe_lost_title),
-            stringResource(R.string.probe_lost_text, stringResource(R.string.duration_minutes, 1)),
+            stringResource(R.string.probe_lost_text),
             StateTone.Alert,
             RotisseurIcons.TriangleExclamationPoint,
             tabularFigures = true,

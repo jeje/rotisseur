@@ -142,9 +142,13 @@ fn resting_and_ended_after_the_target() {
     let mut probe = target_reached_at_t();
     assert_eq!(probe.heard(at(2), CookState::Resting, 66.0), []);
     assert_eq!(probe.heard(at(3), CookState::TargetReached, 66.0), []);
+    assert!(probe.events.cook_under_way());
     assert!(summary(&probe.heard(at(4), CookState::Ended, 64.0)).target_reached);
     assert_eq!(probe.heard(at(5), CookState::TargetReached, 64.0), []);
-    assert_eq!(probe.heard(at(6), CookState::Idle, 40.0), []);
+    assert!(!probe.events.cook_under_way());
+    assert_eq!(probe.heard(at(6), CookState::Resting, 64.0), []);
+    assert!(!probe.events.cook_under_way());
+    assert_eq!(probe.heard(at(7), CookState::Idle, 40.0), []);
 }
 
 #[test]
@@ -199,8 +203,34 @@ fn core_received_before_cooking() {
     assert_eq!(probe.heard(at(0), CookState::TargetSet, 90.0), []);
     assert_eq!(probe.unheard(at(1), CookState::Cooking), []);
     assert_eq!(probe.heard(at(2), CookState::Cooking, 55.0), []);
+    assert_eq!(probe.events.start_core_celsius(), Some(55.0));
     let ended = probe.heard(at(3), CookState::Idle, 50.0);
     assert_eq!(summary(&ended).peak_core_celsius, Some(55.0));
+    assert_eq!(probe.events.start_core_celsius(), None);
+}
+
+/// After a restart, a cook already cooking is the cook a previous run followed: it keeps the start
+/// core that run gave, not the core received now.
+#[test]
+fn start_core_restored_for_the_cook_carried_on() {
+    let mut probe = Probe::connected(T);
+    probe.events.restore_start_core_celsius(8.0);
+    assert_eq!(probe.heard(at(0), CookState::Cooking, 40.0), []);
+    assert_eq!(probe.events.start_core_celsius(), Some(8.0));
+    assert_eq!(probe.heard(at(1), CookState::Idle, 41.0).len(), 1);
+    assert_eq!(probe.heard(at(2), CookState::TargetSet, 12.0), []);
+    assert_eq!(probe.heard(at(3), CookState::Cooking, 13.0), []);
+    assert_eq!(probe.events.start_core_celsius(), Some(13.0), "a later cook starts afresh");
+}
+
+/// A cook first reported set, after a restart, is a new cook: the restored start core is not its.
+#[test]
+fn start_core_restored_not_for_a_new_cook() {
+    let mut probe = Probe::connected(T);
+    probe.events.restore_start_core_celsius(8.0);
+    assert_eq!(probe.heard(at(0), CookState::TargetSet, 20.0), []);
+    assert_eq!(probe.heard(at(1), CookState::Cooking, 21.0), []);
+    assert_eq!(probe.events.start_core_celsius(), Some(21.0));
 }
 
 #[test]

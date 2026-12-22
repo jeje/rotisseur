@@ -16,6 +16,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Client | A device connected to the charger: a Thermomix, a phone, a gateway |
 | Cook | From the target being set to the cook being reset: under way until it is idle or ended, and once ended, over until it is idle, set or cooking again. It has started cooking once it is seen cooking, at its target or resting |
 | Cook event | A moment of a cook that calls for attention: target reached, probe lost, probe found, or cook ended. Decided once in the core, from the snapshots, the link and the time; each client only decides how to alert. `CookEvent` in the core |
+| Cook monitor | The cook screen's state of one probe, without Android: it feeds the probe monitor with frames, connections and time, and says what to do next with the connection. `CookMonitor` in the app's `:monitoring` module |
 | Cook state | Idle, target set, cooking, target reached, resting, ended, or unknown |
 | Cook summary | What a cook came to, carried by the cook-ended event: its target, whether it was reached, the time to target and the peak core. `CookSummary` in the core |
 | Core | Temperature of the probe's internal sensor, inside the food |
@@ -34,6 +35,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Last seen | The time a client last heard a saved probe, from its scan or its readings. Kept with the saved probe on the wall clock, since it outlives the app's process |
 | Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost or docked. Computed in the core from the times the client gives. `LinkState` in the core |
 | Lost | The link state once a connection has ended without the probe reported docked, until the probe is heard again, is reported docked, or a new connection turns silent |
+| Monitoring | What a client does with a probe from the moment it asks for its readings until the cook ends or the probe is docked. Code, specs and docs say monitor; the app's text says follow ("Stop following", "Follow automatically") |
 | Nearby | The presence of a saved probe that a client's scan heard within the last 30 seconds. `Presence::Nearby` in the core |
 | Passive scan | A scan that only listens, and so receives advertising packets alone. The ESPHome Bluetooth proxies measured scan this way: Home Assistant sets a proxy's scan mode, and so the gateway's on a board shared with a proxy |
 | Peak core | The highest core reading of a cook, from the start of cooking to its end. Shown instead of the last one, which tells little once the probe is out of the food |
@@ -42,8 +44,10 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Probe | The thermometer in the food |
 | Probe found | After a probe-lost event, the cook event once the probe is heard again, docked, or its cook is over, so that clients withdraw their alert |
 | Probe label | How a client names a probe: its type's display name, followed by "(2)", "(3)"… from the second probe of a type on, saved probes first in the order of pairing, then nearby ones |
+| Probe link | The Bluetooth connection a client holds to one monitored probe's charger. `ProbeLink` in the Android app. Not the link state, which the core computes from it |
 | Probe listing | The rules every client follows to list probes: address key, probe labels, scan signal level and presence. `probe-listing` in the specs, the `listing` module of `rotisseur-core` |
 | Probe lost | The cook event once the probe has gone unheard for more than 60 s during a cook under way, counted at the earliest from the first snapshot that reported the cook and from the last time the link was found docked, not docked. Not the lost link state: out of reach, the connection stays open and the link turns silent |
+| Probe monitor | The bindings' one object per monitored probe: its session, link state, cook events and remaining time, from the frames, connections and times a client gives. `ProbeMonitor` in `rotisseur-uniffi` |
 | Remaining time | What clients show of a cook: estimating, approximate display, precise display, done, or nothing. `RemainingTime` in the core |
 | Saved probe | A probe a client has paired with and keeps: its driver key, its address, its address type when the system gives it, its association and its last-seen time |
 | Scan response | A second packet a probe sends only to an active scanner that asks for it. Android and macOS merge it with the advertising packet |

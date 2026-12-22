@@ -8,6 +8,7 @@
 mod discovery;
 mod drivers;
 mod listing;
+mod monitor;
 mod session;
 mod snapshot;
 
@@ -19,6 +20,7 @@ pub use listing::{
     Presence, ScanSignalLevel, address_key, measured_rssi, presence, probe_labels,
     scan_signal_level,
 };
+pub use monitor::{CookEvent, CookSummary, LinkState, ProbeMonitor, RemainingTime};
 use rotisseur_core::driver::Uuid;
 pub use session::{BindingError, Disconnection, FrameError, ProbeSession};
 pub use snapshot::{Channel, ChannelKind, CookState, CookStatus, Snapshot};
