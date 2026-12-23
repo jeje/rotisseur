@@ -121,18 +121,23 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - ✅ Cook events (`add-cook-events`): the moments a client alerts on, target reached, probe lost
   and found again, and cook ended with its summary, decided once in the core from the snapshots
   and the link state. The app, and later the gateway, only show them.
-- First-run pairing wizard: scan filtered on supported probes, select, continue; then a list of
-  saved probes. Android Companion Device Manager for the system pairing dialog and background start.
-- Foreground service of type `connectedDevice` holding the Bluetooth link.
-- Live Update notification (Android 16 and later, `ProgressStyle`): core against target, remaining
-  time, progress from start to target. Classic ongoing notification as a fallback.
-- Alerts: target reached, probe lost, cook ended.
-- Light and dark themes following the system setting, one accent colour, a geometric typeface
+- ✅ First-run pairing wizard (`add-android-pairing-wizard`, `add-android-probe-list`): scan
+  filtered on supported probes, select, continue; then a list of saved probes. Android Companion
+  Device Manager for the system pairing dialog and background start.
+- ✅ Foreground service of type `connectedDevice` holding the Bluetooth link
+  (`add-android-background-following`).
+- ✅ Live Update notification (`add-android-cook-notifications`; Android 16 and later,
+  `ProgressStyle`): core against target, remaining time, progress from start to target. Classic
+  ongoing notification as a fallback.
+- ✅ Alerts (`add-android-cook-notifications`): target reached, probe lost, cook ended.
+- ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
   "oven". Details in `docs/UX.md`.
 - Release: signed sideload APK attached to a GitHub release after each merge that changes the app,
   with the licence texts of the Rust crates the core links (decision 0003).
 - Exit check: a complete real cook monitored on a physical phone, with the notification and alerts.
+  Seen on a phone so far: pairing, the list, the start from the charger, reconnection and the
+  ongoing notification. The Live Update, the alerts and a cook with the phone locked wait for it.
 
 ## Stage 4 — Gateway
 

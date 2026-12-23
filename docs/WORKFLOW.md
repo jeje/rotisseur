@@ -23,7 +23,8 @@ with scenarios), an optional design and a task list.
    clock.
 4. **Archive**: last commit of the implementation pull request, once the tasks are done:
    `openspec archive <name>` moves the deltas into `openspec/specs/`, so `main` gets the code and
-   its specs in the same squash.
+   its specs in the same squash. The same pull request ticks its item in `docs/ROADMAP.md` and,
+   when it ships or changes a feature of the README's status table, updates that row.
 
 `openspec validate --all --strict` runs in `just check`. The device protocol stays in
 `docs/PROTOCOL.md`: specs refer to it, they never restate it.
