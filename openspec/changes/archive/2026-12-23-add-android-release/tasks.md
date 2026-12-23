@@ -4,13 +4,13 @@ Starts once `add-android-cook-notifications` is merged.
 
 ## 1. Release
 
-- [ ] 1.1 Signed sideload APK attached to a GitHub release after each merge that changes the app,
+- [x] 1.1 Signed sideload APK attached to a GitHub release after each merge that changes the app,
   the process in `docs/RELEASE.md`; the release key and its secrets set up by the maintainer —
   verify: the APK of a release installs over the previous one on a physical phone
-  Open: the first release comes out when this change is merged; the second comes with the next
-  merge that changes `android/` (#29), and the install over the first is checked then, by adb.
-  By adb on 2026-12-23, the debug build of this change installed over the previous one, its saved
-  probe kept, Settings showing "0.1.0 (1)" and the crates' licence.
+  Done: verified on 2026-12-23 by adb: 0.1.0 (2), from the release
+  [`android-v0.1.0-2`](https://github.com/jeje/rotisseur/releases/tag/android-v0.1.0-2), installed
+  by `adb install -r` over 0.1.0 (1), with the same certificate and the same uid and first-install
+  time, the paired probe kept, and no gesture asked on the phone.
   - [x] 1.1.1 The release workflow, the release APK built unsigned then signed by a separate job
     from the environment, its version name a semver and its version code a base plus the
     workflow's run number, and `docs/RELEASE.md` — verify: actionlint, `just android-release 1`

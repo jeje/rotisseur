@@ -42,8 +42,10 @@ The Android SDK comes from Android Studio or Homebrew's `android-commandlinetool
    one exception is the app's translated strings: `values-fr/strings.xml` under `android/`, and
    the French strings that `docs/UX.md` specifies.
 5. **Behaviour changes go through OpenSpec**: a change under `openspec/changes/`, reviewed before
-   any code. Fixes, docs and CI go straight to a pull request. A pull request that ships or
-   changes a feature of the README's status table updates its row, as it does `docs/ROADMAP.md`.
+   any code, and archived only once all its tasks are done, even after its pull request merges
+   ([`docs/WORKFLOW.md`](docs/WORKFLOW.md#openspec)). Fixes, docs and CI go straight to a pull
+   request. A pull request that ships or changes a feature of the README's status table updates
+   its row, as it does `docs/ROADMAP.md`.
 6. **One branch and one pull request per change** into `main`, Conventional Commits, squash merge.
 7. **Human gates**: merge to `main`, force-push or history rewrite, tags and releases, repository
    visibility, anything touching a secret. Stop and ask.

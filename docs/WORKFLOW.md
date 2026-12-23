@@ -21,10 +21,17 @@ with scenarios), an optional design and a task list.
 2. **Review**: the maintainer reads the proposal and the scenarios before any code is written.
 3. **Apply**: implement the tasks; each scenario becomes a test on fixtures or a deterministic
    clock.
-4. **Archive**: last commit of the implementation pull request, once the tasks are done:
-   `openspec archive <name>` moves the deltas into `openspec/specs/`, so `main` gets the code and
-   its specs in the same squash. The same pull request ticks its item in `docs/ROADMAP.md` and,
-   when it ships or changes a feature of the README's status table, updates that row.
+4. **Archive**: only once every task of the change is done, as the last commit of the pull
+   request that does its last task: `openspec archive <name>` moves the deltas into
+   `openspec/specs/`. A change with a task still open, such as a check on a physical phone or a
+   real cook, is not archived: it stays in `openspec/changes/` after its pull request merges,
+   each open task saying why, and its deltas wait there for that last pull request.
+5. **Roadmap and README**: the pull request that ships a feature ticks its item in
+   `docs/ROADMAP.md` and, when it ships or changes a feature of the README's status table,
+   updates that row.
+
+Changes archived before this rule with tasks still open stay archived; those tasks are listed in
+[Pending checks](ROADMAP.md#pending-checks).
 
 `openspec validate --all --strict` runs in `just check`. The device protocol stays in
 `docs/PROTOCOL.md`: specs refer to it, they never restate it.

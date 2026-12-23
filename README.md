@@ -42,7 +42,7 @@ not yet followed a whole real cook on a phone: that check closes the Android sta
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |
 | 📏 **Readable across the kitchen**, on a folded or unfolded phone, and with large text | ✅ folded, checked on a phone · unfolded: not yet |
-| 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one | 🚧 delivered · not verified: two releases, the second over the first |
+| 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one | ✅ checked on a phone: the second release over the first, its paired probe kept |
 | 📜 **Version and licences in Settings**, the Rust crates' included | ✅ |
 
 ## How it works
@@ -72,7 +72,7 @@ You will need a Thermomix Sensor with its charger, and an Android 12 or later ph
 
 ## What's next
 
-1. **Android app**, now: the first signed APK, then a whole real cook followed on a phone.
+1. **Android app**, now: a whole real cook followed on a phone, with the released APK.
 2. **Gateway**: an ESP32 running ESPHome monitors the probe: Home Assistant first, built and
    awaiting a real cook; then MQTT and the app.
 3. **Second probe**: the ThermoPro TP90x family, with Rotisseur's own time estimate.
