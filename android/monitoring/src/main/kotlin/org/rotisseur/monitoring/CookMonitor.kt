@@ -59,6 +59,7 @@ class CookMonitor(val driverKey: String, acknowledged: Boolean = false, startCor
     /** The restored starting core, until the probe reports a cook: kept as it was until then. */
     private var restoredStartCore = startCoreCelsius
     private var ending: Ending? = null
+    private val alerts = mutableListOf<AlertChange>()
 
     /** Whether monitoring has ended, and why; null while it goes on. */
     val ended: Ending?
@@ -153,6 +154,13 @@ class CookMonitor(val driverKey: String, acknowledged: Boolean = false, startCor
         return events
     }
 
+    /**
+     * The alert changes of the cook events raised since the last call, in their order: frames
+     * arrive on Android's Bluetooth thread, the alerts are posted on the service's timer.
+     */
+    @Synchronized
+    fun takeAlerts(): List<AlertChange> = alerts.toList().also { alerts.clear() }
+
     /** "Got it" on C6: the screen stops asking, monitoring goes on. See [MonitorState.stage]. */
     @Synchronized
     fun acknowledge() {
@@ -214,7 +222,14 @@ class CookMonitor(val driverKey: String, acknowledged: Boolean = false, startCor
     }
 
     private fun observe(events: List<CookEvent>, atMillis: Long) {
+        val targetCelsius = monitored.snapshot().cook?.targetCelsius
         for (event in events) {
+            // The "Got it" given before the restart answers the core's target reached again.
+            if (event == CookEvent.TargetReached && restoredAcknowledged) {
+                restoredAcknowledged = false
+                continue
+            }
+            alerts += alertChanges(listOf(event), targetCelsius)
             when (event) {
                 CookEvent.ProbeLost -> lostAlert = true
                 CookEvent.ProbeFound -> lostAlert = false
@@ -222,8 +237,7 @@ class CookMonitor(val driverKey: String, acknowledged: Boolean = false, startCor
                     summary = event
                     summarySinceMillis = atMillis
                 }
-                CookEvent.TargetReached ->
-                    if (restoredAcknowledged) restoredAcknowledged = false else acknowledged = false
+                CookEvent.TargetReached -> acknowledged = false
             }
         }
     }

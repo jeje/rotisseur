@@ -10,7 +10,8 @@ core decides when, once for every client (`cook-events`); the app decides how.
 ### Requirement: Target reached alert
 
 On each target-reached event of the core, the app SHALL raise an alert that makes sound and
-vibration, separate from the ongoing notification, until the person acknowledges it.
+vibration, separate from the ongoing notification, until the person acknowledges it or the core
+hands out the cook-ended event, which withdraws it.
 
 #### Scenario: Target reached
 
@@ -18,6 +19,12 @@ vibration, separate from the ongoing notification, until the person acknowledges
 - **WHEN** the core hands out a target-reached event
 - **THEN** the app raises one alert that rings and vibrates until the person acknowledges it,
   and the ongoing notification stays
+
+#### Scenario: Cook ended before "Got it"
+
+- **GIVEN** a target-reached alert the person has not acknowledged
+- **WHEN** the core hands out a cook-ended event
+- **THEN** the app withdraws the alert, and the cook's summary shows
 
 ### Requirement: Probe lost alert
 

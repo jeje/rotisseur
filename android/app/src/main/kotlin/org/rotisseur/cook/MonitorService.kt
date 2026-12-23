@@ -1,8 +1,8 @@
 // The foreground service of type `connectedDevice` that holds the probes' connections while their
 // cooks are monitored, screen off and app in the background (`cook-monitoring` › Background
-// monitoring). It runs the timer that calls the core every second, shows the notification Android
-// requires, the probe's label alone until `add-android-cook-notifications` gives it its content,
-// and stops once no probe is monitored. It keeps its probes on disk: a service Android killed comes
+// monitoring). It runs the timer that calls the core every second, shows each cook's ongoing
+// notification, the one Android requires among them, raises and withdraws the alerts of the core's
+// cook events (`cook-notification`, `cook-alerts`), and stops once no probe is monitored. It keeps its probes on disk: a service Android killed comes
 // back with them, `START_STICKY`, and monitors them again; so does the app's process when it starts,
 // or when a watched probe's charger appears, since Android does not always restart the service.
 // When Bluetooth comes back on, it has its links connect again.
@@ -10,8 +10,6 @@ package org.rotisseur.cook
 
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.Service
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
@@ -27,17 +25,20 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import org.rotisseur.R
+import org.rotisseur.monitoring.AlertChange
+import org.rotisseur.monitoring.CookNotification
 import org.rotisseur.monitoring.CookStage
 import org.rotisseur.monitoring.Ending
 import org.rotisseur.monitoring.LinkView
 import org.rotisseur.monitoring.MonitorState
+import org.rotisseur.monitoring.notification
+import org.rotisseur.monitoring.sameAs
 import org.rotisseur.system.EndedProbesFile
 import org.rotisseur.system.GattProbeLink
 import org.rotisseur.system.KeptProbe
 import org.rotisseur.system.MonitoredProbesFile
 import org.rotisseur.system.NothingToMonitor
 import org.rotisseur.system.NothingToMonitorFile
-import org.rotisseur.ui.R as UiR
 import uniffi.rotisseur_uniffi.BindingException
 
 /** Builds the link of a probe, for the service, with what a previous run kept of its cook. */
@@ -48,6 +49,10 @@ fun interface ProbeLinkFactory {
 class MonitorService : Service() {
     private val links = linkedMapOf<String, ProbeLink>()
     private val notified = mutableMapOf<String, Int>()
+
+    /** The ongoing notification last posted, by probe: Android is told only of a change. */
+    private val posted = mutableMapOf<String, MonitorState?>()
+    private lateinit var notifications: CookNotifications
     private val kept = mutableMapOf<String, KeptProbe>()
     private val file by lazy { MonitoredProbesFile(this) }
     private val ended by lazy { EndedProbesFile(this) }
@@ -65,6 +70,9 @@ class MonitorService : Service() {
      * foreground: Android ends the app when such a service stops before it does.
      */
     private var foregroundOwed = false
+
+    /** The notification the service is in the foreground under, which only leaving it removes. */
+    private var foreground: Int? = null
     private val handler = Handler(Looper.getMainLooper())
     private val ticking = object : Runnable {
         override fun run() {
@@ -85,12 +93,9 @@ class MonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val channel = NotificationChannel(
-            CHANNEL,
-            getString(UiR.string.notification_channel_following),
-            NotificationManager.IMPORTANCE_LOW,
-        )
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        notifications = CookNotifications(this)
+        notifications.createChannels()
+        notifications.cancelOngoing()
         ContextCompat.registerReceiver(
             this,
             bluetoothState,
@@ -124,7 +129,11 @@ class MonitorService : Service() {
                     monitorAll(listOf(stored?.copy(probe = probe) ?: KeptProbe(probe, acknowledged = false)))
                 }
             }
-            ACTION_ACKNOWLEDGE -> address?.let(links::get)?.acknowledge()
+            ACTION_ACKNOWLEDGE -> if (address != null) {
+                links[address]?.acknowledge()
+                // Withdrawn even with no probe monitored: an alert never rings on unanswered.
+                notifications.cancel(address, ProbeNotice.TARGET_REACHED)
+            }
             ACTION_RETRY -> address?.let(links::get)?.retry()
             ACTION_STOP -> address?.let(links::get)?.stop(Ending.STOPPED)
             ACTION_FORGET -> address?.let { forgotten ->
@@ -146,6 +155,9 @@ class MonitorService : Service() {
         links.keys.forEach(file::forget)
         links.values.forEach(ProbeLink::close)
         links.clear()
+        // No alert or progress outlives the monitoring that kept it up to date.
+        notified.forEach { (address, id) -> withdraw(address, id) }
+        notified.clear()
         Monitors.publish(emptyMap())
         super.onDestroy()
     }
@@ -180,8 +192,9 @@ class MonitorService : Service() {
     private fun monitor(kept: KeptProbe) {
         val probe = kept.probe
         links[probe.address]?.let { link ->
-            val ending = link.state(SystemClock.elapsedRealtime()).ended ?: return link.wake()
-            end(link, ending)
+            val state = link.state(SystemClock.elapsedRealtime())
+            val ending = state.ended ?: return link.wake()
+            end(link, state, ending)
         }
         if (!canConnect(this)) return
         val link = try {
@@ -194,18 +207,28 @@ class MonitorService : Service() {
             return
         }
         val id = nextNotification++
+        val shown = notifications.ongoing(probe, null)
         if (links.isEmpty()) {
             try {
-                ServiceCompat.startForeground(this, id, notification(probe), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+                ServiceCompat.startForeground(this, id, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             } catch (refused: ForegroundServiceStartNotAllowedException) {
                 link.close()
                 throw refused
             }
+            foreground = id
             foregroundOwed = false
         } else {
-            notify(id, probe)
+            notifications.post(id, shown)
         }
+        // Once monitoring starts, not before: with Android refusing the foreground, they stay. A
+        // summary left by an earlier cook of this probe goes: a new one starts. So do the alerts a
+        // service Android killed left: this link's core never raised them, so it would never
+        // withdraw them, and raises its own if they are still due.
+        notifications.cancel(probe.address, ProbeNotice.ENDED)
+        notifications.cancel(probe.address, ProbeNotice.TARGET_REACHED)
+        notifications.cancel(probe.address, ProbeNotice.PROBE_LOST)
         notified[probe.address] = id
+        posted[probe.address] = null
         keep(kept)
         links[probe.address] = link
         link.start()
@@ -213,7 +236,10 @@ class MonitorService : Service() {
         handler.postDelayed(ticking, TICK_MILLIS)
     }
 
-    /** Calls every link on the timer, publishes their states, and lets the ended ones go. */
+    /**
+     * Calls every link on the timer, publishes their states, updates their notifications and
+     * alerts, and lets the ended ones go.
+     */
     private fun tick() {
         val now = SystemClock.elapsedRealtime()
         val shown = linkedMapOf<String, MonitorReading>()
@@ -222,10 +248,13 @@ class MonitorService : Service() {
             val state = link.state(now)
             val ending = state.ended
             if (ending == null) {
+                // Not once monitoring ends: an alert raised then would ring, then go at once.
+                alert(link.probe, link.takeAlerts())
                 shown[link.probe.address] = MonitorReading(link.probe, state, now)
                 keepCook(link.probe, state)
+                show(link.probe, state)
             } else {
-                end(link, ending)
+                end(link, state, ending)
             }
         }
         Monitors.publish(shown)
@@ -241,20 +270,57 @@ class MonitorService : Service() {
         if (foregroundOwed) {
             foregroundOwed = false
             try {
-                val placeholder = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground).build()
+                val placeholder = Notification.Builder(this, CookNotifications.CHANNEL_ONGOING).setSmallIcon(R.drawable.ic_launcher_foreground).build()
                 ServiceCompat.startForeground(this, IDLE_NOTIFICATION, placeholder, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             } catch (refused: RuntimeException) {
                 Log.w(TAG, "Android refused the foreground to a service about to stop", refused)
             }
         }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        foreground = null
         stopSelf(lastStart)
     }
 
-    private fun end(link: ProbeLink, ending: Ending) {
-        val address = link.probe.address
-        val heard = link.state(SystemClock.elapsedRealtime()).link == LinkView.Heard
+    /** Withdraws the ongoing notification [id] of the probe at [address], and its alerts. */
+    private fun withdraw(address: String, id: Int) {
+        notifications.cancel(id)
+        notifications.cancel(address, ProbeNotice.TARGET_REACHED)
+        notifications.cancel(address, ProbeNotice.PROBE_LOST)
+    }
+
+    /**
+     * Posts the ongoing notification of [probe] when what it says changed: a countdown's end moving
+     * by a few seconds does not, since Android counts it down itself.
+     */
+    private fun show(probe: MonitoredProbe, state: MonitorState) {
+        val id = notified[probe.address] ?: return
+        val content = state.notification()
+        // Not shown without the permission: the next tick shows it once the person allows it.
+        if (!notifications.canPost() || content.sameAs(posted[probe.address]?.notification())) return
+        posted[probe.address] = state
+        notifications.post(id, notifications.ongoing(probe, state))
+    }
+
+    /** E6 and E7, raised or withdrawn as the core's cook events say; "Got it" also withdraws E6. */
+    private fun alert(probe: MonitoredProbe, changes: List<AlertChange>) {
+        if (probe.address !in notified) return
+        for (change in changes) {
+            when (change) {
+                is AlertChange.TargetReached ->
+                    notifications.post(probe, ProbeNotice.TARGET_REACHED, notifications.targetReached(probe, change.targetCelsius))
+                AlertChange.ProbeLost -> notifications.post(probe, ProbeNotice.PROBE_LOST, notifications.probeLost(probe))
+                AlertChange.ProbeLostWithdrawn -> notifications.cancel(probe.address, ProbeNotice.PROBE_LOST)
+                AlertChange.TargetReachedWithdrawn -> notifications.cancel(probe.address, ProbeNotice.TARGET_REACHED)
+            }
+        }
+    }
+
+    private fun end(link: ProbeLink, state: MonitorState, ending: Ending) {
+        val probe = link.probe
+        val address = probe.address
+        val heard = state.link == LinkView.Heard
         links.remove(address)
+        posted.remove(address)
         link.close()
         kept.remove(address)
         file.forget(address)
@@ -272,16 +338,35 @@ class MonitorService : Service() {
         } else {
             idle.clear(address)
         }
-        notified.remove(address)?.let { getSystemService(NotificationManager::class.java).cancel(it) }
+        val endedId = notified.remove(address)
+        endedId?.let { id ->
+            withdraw(address, id)
+            // E8 outlives monitoring once its cook ended, whether the probe went back in its
+            // charger or its summary showed its 30 minutes (D-99); "Stop following" and "Done"
+            // take it away.
+            val summary = state.notification()
+            if (ending in SUMMARY_KEPT && summary is CookNotification.Ended) {
+                notifications.post(probe, ProbeNotice.ENDED, notifications.ended(probe, summary))
+            }
+        }
         Monitors.ended(address, ending)
         // The service's own notification goes with its probe: another probe's takes its place.
         val next = links.values.firstOrNull() ?: return
         val id = checkNotNull(notified[next.probe.address])
+        val shown = notifications.ongoing(next.probe, posted[next.probe.address])
         try {
-            ServiceCompat.startForeground(this, id, notification(next.probe), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            ServiceCompat.startForeground(this, id, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            foreground = id
         } catch (refused: RuntimeException) {
-            // The service stays in the foreground under the ended probe's notification.
             Log.w(TAG, "Android refused to move the foreground to the next probe", refused)
+            // The service stays in the foreground under the ended probe's notification, which
+            // Android does not let it withdraw: the next probe's shows there instead of twice.
+            val held = foreground
+            if (held != null && held == endedId) {
+                notifications.cancel(id)
+                notifications.post(held, shown)
+                notified[next.probe.address] = held
+            }
         }
     }
 
@@ -306,31 +391,8 @@ class MonitorService : Service() {
         file.keep(probe)
     }
 
-    private fun notify(id: Int, probe: MonitoredProbe) {
-        // Without the permission, Android shows the service's notification in the task manager only.
-        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            getSystemService(NotificationManager::class.java).notify(id, notification(probe))
-        }
-    }
-
-    /** The notification Android requires: the probe's label alone. */
-    private fun notification(probe: MonitoredProbe): Notification = Notification.Builder(this, CHANNEL)
-        .setSmallIcon(R.drawable.ic_launcher_foreground)
-        .setContentTitle(probe.label)
-        .setOngoing(true)
-        .setCategory(Notification.CATEGORY_SERVICE)
-        .setContentIntent(launcher())
-        .build()
-
-    private fun launcher() = packageManager.getLaunchIntentForPackage(packageName)?.let {
-        android.app.PendingIntent.getActivity(this, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE)
-    }
-
     companion object {
         private const val TAG = "MonitorService"
-        private const val CHANNEL = "following"
         private const val FIRST_NOTIFICATION = 1
         private const val IDLE_NOTIFICATION = Int.MAX_VALUE
         private const val TICK_MILLIS = 1_000L
@@ -348,6 +410,9 @@ class MonitorService : Service() {
 
         /** The endings the person chose with the probe out of its charger. */
         private val AWAY_FROM_CHARGER = setOf(Ending.STOPPED, Ending.DONE, Ending.SUMMARY_TIMED_OUT)
+
+        /** The endings that leave a cook's summary behind them, once its cook ended. */
+        private val SUMMARY_KEPT = setOf(Ending.DOCKED, Ending.SUMMARY_TIMED_OUT)
 
         /** How the service builds its links: over Bluetooth, or a test's. */
         internal var factory: ProbeLinkFactory = ProbeLinkFactory { context, kept ->
@@ -399,8 +464,16 @@ class MonitorService : Service() {
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
 
-        /** "Got it" on C6 for the probe at [address]. */
-        fun acknowledge(context: Context, address: String) = send(context, ACTION_ACKNOWLEDGE, address)
+        /**
+         * "Got it" on C6 or E6 for the probe at [address]. With no service monitoring it, as when
+         * Android ended the app's process, it is kept on disk for the service that resumes the
+         * probe, or its core would raise E6 again.
+         */
+        fun acknowledge(context: Context, address: String) {
+            if (address in Monitors.probes.value) return send(context, ACTION_ACKNOWLEDGE, address)
+            val file = MonitoredProbesFile(context)
+            file.read().firstOrNull { it.probe.address == address }?.let { file.keep(it.copy(acknowledged = true)) }
+        }
 
         /** "Try again" on D8 for the probe at [address]. */
         fun retry(context: Context, address: String) = send(context, ACTION_RETRY, address)

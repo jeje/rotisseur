@@ -2,15 +2,23 @@
 // in the foreground while a probe is monitored, with a notification that names it, and stops, its
 // notification gone, once monitoring ends; and Monitoring survives the app's process: a service
 // Android killed comes back with its probes, and so do they when the app's process starts or a
-// watched probe's charger appears. Its links are fakes: these tests load no core.
+// watched probe's charger appears. `cook-notification` › Promotion refused by the person and
+// Expanded notification, and the `cook-alerts` scenarios: the notifications Android is handed, on
+// Android 12 and on Android 16, where Robolectric promotes nothing. Its links are fakes that hand
+// out the states and alert changes `:monitoring` decides: these tests load no core.
 package org.rotisseur.cook
 
 import android.Manifest
 import android.app.ForegroundServiceStartNotAllowedException
+import android.app.Notification
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
+import android.os.Looper
+import android.os.SystemClock
+import androidx.core.app.NotificationCompat
 import java.time.Duration
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -28,7 +36,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.rotisseur.MainActivity
+import org.rotisseur.R
 import org.rotisseur.RotisseurApplication
+import org.rotisseur.monitoring.AlertChange
 import org.rotisseur.monitoring.CookStage
 import org.rotisseur.monitoring.CookValues
 import org.rotisseur.monitoring.Ending
@@ -46,6 +57,19 @@ import org.rotisseur.system.ProbePresenceService
 import org.rotisseur.system.RECENT_SDK
 import org.rotisseur.system.madeUpAddress
 import uniffi.rotisseur_uniffi.BindingException
+import uniffi.rotisseur_uniffi.CookSummary
+
+/** The ongoing notification's id of the first probe the service monitors. */
+private const val FIRST_ONGOING = 1
+
+/** A cook under way with an estimate: 18 min in, 12:34 left. */
+private val COUNTDOWN = CookStage.Countdown(remainingSeconds = 12 * 60 + 34, endsAtMillis = 0)
+
+/** Its values: 52 °C of 65 °C, from a 12 °C start, 162 °C ambient. */
+private val COOKING = CookValues(52.2f, 161.8f, 65f, 12f, batteryPercent = 80, elapsedSeconds = 18 * 60 + 5)
+
+/** The recorded cook's summary: 65 °C reached in 26 min 34 s, a 69.8 °C peak core. */
+private val ENDED = CookStage.Ended(CookSummary(65f, true, 1594u, 69.8f))
 
 /** A link without Bluetooth: it ends when told, and counts the timer's seconds. */
 private class FakeProbeLink(override val probe: MonitoredProbe, val acknowledged: Boolean, val startCoreCelsius: Float?) : ProbeLink {
@@ -59,6 +83,8 @@ private class FakeProbeLink(override val probe: MonitoredProbe, val acknowledged
     // The core restored, given back until the probe reports a cook, as [CookMonitor] does.
     var values = CookValues(null, null, null, startCoreCelsius, null, null)
     var link: LinkView = LinkView.Heard
+    var acknowledges = 0
+    val alerts = mutableListOf<AlertChange>()
 
     override fun start() {
         started = true
@@ -77,7 +103,11 @@ private class FakeProbeLink(override val probe: MonitoredProbe, val acknowledged
         ended = ending,
     )
 
-    override fun acknowledge() = Unit
+    override fun takeAlerts(): List<AlertChange> = alerts.toList().also { alerts.clear() }
+
+    override fun acknowledge() {
+        acknowledges++
+    }
 
     override fun retry() = Unit
 
@@ -133,7 +163,7 @@ class MonitorServiceTest {
         val service = start(first)
 
         val shadow = shadowOf(service.get())
-        assertEquals(first.label, shadow.lastForegroundNotification.extras.getString("android.title"))
+        assertEquals(first.label, shadow.lastForegroundNotification.extras.getString(Notification.EXTRA_SUB_TEXT))
         assertFalse(shadow.isForegroundStopped)
         assertTrue(links.getValue(first.address).started)
         assertEquals(setOf(first.address), Monitors.probes.value.keys)
@@ -289,14 +319,14 @@ class MonitorServiceTest {
         service.get().onStartCommand(monitor(second), 0, 2)
         val notifications = context.getSystemService(NotificationManager::class.java)
 
-        val titles = shadowOf(notifications).allNotifications.map { it.extras.getString("android.title") }
-        assertTrue(second.label in titles, "notifications: $titles")
+        val labels = shadowOf(notifications).allNotifications.map { it.extras.getString(Notification.EXTRA_SUB_TEXT) }
+        assertTrue(second.label in labels, "notifications: $labels")
 
         service.get().onStartCommand(command(MonitorService.ACTION_DONE, first.address), 0, 3)
 
         val shadow = shadowOf(service.get())
         assertFalse(shadow.isStoppedBySelf)
-        assertEquals(second.label, shadow.lastForegroundNotification.extras.getString("android.title"))
+        assertEquals(second.label, shadow.lastForegroundNotification.extras.getString(Notification.EXTRA_SUB_TEXT))
         assertEquals(setOf(second.address), Monitors.probes.value.keys)
     }
 
@@ -326,7 +356,7 @@ class MonitorServiceTest {
 
         assertEquals(setOf(first.address, second.address), links.keys)
         assertTrue(links.values.all { it.started && !it.acknowledged })
-        assertEquals(first.label, shadowOf(restarted.get()).lastForegroundNotification.extras.getString("android.title"))
+        assertEquals(first.label, shadowOf(restarted.get()).lastForegroundNotification.extras.getString(Notification.EXTRA_SUB_TEXT))
         assertEquals(setOf(first.address, second.address), Monitors.probes.value.keys)
     }
 
@@ -427,7 +457,7 @@ class MonitorServiceTest {
 
         assertEquals(setOf(first.address), links.keys)
         assertTrue(links.getValue(first.address).started)
-        assertEquals(first.label, shadowOf(resumed.get()).lastForegroundNotification.extras.getString("android.title"))
+        assertEquals(first.label, shadowOf(resumed.get()).lastForegroundNotification.extras.getString(Notification.EXTRA_SUB_TEXT))
         assertEquals(setOf(first.address), Monitors.probes.value.keys)
     }
 
@@ -571,6 +601,36 @@ class MonitorServiceTest {
     }
 
     @Test
+    fun `the last cook's summary stays when Android refuses the foreground to the probe's next`() {
+        endDocked(first)
+        val service = Robolectric.buildService(MonitorService::class.java).create()
+        shadowOf(service.get()).setThrowInStartForeground(ForegroundServiceStartNotAllowedException("refused"))
+
+        service.get().onStartCommand(monitor(first), 0, 1)
+
+        assertEquals(listOf("Cook ended"), notifications().map { it.words(Notification.EXTRA_TITLE) })
+    }
+
+    @Test
+    fun `a probe ending as Android refuses the foreground to the next - the next's notification takes its place`() {
+        val service = start(first).apply { get().onStartCommand(monitor(second), 0, 2) }
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.stage = ENDED
+        tick()
+        shadowOf(service.get()).setThrowInStartForeground(ForegroundServiceStartNotAllowedException("refused"))
+
+        link.ending = Ending.DOCKED
+        tick()
+
+        // The service stays in the foreground under the ended probe's notification, which only
+        // stopping the foreground takes away: the next probe's shows there, once.
+        val manager = shadowOf(context.getSystemService(NotificationManager::class.java))
+        assertEquals(second.label, manager.getNotification(FIRST_ONGOING)?.extras?.getString(Notification.EXTRA_SUB_TEXT))
+        assertEquals(listOf(first.label, second.label), notifications().map { it.extras.getString(Notification.EXTRA_SUB_TEXT).orEmpty() }.sorted())
+    }
+
+    @Test
     fun `a start that finds nothing to monitor goes in the foreground before the service stops`() {
         val service = Robolectric.buildService(MonitorService::class.java).create()
 
@@ -594,6 +654,359 @@ class MonitorServiceTest {
 
         assertEquals(5, shadowOf(service.get()).stopSelfId)
     }
+
+    @Test
+    fun `a restarted service withdraws the ongoing notifications a killed one left`() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val left = Notification.Builder(context, CookNotifications.CHANNEL_ONGOING).setSmallIcon(R.drawable.ic_launcher_foreground).build()
+        manager.notify(FIRST_ONGOING + 1, left)
+
+        start(first)
+
+        assertNull(shadowOf(manager).getNotification(FIRST_ONGOING + 1), "the second probe's, left by a killed service")
+        assertEquals(listOf(first.label), notifications().map { it.extras.getString(Notification.EXTRA_SUB_TEXT) })
+    }
+
+    @Test
+    @Config(sdk = [RECENT_SDK])
+    fun `a cook's notification shows its values as soon as the person allows notifications`() {
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        tick()
+
+        assertEquals("52 °C / 65 °C", ongoing(service).words(Notification.EXTRA_TITLE))
+    }
+
+    @Test
+    fun `promotion refused - the classic notification shows the cook's values on every version`() {
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+
+        val shown = ongoing(service)
+        assertEquals("52 °C / 65 °C", shown.words(Notification.EXTRA_TITLE))
+        assertTrue(text(shown).startsWith("Ready around "), text(shown))
+        assertEquals(530, shown.extras.getInt(Notification.EXTRA_PROGRESS_MAX), "from 12 °C to 65 °C, in tenths")
+        assertEquals(402, shown.extras.getInt(Notification.EXTRA_PROGRESS))
+        assertEquals(
+            listOf(context.getString(org.rotisseur.ui.R.string.action_stop_following)),
+            shown.actions.map { it.title.toString() },
+        )
+        assertTrue(shown.flags and Notification.FLAG_ONGOING_EVENT != 0)
+    }
+
+    @Test
+    fun `expanded notification - the ambient reads ambient (probe), with the elapsed time`() {
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+
+        val expanded = expanded(ongoing(service))
+        assertTrue("Ambient (probe) 162 °C" in expanded, expanded)
+        assertTrue("Elapsed 18 min" in expanded, expanded)
+        assertFalse("oven" in expanded.lowercase(), expanded)
+    }
+
+    @Test
+    fun `target reached - one alert that rings until got it, the ongoing notification staying`() {
+        val service = start(first)
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.alerts += AlertChange.TargetReached(65)
+        tick()
+
+        val alert = alerts().single()
+        assertEquals("Target reached: 65 °C", alert.words(Notification.EXTRA_TITLE))
+        assertEquals(CookNotifications.CHANNEL_ALERTS, alert.channelId)
+        assertTrue(alert.flags and Notification.FLAG_INSISTENT != 0, "rings until acknowledged")
+        val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel(alert.channelId)
+        assertTrue(channel.shouldVibrate(), "vibrates")
+        assertEquals(listOf("Got it"), alert.actions.map { it.title.toString() })
+        assertNotNull(ongoing(service))
+
+        gotIt(alert)
+        service.get().onStartCommand(nextStartedService(), 0, 2)
+        assertEquals(1, link.acknowledges)
+        assertTrue(alerts().isEmpty())
+        assertNotNull(ongoing(service))
+    }
+
+    @Test
+    fun `target reached then cook ended - the alert is withdrawn without got it`() {
+        val service = start(first)
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.alerts += AlertChange.TargetReached(65)
+        tick()
+        assertEquals(1, alerts().size)
+
+        link.alerts += listOf(AlertChange.ProbeLostWithdrawn, AlertChange.TargetReachedWithdrawn)
+        tick()
+        assertTrue(alerts().isEmpty())
+        assertEquals(0, link.acknowledges)
+        assertNotNull(ongoing(service))
+    }
+
+    @Test
+    fun `probe lost then found - the alert is raised, then withdrawn`() {
+        start(first)
+        val link = links.getValue(first.address)
+        link.alerts += AlertChange.ProbeLost
+        tick()
+
+        val alert = alerts().single()
+        assertEquals("Probe lost", alert.words(Notification.EXTRA_TITLE))
+        assertEquals(listOf("Open"), alert.actions.map { it.title.toString() })
+
+        link.alerts += AlertChange.ProbeLostWithdrawn
+        tick()
+        assertTrue(alerts().isEmpty())
+    }
+
+    @Test
+    fun `cook ended - the summary replaces the ongoing notification, and outlives monitoring once docked`() {
+        val service = start(first)
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.stage = ENDED
+        tick()
+
+        val summary = ongoing(service)
+        assertEquals("Cook ended", summary.words(Notification.EXTRA_TITLE))
+        assertEquals("65 °C reached in 27 min · peak core 70 °C", summary.words(Notification.EXTRA_TEXT))
+
+        link.ending = Ending.DOCKED
+        tick()
+
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        val left = notifications().single()
+        assertEquals("Cook ended", left.words(Notification.EXTRA_TITLE))
+        assertEquals("65 °C reached in 27 min · peak core 70 °C", left.words(Notification.EXTRA_TEXT))
+        assertTrue(left.flags and Notification.FLAG_ONGOING_EVENT == 0, "swiped away")
+        assertTrue(left.flags and Notification.FLAG_AUTO_CANCEL != 0, "a touch opens the app and clears it")
+    }
+
+    @Test
+    fun `summary shown its 30 minutes - it outlives monitoring, swiped away`() {
+        val service = start(first)
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.stage = ENDED
+        tick()
+
+        link.ending = Ending.SUMMARY_TIMED_OUT
+        tick()
+
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        val left = notifications().single()
+        assertEquals("Cook ended", left.words(Notification.EXTRA_TITLE))
+        assertEquals("65 °C reached in 27 min · peak core 70 °C", left.words(Notification.EXTRA_TEXT))
+        assertTrue(left.flags and Notification.FLAG_ONGOING_EVENT == 0, "swiped away")
+    }
+
+    @Test
+    fun `a new cook of a docked probe withdraws its summary, and only its own`() {
+        endDocked(first)
+
+        val restarted = start(second)
+        assertEquals(listOf("Cook ended"), notifications().filter { it.channelId == CookNotifications.CHANNEL_ONGOING && it.flags and Notification.FLAG_ONGOING_EVENT == 0 }.map { it.words(Notification.EXTRA_TITLE) })
+
+        restarted.get().onStartCommand(monitor(first), 0, 2)
+        assertTrue(notifications().none { it.words(Notification.EXTRA_TITLE) == "Cook ended" })
+    }
+
+    @Test
+    fun `got it silences the alert even once its probe is no longer monitored`() {
+        start(first)
+        links.getValue(first.address).alerts += AlertChange.TargetReached(65)
+        tick()
+        links.clear()
+
+        Monitors.publish(emptyMap())
+
+        gotIt(alerts().single())
+
+        assertTrue(alerts().isEmpty())
+    }
+
+    @Test
+    fun `got it once Android ended the process - kept for the service that resumes the probe`() {
+        start(first)
+        links.getValue(first.address).alerts += AlertChange.TargetReached(65)
+        tick()
+        killProcess()
+
+        gotIt(alerts().single())
+
+        assertTrue(alerts().isEmpty())
+        assertTrue(MonitoredProbesFile(context).read().single().acknowledged)
+        restart()
+        assertTrue(links.getValue(first.address).acknowledged)
+    }
+
+    @Test
+    fun `probe lost, then Android killed the service - the restarted one withdraws the alert`() {
+        start(first)
+        links.getValue(first.address).alerts += AlertChange.ProbeLost
+        tick()
+        assertEquals(listOf("Probe lost"), alerts().map { it.words(Notification.EXTRA_TITLE) })
+        links.clear()
+
+        restart()
+
+        assertTrue(alerts().isEmpty())
+    }
+
+    @Test
+    fun `target reached, then Android killed the service - the restarted one withdraws the alert`() {
+        start(first)
+        links.getValue(first.address).alerts += AlertChange.TargetReached(65)
+        tick()
+        assertEquals(1, alerts().size)
+        links.clear()
+
+        restart()
+
+        assertTrue(alerts().isEmpty())
+    }
+
+    @Test
+    fun `countdown - the end time, and a chronometer that Android counts down to it`() {
+        val service = start(first)
+        val link = links.getValue(first.address)
+        link.stage = CookStage.Countdown(remainingSeconds = 12 * 60 + 34, endsAtMillis = SystemClock.elapsedRealtime() + 754_000)
+        link.values = COOKING
+        tick()
+
+        val shown = ongoing(service)
+        assertTrue(shown.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), "a chronometer")
+        assertTrue(shown.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN), "counting down")
+        assertTrue(abs(shown.`when` - (System.currentTimeMillis() + 753_000)) < 2_000, "to the cook's end")
+        assertTrue(text(shown).startsWith("Ready around "), text(shown))
+
+        // The end moving by a second is not worth posting again: the chronometer keeps counting.
+        val posted = shown.`when`
+        link.stage = CookStage.Countdown(remainingSeconds = 12 * 60 + 32, endsAtMillis = SystemClock.elapsedRealtime() + 753_000)
+        tick()
+        assertEquals(posted, ongoing(service).`when`)
+    }
+
+    @Test
+    fun `alerts and summary - bridged to a watch, dismissed there and here alike`() {
+        endDocked(first)
+        start(second)
+        links.getValue(second.address).alerts += listOf(AlertChange.TargetReached(65), AlertChange.ProbeLost)
+        tick()
+
+        val shown = notifications().filter { it.channelId == CookNotifications.CHANNEL_ALERTS || it.flags and Notification.FLAG_ONGOING_EVENT == 0 }
+        assertEquals(
+            setOf("${first.address}/ENDED", "${second.address}/TARGET_REACHED", "${second.address}/PROBE_LOST"),
+            shown.map { NotificationCompat.WearableExtender(it).dismissalId }.toSet(),
+        )
+        shown.forEach {
+            assertTrue(it.flags and (Notification.FLAG_LOCAL_ONLY or Notification.FLAG_NO_CLEAR) == 0, "bridged, and cleared on the watch")
+        }
+    }
+
+    @Test
+    fun `a touch on a cook's notification opens its cook screen, on the summary left the list, not again from Recents`() {
+        endDocked(first)
+        val service = start(second)
+        links.getValue(second.address).alerts += listOf(AlertChange.TargetReached(65), AlertChange.ProbeLost)
+        tick()
+
+        val lost = alerts().single { it.words(Notification.EXTRA_TITLE) == "Probe lost" }
+        val opened = listOf(ongoing(service).contentIntent) + alerts().map { it.contentIntent } +
+            lost.actions.single { it.title.toString() == "Open" }.actionIntent
+        opened.forEach {
+            val intent = shadowOf(it).savedIntent
+            assertEquals(MainActivity::class.java.name, intent.component?.className)
+            assertEquals(second.address, with(MainActivity) { intent.cookAddress() })
+        }
+        val summary = notifications().single { it.words(Notification.EXTRA_TITLE) == "Cook ended" }
+        assertNull(with(MainActivity) { shadowOf(summary.contentIntent).savedIntent.cookAddress() }, "the probe has no cook screen any more")
+        val fromRecents = Intent(shadowOf(ongoing(service).contentIntent).savedIntent).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        assertNull(with(MainActivity) { fromRecents.cookAddress() }, "relaunched from Recents, the app shows what it would without the notification")
+    }
+
+    /** Taps "Got it" on [alert], on the phone or a watch. */
+    private fun gotIt(alert: Notification) {
+        val action = alert.actions.single { it.title.toString() == "Got it" }
+        action.actionIntent.send()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** The command the app last sent its service, which Robolectric does not deliver itself. */
+    private fun nextStartedService(): Intent = assertNotNull(shadowOf(context).nextStartedService)
+
+    @Test
+    fun `a service destroyed while monitoring leaves no alert nor progress behind`() {
+        val service = start(first).get().apply { onStartCommand(monitor(second), 0, 2) }
+        links.getValue(second.address).alerts += AlertChange.TargetReached(65)
+        links.getValue(first.address).alerts += AlertChange.ProbeLost
+        tick()
+        assertEquals(2, alerts().size)
+
+        service.onDestroy()
+
+        assertTrue(notifications().isEmpty())
+    }
+
+    /** Has [probe] end its cook, then go back in its charger, leaving the cook's summary. */
+    private fun endDocked(probe: MonitoredProbe) {
+        start(probe)
+        val link = links.getValue(probe.address)
+        cooking(link)
+        link.stage = ENDED
+        tick()
+        link.ending = Ending.DOCKED
+        tick()
+    }
+
+    @Test
+    fun `stop following after the cook ended leaves no summary`() {
+        val service = start(first)
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.stage = ENDED
+        tick()
+
+        service.get().onStartCommand(command(MonitorService.ACTION_STOP, first.address), 0, 2)
+
+        assertTrue(notifications().isEmpty())
+    }
+
+    /** Has [link] show the cook under way. */
+    private fun cooking(link: FakeProbeLink) {
+        link.stage = COUNTDOWN
+        link.values = COOKING
+    }
+
+    private fun tick() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+    private fun notifications(): List<Notification> =
+        shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
+
+    private fun alerts() = notifications().filter { it.channelId == CookNotifications.CHANNEL_ALERTS }
+
+    /** The ongoing notification of the first probe monitored, as last handed to Android. */
+    private fun ongoing(service: ServiceController<MonitorService>): Notification =
+        shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(FIRST_ONGOING)
+            ?: shadowOf(service.get()).lastForegroundNotification
+
+    /** The collapsed notification's line of text. */
+    private fun text(notification: Notification): String = notification.words(Notification.EXTRA_TEXT).orEmpty().lines().first()
+
+    /** What the expanded notification shows below its title. */
+    private fun expanded(notification: Notification): String =
+        notification.words(Notification.EXTRA_BIG_TEXT) ?: notification.words(Notification.EXTRA_TEXT).orEmpty()
+
+    /** A text of the notification, its no-break spaces, before a unit, read as spaces. */
+    private fun Notification.words(key: String): String? = extras.getCharSequence(key)?.toString()?.replace('\u00A0', ' ')
 
     private fun bluetoothState(state: Int) =
         Intent(BluetoothAdapter.ACTION_STATE_CHANGED).putExtra(BluetoothAdapter.EXTRA_STATE, state)

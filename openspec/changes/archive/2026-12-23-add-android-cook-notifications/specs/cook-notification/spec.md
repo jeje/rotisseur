@@ -10,9 +10,9 @@ cooking to the target.
 
 #### Scenario: Cooking with an estimate
 
-- **GIVEN** fixture frames of a cook at 40 °C core, target 65 °C, 16 min remaining
+- **GIVEN** fixture frames of a cook at 30 °C core, target 65 °C, 16 min remaining
 - **WHEN** the notification content is built
-- **THEN** it shows 40 °C / 65 °C, 16 min, and a progress bar between the starting core and 65 °C
+- **THEN** it shows 30 °C / 65 °C, 16 min, and a progress bar between the starting core and 65 °C
 
 #### Scenario: Cooking before the first estimate
 
@@ -25,6 +25,14 @@ cooking to the target.
 - **GIVEN** fixture frames of a cook right after the charger's first estimate
 - **WHEN** the notification content is built
 - **THEN** it shows the approximate time ("about 45 min") and no countdown to an end time
+
+#### Scenario: Countdown shown as an end time
+
+- **GIVEN** a cook with a precise estimate, its end 12 min 34 s away
+- **WHEN** the notification is handed to Android
+- **THEN** it shows the time the cook should end ("ready around 19:42") and a chronometer that
+  Android counts down to that end itself
+- **AND** it is posted again only when the estimated end moves, not every second
 
 ### Requirement: Live Update where supported
 
