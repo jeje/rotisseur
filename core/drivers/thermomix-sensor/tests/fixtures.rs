@@ -20,7 +20,7 @@ use rotisseur_domain::driver::{Disconnection, Driver, FrameError, GattOperation,
 use rotisseur_domain::model::{Capability, ChannelKind, CookState, CookStatus, Snapshot};
 use rotisseur_testkit::{
     Event, Frame, OUT_OF_REACH, Scan, at_seconds, expected_frames, frames, hex, recording,
-    with_advertisement,
+    recording_fixtures, with_advertisement,
 };
 use rotisseur_thermomix_sensor::{
     ThermomixSensor, ThermomixSensorSession, characteristic, crc16_xmodem,
@@ -153,6 +153,55 @@ fn fallback_on_probe_temp() {
         }
     }
     assert_eq!(first, Some((5.625, 19.0625)));
+}
+
+// Ambient never below the core
+
+/// The core and the ambient after each frame of a recording of the probe, replayed in one
+/// session per connection, from the first frame that gives both.
+fn readings(file: &str) -> Vec<(f64, f32, f32)> {
+    let mut session = ThermomixSensor.open_session();
+    let mut readings = Vec::new();
+    for event in recording(PROBE, file) {
+        match event {
+            Event::Frame(frame) => {
+                feed(&mut session, &frame).unwrap();
+                let channels = &session.snapshot().channels;
+                if let (Some(core), Some(ambient)) =
+                    (channels.get(ChannelKind::Core), channels.get(ChannelKind::Ambient))
+                {
+                    readings.push((frame.t, core.celsius, ambient.celsius));
+                }
+            }
+            Event::Disconnected { .. } => session = ThermomixSensor.open_session(),
+        }
+    }
+    readings
+}
+
+#[test]
+fn recorded_fixtures() {
+    let files: Vec<String> = recording_fixtures()
+        .into_iter()
+        .filter_map(|(probe, file)| (probe == PROBE).then_some(file))
+        .collect();
+    assert!(files.len() >= 3, "the recordings on a desk, of a cook and out of reach: {files:?}");
+    for file in &files {
+        let readings = readings(file);
+        assert!(!readings.is_empty(), "{file} gives no reading");
+        for (t, core, ambient) in readings {
+            assert!(ambient >= core, "{file} t={t}: ambient {ambient} °C below core {core} °C");
+        }
+    }
+}
+
+#[test]
+fn ambient_equal_to_the_core() {
+    let readings = readings(OUT_OF_REACH.1);
+    assert!(
+        readings.iter().any(|&(_, core, ambient)| ambient == core),
+        "the recording out of reach must hold readings with both equal"
+    );
 }
 
 #[test]

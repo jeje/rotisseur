@@ -141,6 +141,9 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   pinned at the bottom of the cook screen, and the signal of both links, phone to charger and
   charger to probe, in its top bar; folded, a probe's name on one line; unfolded, the cook screen's
   tiles whole during a countdown. The system's font size is still followed, up to 200 %.
+- ✅ Ambient hint (`add-ambient-tile-hint`): for the Thermomix Sensor, a line under the ambient
+  value says the probe never reports it below the core, so an ambient equal to the core out of
+  the charger reads as the probe's rule rather than a fault.
 - ✅ Release (`add-android-release`): signed sideload APK attached to a GitHub release after each
   merge that changes the app, with the licence texts of the Rust crates the core links (decision
   0003); Settings shows the version, `0.1.0 (N)`, and the crates' licences. Checked on a phone:

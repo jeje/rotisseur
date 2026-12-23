@@ -30,6 +30,7 @@
 
     <string name="no_cook_title">Aucune cuisson en cours</string>
     <string name="no_cook_hint_thermomix_sensor">Réglez une cible sur votre Thermomix : Rotisseur suit la cuisson à partir de là.</string>
+    <string name="ambient_hint_thermomix_sensor">La sonde ne la donne jamais sous le cœur.</string>
     <string name="not_started_title">Pas commencée</string>
     <string name="not_started_text">Démarre quand la sonde chauffe</string>
     <string name="estimating_title">Estimation…</string>

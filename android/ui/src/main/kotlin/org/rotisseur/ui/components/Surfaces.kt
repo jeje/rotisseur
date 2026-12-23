@@ -154,10 +154,18 @@ fun SideBySide(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 
 /**
  * A label and its value on one line across the screen, as the ambient temperature. With large
- * text, the value goes under the label rather than break.
+ * text, the value goes under the label rather than break. A [supporting] line, when given, says
+ * under them how to read the value, across the tile, and keeps its colour when the value is
+ * [ValueTone.Dimmed]: it describes the value, not the reading.
  */
 @Composable
-fun WideTile(label: String, value: String, modifier: Modifier = Modifier, tone: ValueTone = ValueTone.Normal) {
+fun WideTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    tone: ValueTone = ValueTone.Normal,
+    supporting: String? = null,
+) {
     FlowRow(
         modifier
             .fillMaxWidth()
@@ -170,6 +178,10 @@ fun WideTile(label: String, value: String, modifier: Modifier = Modifier, tone: 
     ) {
         Label(label, Modifier.weight(1f))
         Text(value, RotisseurTheme.typography.display, tone.color(RotisseurTheme.colors.text))
+        // Across the whole tile, so the flow puts it on a line of its own.
+        supporting?.let {
+            Text(it, RotisseurTheme.typography.caption, RotisseurTheme.colors.text2, Modifier.fillMaxWidth())
+        }
     }
 }
 
