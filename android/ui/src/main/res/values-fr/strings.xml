@@ -52,7 +52,16 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_turn_on">Activer</string>
 
-    <string name="notification_channel_following">Sondes suivies</string>
+    <string name="channel_cook_in_progress">Cuisson en cours</string>
+    <string name="channel_cook_alerts">Alertes de cuisson</string>
+    <string name="notification_estimating">Estimation · en cuisson depuis %1$s</string>
+    <string name="notification_about">environ %1$s restantes</string>
+    <string name="alert_probe_lost_text">Aucun signal de la sonde. Rapprochez le téléphone du chargeur.</string>
+    <string name="ended_reached_in">%1$s atteints en %2$s</string>
+    <string name="ended_reached">%1$s atteints</string>
+    <string name="ended_stopped_before">Arrêtée avant %1$s</string>
+    <string name="ended_peak_core">cœur max %1$s</string>
+    <string name="action_open">Ouvrir</string>
 
     <string name="bluetooth_off_title">Le Bluetooth est désactivé</string>
     <string name="bluetooth_off_text">Activez-le pour suivre vos sondes.</string>

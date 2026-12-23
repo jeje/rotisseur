@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.rotisseur.cook.MonitoredProbe
 import org.rotisseur.cook.ProbeLink
+import org.rotisseur.monitoring.AlertChange
 import org.rotisseur.monitoring.CookMonitor
 import org.rotisseur.monitoring.Ending
 import org.rotisseur.monitoring.MonitorState
@@ -97,6 +98,8 @@ class GattProbeLink(
     }
 
     override fun state(atMillis: Long): MonitorState = monitoring.state(atMillis)
+
+    override fun takeAlerts(): List<AlertChange> = monitoring.takeAlerts()
 
     override fun acknowledge() = monitoring.acknowledge()
 

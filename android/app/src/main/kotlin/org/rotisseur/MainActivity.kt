@@ -3,6 +3,8 @@ package org.rotisseur
 import android.bluetooth.BluetoothManager
 import android.companion.CompanionDeviceManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -61,8 +63,13 @@ private val LICENCES: List<OpenSourceLicence> = THEME_LICENCES
 
 /** The app: the first-run wizard, then the saved probes, over the core's drivers. */
 class MainActivity : ComponentActivity() {
+    /** The probe whose cook screen a notification asked for, by its address, until shown. */
+    private var openedCook by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not again once recreated: the screen shown since was kept.
+        if (savedInstanceState == null) openedCook = intent.cookAddress()
         enableEdgeToEdge()
         val drivers = drivers()
         val manager = getSystemService(CompanionDeviceManager::class.java)
@@ -94,6 +101,15 @@ class MainActivity : ComponentActivity() {
                             .forEach { MonitorService.forgotten(this@MainActivity, it) }
                         if (screen == null) {
                             screen = if (first == FirstScreen.WIZARD) AppScreen.FIRST_LAUNCH else AppScreen.PROBES
+                        }
+                    }
+                    // A touch on a cook's notification opens its cook screen, over any other; a probe
+                    // no longer monitored leaves it for the list, as the cook screen does.
+                    openedCook?.let { address ->
+                        LaunchedEffect(address) {
+                            cookAddress = address
+                            screen = AppScreen.COOK
+                            openedCook = null
                         }
                     }
                     // Every time the list shows, after a pairing too: Android watches every probe
@@ -166,6 +182,37 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.cookAddress()?.let { openedCook = it }
+    }
+
+    companion object {
+        private const val EXTRA_COOK = "org.rotisseur.extra.COOK"
+
+        /** The scheme of the data that tells one probe's cook screen from another's. */
+        private const val COOK_SCHEME = "rotisseur-cook"
+
+        /**
+         * Opens the cook screen of the probe at [address], from a notification: in the app's task,
+         * on top of what it showed. The address is also the intent's data, which keeps each probe's
+         * pending intent apart.
+         */
+        fun cookScreen(context: Context, address: String): Intent = Intent(context, MainActivity::class.java)
+            .setData(Uri.fromParts(COOK_SCHEME, address, null))
+            .putExtra(EXTRA_COOK, address)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /**
+         * The probe whose cook screen [cookScreen] asked for, if this intent is one. Not when the
+         * app is relaunched from Recents, which hands back the task's first intent, perhaps a
+         * notification's touched long ago, for a cook since ended.
+         */
+        fun Intent.cookAddress(): String? =
+            if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null else getStringExtra(EXTRA_COOK)
     }
 }
 

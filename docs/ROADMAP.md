@@ -179,6 +179,9 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   signal levels, the end of monitoring) move down into the probe monitor of `rotisseur-uniffi`,
   so that the Mac does not write them a second time; the duration helpers duplicated between the
   core and Kotlin go with them.
+- Before the Mac app: the cook notification's logic, kept in `:monitoring` by stage 3 (what the
+  notification says, and when an alert is raised or withdrawn), moves into the Rust core too, so
+  that the Mac shares it.
 - Menu bar app with a widget, client of the gateway (values only, no decoding).
 - Exit check: a real cook monitored from a Mac out of Bluetooth range.
 

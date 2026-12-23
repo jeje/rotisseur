@@ -6,6 +6,7 @@ package org.rotisseur.cook
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.rotisseur.monitoring.AlertChange
 import org.rotisseur.monitoring.Ending
 import org.rotisseur.monitoring.MonitorState
 import org.rotisseur.pairing.SavedProbe
@@ -49,6 +50,9 @@ interface ProbeLink : AutoCloseable {
 
     /** What the cook screen shows at [atMillis]. */
     fun state(atMillis: Long): MonitorState
+
+    /** The alerts to raise or withdraw since the last call (E6, E7), in their order. */
+    fun takeAlerts(): List<AlertChange>
 
     /** "Got it" on C6. */
     fun acknowledge()

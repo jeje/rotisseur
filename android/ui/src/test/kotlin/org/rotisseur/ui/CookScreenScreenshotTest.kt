@@ -43,7 +43,7 @@ private val COOKING = CookScreenState(
 )
 
 /**
- * The cook screen (docs/UX.md C1 to C7, D1, D5, D6 and D8) and the list while a probe is monitored
+ * The cook screen (docs/UX.md C1 to C7, D1, D3, D5, D6 and D8) and the list while a probe is monitored
  * (B3, D7), in the light and the dark theme, in English and in French. References are recorded
  * on CI only, as for [ScreenshotTest].
  */
@@ -101,6 +101,11 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
     @Test
     fun busy() = cook("following-d8") {
         copy(stage = CookScreenStage.NoCook, link = CookScreenLink.Busy, coreCelsius = null, phoneSignal = null, probeSignal = null)
+    }
+
+    @Test
+    fun notificationsOff() = capture("following-d3") {
+        CookScreen(COOKING, onBack = {}, onGotIt = {}, onDone = {}, onStop = {}, onRetry = {}, onTurnOnBluetooth = {}, notificationsOff = true)
     }
 
     @Test

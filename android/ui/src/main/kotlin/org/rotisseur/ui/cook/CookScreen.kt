@@ -1,4 +1,4 @@
-// The cook screen (docs/UX.md, Following a cook: C1 to C7, and the link's states D1, D5, D6 and D8).
+// The cook screen (docs/UX.md, Following a cook: C1 to C7, and the link's states D1, D3, D5, D6 and D8).
 // It draws what it is given and reports the person's choices: the app monitors the probe, and
 // formats the times of day in the phone's own format.
 package org.rotisseur.ui.cook
@@ -33,6 +33,7 @@ import org.rotisseur.ui.components.ValueTile
 import org.rotisseur.ui.components.ValueTone
 import org.rotisseur.ui.components.ValuesTile
 import org.rotisseur.ui.components.WideTile
+import org.rotisseur.ui.icons.Bell
 import org.rotisseur.ui.icons.BluetoothOff
 import org.rotisseur.ui.icons.BluetoothSearching
 import org.rotisseur.ui.icons.LinkOff
@@ -121,7 +122,8 @@ data class CookScreenState(
  * target, the progress, the remaining time or what replaces it, the ambient, elapsed and signal
  * tiles, and "Stop following". The top bar's signal is the weaker of the two links. [onAboutGateway]
  * is null while no page explains the gateway, and D8 then offers only "Try again".
- * [onTurnOnBluetooth] is D1's "Turn on".
+ * [onTurnOnBluetooth] is D1's "Turn on". D3 sits on top while [notificationsOff]: "Turn on" calls
+ * [onTurnOnNotifications].
  */
 @Composable
 fun CookScreen(
@@ -134,6 +136,8 @@ fun CookScreen(
     onTurnOnBluetooth: () -> Unit,
     modifier: Modifier = Modifier,
     onAboutGateway: (() -> Unit)? = null,
+    notificationsOff: Boolean = false,
+    onTurnOnNotifications: () -> Unit = {},
 ) {
     val heard = state.link == CookScreenLink.Heard
     val weakest = listOfNotNull(state.phoneSignal, state.probeSignal).minOrNull()
@@ -157,6 +161,16 @@ fun CookScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (notificationsOff) {
+                Banner(
+                    stringResource(R.string.notifications_off_title),
+                    stringResource(R.string.notifications_off_text),
+                    StateTone.Warn,
+                    RotisseurIcons.Bell,
+                    action = stringResource(R.string.action_turn_on),
+                    onAction = onTurnOnNotifications,
+                )
+            }
             LinkBanner(state.link, onRetry, onAboutGateway, onTurnOnBluetooth)
             val tone = when {
                 !heard -> ValueTone.Dimmed

@@ -70,8 +70,10 @@ flowchart TD
     B -->|Pair a probe| A1
     B -->|tap a probe| C[C Cook screen]
     out([Probe out of its charger]) -->|Follow automatically| N[Ongoing notification]
-    N -->|tap| C
+    N -->|tap, or an alert's| C
     C -->|back, Stop following, Done, docked| B
+    C -->|docked, or 30 min, after the cook ended| E8[E8 left as a summary]
+    E8 -->|tap| B
 ```
 
 A permission the phone already grants is skipped (A2), and A6 shows only when Android reports
@@ -384,18 +386,18 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 
 | Part | Content in E3 | Shown |
 | --- | --- | --- |
-| Header | App icon, "Rotisseur", the probe's name, the time | Always, drawn by Android |
+| Header | App icon, "Rotisseur", the probe's name, the countdown to the end ("12:34"), or the time in other states | Always, drawn by Android |
 | Title | Core against target: "52 °C / 65 °C" | Always |
-| Text | "12:34 left · ready around 19:42" | Always |
+| Text | "Ready around 19:42" | Always |
 | Progress | Segment from the starting core to the target, a flag at the end | Always |
-| Details | "Ambient (probe) 162 °C", "Elapsed 18 min" | Expanded only |
+| Details | "Ambient (probe) 162 °C", "Elapsed 18 min" | Expanded only; a Live Update joins them on the text's second line |
 | Action | Stop following | Expanded only |
 
 | State | Text, English | Text, French | Live Update chip |
 | --- | --- | --- | --- |
 | Estimating (E4) | Estimating · cooking for 3 min | Estimation · en cuisson depuis 3 min | Icon only |
 | Approximate (E5) | about 15 min left | environ 15 min restantes | ~15 min |
-| Precise (E1, E3) | 12:34 left · ready around 19:42 | Encore 12:34 · prêt vers 19:42 | 12:34 |
+| Precise (E1, E3) | Ready around 19:42 | Prêt vers 19:42 | 12:34, Android's countdown |
 
 - **Same content everywhere.** A Live Update on Android 16 and later
   (`Notification.ProgressStyle`, promotion requested); a classic ongoing notification before
@@ -405,9 +407,18 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
   7 characters, and Android cuts it at 96 dp. The chip shows the countdown when precise,
   "~N min" when approximate, and the icon alone while estimating or once the target is
   reached.
+- **A countdown Android counts itself.** When precise, the notification carries the cook's end
+  time and a chronometer counting down to it, in the header and the chip; it is posted again only
+  when the end moves. A paired watch shows the same countdown, without the phone posting every
+  second.
+- **On a paired watch**, Android bridges E6 to E8; "Got it" on the watch silences E6 on the
+  phone, and an alert dismissed on one side is dismissed on the other.
 - **Not allowed in a Live Update:** colorized notifications, custom views, a group summary. The
-  colour of the chip and of the progress segment is Android's to choose.
-- **Several cooks**: one notification per cook (E9), each titled with its probe's name.
+  colour of the chip and of the progress segment is Android's to choose, on every skin; the app
+  sets none.
+- **Several cooks**: one notification per cook (E9), its probe's name in the header. From
+  Android 16 each is its own Live Update with its own chip; Android picks which chip the status
+  bar shows.
 - **Ambient** reads "Ambient (probe)" / "Ambiante (sonde)" on the expanded notification
   (`cook-notification` › Ambient labelled as measured by the probe).
 
@@ -417,22 +428,28 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 | --- | --- | --- | --- |
 | E6 Target reached | Target reached: 65 °C / Cible atteinte : 65 °C | Take the dish out. / Sortez le plat. | Got it / C'est noté |
 | E7 Probe lost | Probe lost / Sonde perdue | No signal from the probe. Bring the phone closer to the charger. / Aucun signal de la sonde. Rapprochez le téléphone du chargeur. | Open / Ouvrir |
-| E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 27 min · peak core 70 °C / 65 °C atteints en 27 min · cœur max 70 °C | Tap opens the cook screen |
-| E8, reached with no time to target | Cook ended / Cuisson terminée | 65 °C reached · peak core 70 °C / 65 °C atteints · cœur max 70 °C | Tap opens the cook screen |
-| E8, stopped before the target | Cook ended / Cuisson terminée | Stopped before 65 °C · peak core 52 °C / Arrêtée avant 65 °C · cœur max 52 °C | Tap opens the cook screen |
+| E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 27 min · peak core 70 °C / 65 °C atteints en 27 min · cœur max 70 °C | Tap opens the cook screen, or the list once following ended |
+| E8, reached with no time to target | Cook ended / Cuisson terminée | 65 °C reached · peak core 70 °C / 65 °C atteints · cœur max 70 °C | Tap opens the cook screen, or the list once following ended |
+| E8, stopped before the target | Cook ended / Cuisson terminée | Stopped before 65 °C · peak core 52 °C / Arrêtée avant 65 °C · cœur max 52 °C | Tap opens the cook screen, or the list once following ended |
 
-- **E6** rings and vibrates until "Got it", once each time the cook reaches its target. A target
-  raised from 65 °C to 70 °C once reached would ring again at 70 °C if the cook goes back to
-  cooking first: a hypothesis, no recording shows it yet (`docs/PROTOCOL.md` § 6, question 10).
+- **E6** rings and vibrates until "Got it" or the end of the cook, which withdraws it: the dish is
+  out. It rings once each time the cook reaches its target. A target raised from 65 °C to 70 °C
+  once reached would ring again at 70 °C if the cook goes back to cooking first: a hypothesis, no
+  recording shows it yet (`docs/PROTOCOL.md` § 6, question 10).
   It is a heads-up notification on the alert channel, separate from the ongoing one.
 - **E7** fires once the probe has gone unheard for more than 60 seconds during a cook under way,
   whether the link is lost or silent on an open connection, never when the probe is docked.
   Rotisseur keeps reconnecting; the alert is withdrawn once the probe is heard again, docked, or
   its cook is over (`cook-events` › Probe found).
-- **E8** replaces the ongoing notification when the cook ends, and can be swiped away. Its
-  example is the recorded cook: 65 °C reached in 26 min 34 s, shown to the nearest minute as
-  27 min, a core peaking at 69.8 °C. A cook taken back to cooking after its target gives the time
-  to the last target it reached; a cook followed from the target on gives none.
+- **A touch** on the ongoing notification, E6 or E7, or E7's "Open", opens the probe's cook
+  screen; a probe no longer monitored leaves it for the list.
+- **E8** replaces the ongoing notification's content when the cook ends, while monitoring goes
+  on (C7). Once following ended, with the probe back in its charger or after the summary's 30
+  minutes, E8 stays on its own: it can be swiped away, and a touch opens the app on its list,
+  since the probe has no cook screen any more. Its example is the recorded cook: 65 °C reached in
+  26 min 34 s, shown to the nearest minute as 27 min, a core peaking at 69.8 °C. A cook taken back
+  to cooking after its target gives the time to the last target it reached; a cook followed from
+  the target on gives none.
 
 ## Theme
 
@@ -524,6 +541,4 @@ D5 and D6, and the time of "Ready around 19:42".
 
 ## Open points
 
-| Point | Decided by |
-| --- | --- |
-| Colours of the Live Update chip and segment on each Android skin, and several Live Updates at once | `add-android-cook-notifications` |
+None.

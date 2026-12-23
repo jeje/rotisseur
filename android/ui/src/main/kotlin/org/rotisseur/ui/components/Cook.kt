@@ -83,7 +83,7 @@ fun TemperatureReadout(
 
 /**
  * The cook's progress, from the core at the start of cooking to the target ([progress] from 0 to
- * 1), with [startLabel] and [endLabel] under its two ends.
+ * 1), with [startLabel] and [endLabel] under its two ends; without labels, the bar alone.
  */
 @Composable
 fun CookProgressBar(
@@ -109,9 +109,11 @@ fun CookProgressBar(
             drawCircle(fill, thumb, Offset(x, center.y))
             drawCircle(colors.bg, thumb - ring, Offset(x, center.y))
         }
-        Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(startLabel, RotisseurTheme.typography.caption, colors.muted)
-            Text(endLabel, RotisseurTheme.typography.caption, colors.muted)
+        if (startLabel.isNotEmpty() || endLabel.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(startLabel, RotisseurTheme.typography.caption, colors.muted)
+                Text(endLabel, RotisseurTheme.typography.caption, colors.muted)
+            }
         }
     }
 }

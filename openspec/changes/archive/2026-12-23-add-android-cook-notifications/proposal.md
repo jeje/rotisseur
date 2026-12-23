@@ -30,10 +30,11 @@ once for every client (`cook-events`); this change decides how the Android app s
 
 - `cook-notification`: the ongoing notification, its Live Update and the ambient label, next to
   the readable figures of `add-android-direct-mode`.
+- `cook-monitoring`: docking a probe whose cook ended, or its summary showing its 30 minutes, leaves
+  that summary, instead of removing every notification.
 
-Builds on `cook-progress`, on `cook-events` of `add-cook-events`, which decides when each alert
-fires, and on `cook-monitoring` of `add-android-background-following`, whose foreground service
-carries the ongoing notification; each is archived before this change starts its code.
+Builds on `cook-progress`, on `cook-events`, which decides when each alert fires, and on
+`cook-monitoring`, whose foreground service carries the ongoing notification.
 
 ## Out of scope
 

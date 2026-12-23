@@ -16,6 +16,9 @@
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The ongoing notification asks to be a Live Update, from Android 16 on
+         (`cook-notification` › Live Update where supported). -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- An associated probe lets the app run in the background without a battery-optimisation
          exemption to ask for (design.md, hypotheses to check on a phone). -->
     <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
@@ -41,6 +44,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- "Got it" on the target-reached alert, from the phone or a watch (D-73). -->
+        <receiver
+            android:name=".cook.GotItReceiver"
+            android:exported="false" />
         <service
             android:name=".cook.MonitorService"
             android:exported="false"
