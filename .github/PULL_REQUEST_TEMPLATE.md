@@ -9,3 +9,5 @@
 - [ ] Behaviour change: the OpenSpec change is linked and its tasks are ticked
 - [ ] No personal data, capture, secret or vendor material (see `docs/commit-hygiene.md`)
 - [ ] Docs updated where behaviour or protocol knowledge changed
+- [ ] Feature shipped or changed: its row in the README's status table and its item in
+      `docs/ROADMAP.md` updated

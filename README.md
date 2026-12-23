@@ -6,13 +6,13 @@ Core temperature, time left and when it will be ready, in a notification, while 
 the work.
 
 <p align="center">
-  <img src="android/ui/src/test/screenshots/cook-light-en.png" width="280"
+  <img src="android/ui/src/test/screenshots/following-c5-light-en.png" width="280"
     alt="Cook screen, light theme, in English: core at 52 °C of 65 °C, ready around 19:42">
-  <img src="android/ui/src/test/screenshots/cook-dark-fr.png" width="280"
+  <img src="android/ui/src/test/screenshots/following-c5-dark-fr.png" width="280"
     alt="The same cook screen, dark theme, in French">
 </p>
 <p align="center"><sub>The cook screen, light and dark, in English and French, as the app's
-screenshot tests render it. Following a live cook is being built.</sub></p>
+screenshot tests render it.</sub></p>
 
 ## Why Rotisseur
 
@@ -24,16 +24,20 @@ to your Thermomix.
 
 ## What it does
 
-✅ works today · 🚧 being built · 🔜 planned
+✅ built and tested · 🚧 being built · 🔜 planned
+
+Tested on frames recorded during real cooks, and on a phone where the table says so. The app has
+not yet followed a whole real cook on a phone: that check closes the Android stage.
 
 | Feature | Status |
 | --- | --- |
-| 🌡️ **Core and ambient temperatures**, and the target you set on the Thermomix | ✅ decoded · 🚧 on screen |
-| ⏱️ **Honest time left**: "Estimating…", then "about 15 min", then a countdown and the time it will be ready | ✅ decided in the core · 🚧 on screen |
-| 📲 **Pairing in a few taps**: pick your probe in Android's dialog. No location permission | ✅ · 🚧 first-run wizard |
+| 🌡️ **Core and ambient temperatures**, and the target you set on the Thermomix | ✅ on screen and in the notification |
+| ⏱️ **Honest time left**: "Estimating…", then "about 15 min", then a countdown and the time it will be ready | ✅ decided in the core, shown on screen and in the notification |
+| 📲 **Pairing in a few taps**: a first-run wizard, then Android's dialog. No location permission. Saved probes in a list, nearby or not | ✅ checked on a phone |
+| 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ checked on a phone · a whole cook with the phone locked: not yet |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
-| 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later | 🔜 |
-| ⏰ **Alerts**: target reached, probe lost, cook ended | 🚧 |
+| 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later | ✅ ongoing notification checked on a phone · Live Update: not yet |
+| ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |
 
@@ -57,14 +61,14 @@ with every phone and Mac in the house.
 
 ## Get the app
 
-Not yet. A signed APK will be attached to the project's releases once the Android app follows a
-whole cook, notification and alerts included.
+Not yet. A signed APK will be attached to the project's releases after each change to the app:
+that release step is being built.
 
 You will need a Thermomix Sensor with its charger, and an Android 12 or later phone.
 
 ## What's next
 
-1. **Android app**, now: pairing wizard, cook screen, live notification, alerts, first APK.
+1. **Android app**, now: the first signed APK, then a whole real cook followed on a phone.
 2. **Gateway**: an ESP32 running ESPHome follows the probe for Home Assistant, MQTT and the app.
 3. **Second probe**: the ThermoPro TP90x family, with Rotisseur's own time estimate.
 4. **macOS**: a menu bar app and widget, through the gateway.
