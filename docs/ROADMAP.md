@@ -137,8 +137,10 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
   "oven". Details in `docs/UX.md`.
-- Release: signed sideload APK attached to a GitHub release after each merge that changes the app,
-  with the licence texts of the Rust crates the core links (decision 0003).
+- 🚧 Release (`add-android-release`): signed sideload APK attached to a GitHub release after each
+  merge that changes the app, with the licence texts of the Rust crates the core links (decision
+  0003); Settings shows the version, `0.1.0 (N)`, and the crates' licences. Delivered, not yet
+  verified: two releases, the second installed over the first ([`RELEASE.md`](RELEASE.md)).
 - Exit check: a complete real cook monitored on a physical phone, with the notification and alerts.
   Seen on a phone so far: pairing, the list, the start from the charger, reconnection, and the
   ongoing notification promoted to a Live Update. The Live Update's bar during a cook, the alerts

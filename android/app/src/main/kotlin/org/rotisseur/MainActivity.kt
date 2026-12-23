@@ -44,6 +44,7 @@ import org.rotisseur.ui.probes.LicenceScreen
 import org.rotisseur.ui.probes.OpenSourceLicence
 import org.rotisseur.ui.probes.SettingsScreen
 import org.rotisseur.ui.probes.THEME_LICENCES
+import org.rotisseur.ui.probes.coreCratesLicence
 import org.rotisseur.ui.theme.RotisseurTheme
 import uniffi.rotisseur_uniffi.claimant
 import uniffi.rotisseur_uniffi.drivers
@@ -56,10 +57,11 @@ import uniffi.rotisseur_uniffi.drivers
 private enum class AppScreen { PROBES, FIRST_LAUNCH, PAIR_A_PROBE, SETTINGS, LICENCE, COOK }
 
 /**
- * The open-source licences Settings lists: the theme's. The core's crates, once the build ships
- * their licences, join this list.
+ * The open-source licences Settings lists: the theme's, then the core's crates, whose texts the
+ * build gathers into the app's assets (docs/RELEASE.md).
  */
-private val LICENCES: List<OpenSourceLicence> = THEME_LICENCES
+@Composable
+private fun licences(): List<OpenSourceLicence> = THEME_LICENCES + coreCratesLicence()
 
 /** The app: the first-run wizard, then the saved probes, over the core's drivers. */
 class MainActivity : ComponentActivity() {
@@ -148,7 +150,7 @@ class MainActivity : ComponentActivity() {
                                     monitorsAutomatically = it
                                 },
                                 version = version,
-                                licences = LICENCES,
+                                licences = licences(),
                                 onLicence = { licence ->
                                     licencePath = licence.assetPath
                                     screen = AppScreen.LICENCE
@@ -157,7 +159,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         AppScreen.LICENCE -> {
-                            val licence = LICENCES.firstOrNull { it.assetPath == licencePath }
+                            val licence = licences().firstOrNull { it.assetPath == licencePath }
                             val back = { screen = AppScreen.SETTINGS }
                             BackHandler(onBack = back)
                             if (licence == null) {

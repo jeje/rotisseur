@@ -73,6 +73,7 @@ The Android SDK comes from Android Studio or Homebrew's `android-commandlinetool
 | Commit anything | `docs/commit-hygiene.md` |
 | Split work between agents | `docs/WORKFLOW.md` |
 | Use the Bluetooth bench | `tools/ble-lab/README.md` |
+| Publish the app, or touch its signing or licences | `docs/RELEASE.md` |
 
 ## Tests
 

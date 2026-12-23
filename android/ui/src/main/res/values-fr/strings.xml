@@ -152,4 +152,6 @@
     <string name="settings_follow_automatically_text">Le suivi démarre quand vous sortez une sonde de son chargeur.</string>
     <string name="settings_version">Version</string>
     <string name="settings_licences">Licences open source</string>
+    <string name="licence_core_crates">Crates Rust</string>
+    <string name="licence_core_crates_licences">Apache-2.0, MIT et autres</string>
 </resources>

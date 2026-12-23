@@ -25,6 +25,7 @@ import org.rotisseur.ui.probes.ProbesNotice
 import org.rotisseur.ui.probes.ProbesScreen
 import org.rotisseur.ui.probes.SettingsScreen
 import org.rotisseur.ui.probes.THEME_LICENCES
+import org.rotisseur.ui.probes.coreCratesLicence
 import org.rotisseur.ui.theme.RotisseurTheme
 
 /** A phone's screen, as for the wizard. */
@@ -39,6 +40,38 @@ private val ROWS = listOf(
     ProbeListRow(madeUpAddress(3), "Thermomix Sensor (3)", "thermomix-sensor", ProbePresence.Yesterday("20:14")),
     ProbeListRow(madeUpAddress(4), "Probe", "unknown-driver", presence = null),
 )
+
+/**
+ * The start of the Rust crates' licences, in the layout the app's build writes
+ * (android/app/core-licences/about.hbs): the generated file is the app's, not this module's.
+ */
+private val CRATES_LICENCES = """
+    Licences of the Rust crates in Rotisseur's core
+
+    The core of this app links the crates below. Each licence text follows the list of the crates
+    it covers.
+
+    MIT License (MIT), used by:
+      - bytes 1.12.2
+      - siphasher 1.0.5
+      - static_assertions 1.1.0
+
+    Copyright (c) 2018 Carl Lerche
+
+    Permission is hereby granted, free of charge, to any
+    person obtaining a copy of this software and associated
+    documentation files (the "Software"), to deal in the
+    Software without restriction, including without
+    limitation the rights to use, copy, modify, merge,
+    publish, distribute, sublicense, and/or sell copies of
+    the Software, and to permit persons to whom the Software
+    is furnished to do so, subject to the following
+    conditions:
+
+    The above copyright notice and this permission notice
+    shall be included in all copies or substantial portions
+    of the Software.
+""".trimIndent()
 
 /**
  * The list of saved probes (docs/UX.md B), Forget and Settings, in the light and the dark theme,
@@ -106,17 +139,22 @@ class ProbeListScreenshotTest(private val theme: String, private val language: S
 
     @Test
     fun settings() = capture("settings") {
-        SettingsScreen(true, {}, "0.1.0 (1)", THEME_LICENCES, onLicence = {}, onBack = {})
+        SettingsScreen(true, {}, "0.1.0 (1)", THEME_LICENCES + coreCratesLicence(), onLicence = {}, onBack = {})
     }
 
     @Test
     fun settingsManual() = capture("settings-manual") {
-        SettingsScreen(false, {}, "0.1.0 (1)", THEME_LICENCES, onLicence = {}, onBack = {})
+        SettingsScreen(false, {}, "0.1.0 (1)", THEME_LICENCES + coreCratesLicence(), onLicence = {}, onBack = {})
     }
 
     @Test
     fun licence() = capture("settings-licence") {
         LicenceScreen("Lucide", File("src/main/assets/licenses/Lucide-LICENSE.txt").readText(), onBack = {})
+    }
+
+    @Test
+    fun crateLicences() = capture("settings-licence-crates") {
+        LicenceScreen(coreCratesLicence().name, CRATES_LICENCES, onBack = {})
     }
 
     private fun capture(name: String, content: @Composable () -> Unit) =
