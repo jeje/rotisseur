@@ -3,7 +3,8 @@
 // notification gone, once monitoring ends; and Monitoring survives the app's process: a service
 // Android killed comes back with its probes, and so do they when the app's process starts or a
 // watched probe's charger appears. `cook-notification` › Live Update where supported, Live Update
-// marks the core and the target, Notification in the app's accent and Expanded notification, and
+// marks the core and the target with icons, Notification in the app's accent and Expanded
+// notification, and
 // the `cook-alerts` scenarios: the notifications Android is handed, on Android 12 and on Android
 // 16, where Robolectric promotes nothing unless a test lets Android promote. Its links are fakes
 // that hand out the states and alert changes `:monitoring` decides: these tests load no core.
@@ -18,6 +19,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import java.time.Duration
 import kotlin.test.AfterTest
@@ -57,6 +59,7 @@ import org.rotisseur.system.NothingToMonitorFile
 import org.rotisseur.system.ProbePresenceService
 import org.rotisseur.system.RECENT_SDK
 import org.rotisseur.system.madeUpAddress
+import org.rotisseur.ui.theme.LightColors
 import uniffi.rotisseur_uniffi.BindingException
 import uniffi.rotisseur_uniffi.CookSummary
 
@@ -712,7 +715,7 @@ class MonitorServiceTest {
 
     @Test
     @Config(sdk = [RECENT_SDK])
-    fun `core on its way to the target - the thermometer rides the bar, a point marks the target`() {
+    fun `core on its way to the target - the thermometer rides the bar, the bull's-eye ends it`() {
         CookNotifications.canPromote = { true }
         val service = start(first)
         cooking(links.getValue(first.address))
@@ -721,9 +724,36 @@ class MonitorServiceTest {
         val style = assertNotNull(progressStyle(ongoing(service)))
         assertEquals(402, style.progress, "from 12 °C to 52.2 °C, in tenths")
         assertEquals(R.drawable.ic_live_update_tracker, style.progressTrackerIcon?.resId)
-        val point = style.progressPoints.single()
-        assertEquals(529, point.position, "the target, a tenth of a degree before the end of the bar")
-        assertEquals(0xFF0E7A57.toInt(), point.color, "the theme's target-reached green")
+        assertEquals(R.drawable.ic_live_update_target, style.progressEndIcon?.resId)
+        assertTrue(style.progressPoints.isEmpty(), "no point on the bar")
+    }
+
+    @Test
+    @Config(sdk = [RECENT_SDK])
+    fun `bar in the accent - one segment, in the light theme's accent`() {
+        CookNotifications.canPromote = { true }
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+
+        val segment = assertNotNull(progressStyle(ongoing(service))).progressSegments.single()
+        assertEquals(530, segment.length, "from 12 °C to 65 °C, in tenths")
+        assertEquals(LightColors.accent.toArgb(), segment.color)
+    }
+
+    @Test
+    @Config(sdk = [RECENT_SDK])
+    fun `estimate's bar in the accent - no end while the starting core is not known`() {
+        CookNotifications.canPromote = { true }
+        val service = start(first)
+        val link = links.getValue(first.address)
+        link.stage = CookStage.Estimating(elapsedSeconds = 60)
+        link.values = CookValues(52.2f, 161.8f, 65f, null, batteryPercent = 80, elapsedSeconds = 60)
+        tick()
+
+        val style = assertNotNull(progressStyle(ongoing(service)))
+        assertTrue(style.isProgressIndeterminate, "runs with no end")
+        assertEquals(LightColors.accent.toArgb(), style.progressSegments.single().color)
     }
 
     @Test
@@ -751,7 +781,7 @@ class MonitorServiceTest {
     }
 
     @Test
-    fun `accent without colorizing - aubergine on the Live Update and on the classic notification`() {
+    fun `accent without colorizing - the accent on the Live Update and on the classic notification`() {
         // The Live Update on Android 16, the classic notification on Android 12.
         CookNotifications.canPromote = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA }
         val service = start(first)
@@ -763,7 +793,7 @@ class MonitorServiceTest {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA,
             shown.extras.getBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING),
         )
-        assertEquals(0xFF6B4FD8.toInt(), shown.color, "the theme's aubergine accent")
+        assertEquals(LightColors.accent.toArgb(), shown.color, "the light theme's accent")
         assertFalse(shown.extras.getBoolean(Notification.EXTRA_COLORIZED), "not colorized, which Android would not promote")
     }
 

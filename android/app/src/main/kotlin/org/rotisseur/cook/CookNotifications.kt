@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -33,6 +34,7 @@ import org.rotisseur.ui.notification.endedText
 import org.rotisseur.ui.notification.ongoingText
 import org.rotisseur.ui.notification.probeLostText
 import org.rotisseur.ui.notification.targetReachedText
+import org.rotisseur.ui.theme.LightColors
 import org.rotisseur.ui.R as UiR
 
 /**
@@ -180,7 +182,7 @@ internal class CookNotifications(private val context: Context) {
             if (progress != null) {
                 setStyle(liveUpdateProgress(progress))
             } else if (shown.line is NotificationLine.Estimating) {
-                setStyle(NotificationCompat.ProgressStyle().setProgressIndeterminate(true))
+                setStyle(estimateProgress())
             }
         } else {
             setStyle(NotificationCompat.BigTextStyle().bigText(expanded(text)))
@@ -190,14 +192,24 @@ internal class CookNotifications(private val context: Context) {
     }
 
     /**
-     * The Live Update's bar from the starting core to the target: the core's thermometer riding it,
-     * drawn untinted, and the target's point at its end.
+     * The Live Update's bar from the starting core to the target, one segment in the accent: the
+     * core's thermometer riding it and the target's bull's-eye at its end, both drawn untinted.
      */
     private fun liveUpdateProgress(progress: NotificationProgress) = NotificationCompat.ProgressStyle()
-        .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(progress.max)))
+        .setProgressSegments(listOf(accentSegment(progress.max)))
         .setProgress(progress.current)
         .setProgressTrackerIcon(IconCompat.createWithResource(context, R.drawable.ic_live_update_tracker))
-        .setProgressPoints(listOfNotNull(progress.targetPoint?.let { NotificationCompat.ProgressStyle.Point(it).setColor(TARGET) }))
+        .setProgressEndIcon(IconCompat.createWithResource(context, R.drawable.ic_live_update_target))
+
+    /**
+     * The estimate's bar, running with no end while the starting core is not known yet: Android
+     * draws it in the colour of its first segment, whose length does not matter.
+     */
+    private fun estimateProgress() = NotificationCompat.ProgressStyle()
+        .setProgressSegments(listOf(accentSegment(1)))
+        .setProgressIndeterminate(true)
+
+    private fun accentSegment(length: Int) = NotificationCompat.ProgressStyle.Segment(length).setColor(ACCENT)
 
     private fun NotificationCompat.Builder.content(text: NotificationText) =
         setContentTitle(text.title).setContentText(text.text).setStyle(NotificationCompat.BigTextStyle().bigText(expanded(text)))
@@ -271,11 +283,11 @@ internal class CookNotifications(private val context: Context) {
          */
         internal var canPromote: (Context) -> Boolean = { NotificationManagerCompat.from(it).canPostPromotedNotifications() }
 
-        /** The theme's accent, aubergine (docs/UX.md): Android adapts it to a dark background. */
-        private const val ACCENT = 0xFF6B4FD8.toInt()
-
-        /** The theme's target-reached green, `ok`, for the target's point on the Live Update's bar. */
-        private const val TARGET = 0xFF0E7A57.toInt()
+        /**
+         * The light theme's accent, read from its token, for the notification and its bar: Android
+         * draws them on its own background and adapts the colour to a dark one.
+         */
+        private val ACCENT = LightColors.accent.toArgb()
 
         /** The channel of the first `cook-monitoring` notification, the probe's label alone. */
         private const val LEGACY_CHANNEL = "following"

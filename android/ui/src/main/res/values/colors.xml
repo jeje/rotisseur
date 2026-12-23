@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The light theme's tokens that drawables need, since a drawable cannot read a Compose colour.
+  They copy LightColors in theme/Colors.kt, and ThemeColorResourcesTest holds the two equal:
+  change a token there, then here.
+-->
+<resources>
+    <!-- accent: the Live Update's tracker. -->
+    <color name="theme_accent">#6B4FD8</color>
+    <!-- ok: the Live Update's target. -->
+    <color name="theme_ok">#0E7A57</color>
+</resources>

@@ -2,7 +2,8 @@
 <!--
   The Live Update's tracker, on the core's position in the progress bar. Android draws it as it is,
   without a tint, so it carries its colours: Lucide's thermometer (NOTICE), the theme's icon, in
-  white on an aubergine disc, the accent, with a white ring that keeps it apart from the bar.
+  white on a disc in the light theme's accent, read from :ui's theme_accent, with a white ring that
+  keeps it apart from the bar.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -13,7 +14,7 @@
         android:fillColor="#FFFFFF"
         android:pathData="M0,12a12,12 0,1 1,24 0a12,12 0,1 1,-24 0z" />
     <path
-        android:fillColor="#6B4FD8"
+        android:fillColor="@color/theme_accent"
         android:pathData="M1.5,12a10.5,10.5 0,1 1,21 0a10.5,10.5 0,1 1,-21 0z" />
     <group
         android:pivotX="12"

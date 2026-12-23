@@ -123,10 +123,11 @@ Wherever the app shows the ambient value, it SHALL label it "ambient (probe)", n
 - **WHEN** the expanded notification of a cook whose probe declares an ambient channel is built
 - **THEN** its ambient line reads "ambient (probe)"
 
-### Requirement: Live Update marks the core and the target
+### Requirement: Live Update marks the core and the target with icons
 
 The Live Update's progress bar SHALL mark the core with a tracker icon, the app's thermometer, and
-the target with a point at the end of the bar.
+the target with an icon at the end of the bar, a bull's-eye in the theme's target-reached green.
+The bar SHALL carry no point.
 
 #### Scenario: Core on its way to the target
 
@@ -134,25 +135,34 @@ the target with a point at the end of the bar.
   Android may promote the app's notifications
 - **WHEN** the notification is handed to Android
 - **THEN** its progress bar carries the thermometer as its tracker icon at the core's progress,
-  and one point at the end of the bar, where the target is
-
-#### Scenario: Point kept inside the bar
-
-- **GIVEN** a progress segment from the starting core to the target
-- **WHEN** the target's point is placed
-- **THEN** it sits one tenth of a degree before the end of the bar, a position Android keeps,
-  since it drops points at either end
+  the target's bull's-eye as its end icon, and no point
 
 ### Requirement: Notification in the app's accent
 
-The ongoing cook notification SHALL take the app's accent, aubergine, as its colour, and SHALL NOT
-be colorized, since Android does not promote a colorized notification.
+The ongoing cook notification SHALL take the app's accent, read from its theme, as its colour and
+as the colour of its progress bar, and SHALL NOT be colorized, since Android does not promote a
+colorized notification.
 
 #### Scenario: Accent without colorizing
 
 - **GIVEN** fixture frames of a cook under way
 - **WHEN** the notification is handed to Android, promoted or not
-- **THEN** its colour is the app's aubergine accent and it is not colorized
+- **THEN** its colour is the light theme's accent and it is not colorized
+
+#### Scenario: Bar in the accent
+
+- **GIVEN** fixture frames of a cook between its starting core and the target, on a phone where
+  Android may promote the app's notifications
+- **WHEN** the notification is handed to Android
+- **THEN** the one segment of its progress bar has the light theme's accent as its colour
+
+#### Scenario: Estimate's bar in the accent
+
+- **GIVEN** a cook still estimating whose starting core is not known yet, so that its bar cannot
+  count from it, on a phone where Android may promote the app's notifications
+- **WHEN** the notification is handed to Android
+- **THEN** its progress bar runs with no end, and its segment has the light theme's accent as its
+  colour
 
 ### Requirement: Probe named only with several cooks
 

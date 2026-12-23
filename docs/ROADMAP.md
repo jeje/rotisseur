@@ -130,16 +130,19 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   `ProgressStyle`): core against target, remaining time, progress from start to target. Classic
   ongoing notification as a fallback.
 - ✅ Live Update marks and colour (`enrich-android-live-update`): the app's thermometer rides the
-  bar at the core and a point marks the target; the notification takes the aubergine accent,
-  never colorized. The classic notification, its details expanded, whenever Android may not
-  promote the app's notifications, including when the person has turned live notifications off.
+  bar at the core and a point marked the target, a bull's-eye since
+  `color-android-live-update-bar`; the notification takes the aubergine accent, never colorized.
+  The classic notification, its details expanded, whenever Android may not promote the app's
+  notifications, including when the person has turned live notifications off.
 - ✅ Live Update text (`refine-android-live-update-text`): the core on its way to the target,
   "44 °C → 65 °C", and one line, "14 min left · ready around 15:38", with no chronometer nor time
   in the header. The ambient and the elapsed time stay on the cook screen; the probe is named only
   while several cooks are followed.
-- Live Update bar and target (step B of the card's rework, the next pull request): the bar in the
-  theme's accent, read from its token rather than written in, and a target icon at the bar's end
-  instead of the green point. Tried on a phone under One UI, which draws both.
+- ✅ Live Update bar and target (`color-android-live-update-bar`): the bar in the light theme's
+  accent, read from its token rather than written in, and the target's bull's-eye, in the `ok`
+  green, at the bar's end instead of a point; the estimate's bar, with no end, in the accent too.
+  Tried by adb on a phone under One UI with a simulated cook: it draws the countdown's bar in the
+  accent with both icons, and the bar with no end in its own grey.
 - ✅ Alerts (`add-android-cook-notifications`): target reached, probe lost, cook ended.
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
@@ -253,13 +256,17 @@ too.
 - [ ] **Tracker drawable on the phone**: [`enrich-android-live-update`][live-update] 2.1, "The
   tracker drawable, Lucide's thermometer in white on an aubergine disc with a white ring, its
   provenance in `NOTICE`", verified when the drawable renders in the phone check (3.1). Open: lint
-  passes and it renders off the phone; on the phone it shows only during a cook. Waits for: a real
-  cook, read by adb with the next check.
-- [ ] **Live Update during a cook**: [`enrich-android-live-update`][live-update] 3.1, "Phone check
-  by adb, with the phone on USB: the Live Update promoted with its tracker, point and accent, in
-  the light and dark themes, a compact screenshot". Open: the promotion and the accent passed by
-  adb on 2026-12-23 with no cook; the tracker, the point and the bar show only during a cook.
-  Waits for: a real cook, read by adb in both themes.
+  passes and it renders off the phone. On 2026-12-23, `color-android-live-update-bar` saw it by
+  adb ride the bar at the core in both themes, with a simulated cook from a local build never
+  committed, its disc now read from the accent resource. Waits for: a real cook, the tracker
+  moving with the core's real values, the phone locked included.
+- [ ] **Live Update during a cook**: [`enrich-android-live-update`][live-update] 3.1, the phone
+  check by adb of the Live Update promoted with its tracker, its target icon and the accent, in
+  the light and dark themes, with a screenshot. Open: the promotion and the accent passed by adb
+  on 2026-12-23 with no cook. The same day, with a simulated cook from a local build never
+  committed, `color-android-live-update-bar` saw by adb the bar in the accent, the tracker at the
+  core and the target's bull's-eye at the bar's end, in both themes, with screenshots. Waits for:
+  a real cook, the bar moving with real values, the phone locked included.
 - [ ] **Live Update text during a cook**: [`refine-android-live-update-text`][live-update-text], its
   `cook-notification` scenarios "Countdown shown as an end time", "Chip with the minutes left" and
   "A second cook" on a real cook. The minutes left and the end time move on the card and its chip
@@ -272,6 +279,15 @@ too.
   tagged `android-v0.1.0-5`, carries that fix and this text ([#33][pr-33]), so the check can run
   on it. Waits for: a real cook, the phone locked for part of it and a second probe for the
   header, read by adb, with the bar of the check above.
+- [ ] **Live Update bar and target during a cook**: [`color-android-live-update-bar`][color-bar]:
+  the bar in the accent, the thermometer at the core and the bull's-eye at its end, the
+  estimate's bar with no end, the phone locked included. Open: its phone checks (3.1) ran by adb
+  on 2026-12-23 and 24, with a simulated cook from a local build never committed: the countdown's
+  bar in the accent with both icons, in both themes, past an hour, approximate, with two cooks and
+  on the locked screen with the test Now Bar on and off; the estimate's bar, which One UI draws in
+  its own grey. ❌ Not seen: the status bar's chip, the status bar showing icons only. Waits for:
+  a real cook, read by adb: the bar moving with real values, the phone locked included, and the
+  chip.
 - [ ] **Stage 3 exit check**: a complete real cook followed on a physical phone, with the
   notification and the alerts. [`add-android-release`][release] 2.2 owns it, with the released
   APK, and records the cook in `docs/research/`; [`add-android-background-following`][following]
@@ -308,6 +324,7 @@ too.
 [notifications]: ../openspec/changes/archive/2026-12-23-add-android-cook-notifications/tasks.md
 [live-update]: ../openspec/changes/archive/2026-12-23-enrich-android-live-update/tasks.md
 [live-update-text]: ../openspec/changes/archive/2026-12-23-refine-android-live-update-text/tasks.md
+[color-bar]: ../openspec/changes/archive/2026-12-24-color-android-live-update-bar/tasks.md
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
