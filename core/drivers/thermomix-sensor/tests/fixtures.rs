@@ -418,6 +418,12 @@ fn wrong_lengths_are_rejected() {
         feed(&mut session, &short),
         Err(FrameError::WrongLength { expected: 31, actual: 30 })
     );
+    // What a client receives at the default MTU of 23: 20 bytes (docs/PROTOCOL.md § 3).
+    short.value.truncate(20);
+    assert_eq!(
+        feed(&mut session, &short),
+        Err(FrameError::WrongLength { expected: 31, actual: 20 })
+    );
     assert_eq!(*session.snapshot(), Snapshot::default());
 }
 

@@ -81,6 +81,12 @@ saved charger again by its address, which does not change.
 Negotiated MTU: 185. Handles are the ones seen on macOS. **An app must look up UUIDs, never
 handles.** Names come from the charger's own 0x2901 descriptors (user descriptions).
 
+**A client must ask for a larger MTU before it subscribes** — established. A notification carries
+at most the MTU less 3 bytes: at the default MTU of 23, the 31-byte `EstimatorCookStatus` frame
+(§ 4.2) arrives cut to 20 bytes, and a decoder must drop it. An Android phone that never asked
+received every status frame at 20 bytes, while the 12-byte `ProbeTemp` frames came whole. macOS
+and ESPHome's BLE client ask on their own; Android does only when the app calls `requestMtu`.
+
 ### Device Information (0x180A)
 
 | UUID | Name | Value read |

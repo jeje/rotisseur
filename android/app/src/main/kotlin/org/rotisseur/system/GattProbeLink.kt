@@ -46,10 +46,27 @@ private const val ADVERTISING_LISTEN_MILLIS = 10_000L
 private const val SIGNAL_MILLIS = 5_000L
 
 /**
+ * The ATT MTU asked for before the connection script: the largest the protocol allows, 512 bytes
+ * of value plus headers, which Android 14 and later ask for whatever the value given. A
+ * notification carries at most the MTU less 3 bytes: at the default MTU of 23, a 31-byte
+ * `EstimatorCookStatus` frame arrives cut to 20 bytes, and the driver drops it (docs/PROTOCOL.md
+ * § 3, § 4.2). The charger answers with what it accepts, 185 on the Mac bench.
+ */
+private const val ATT_MTU = 517
+
+/**
+ * How long the MTU's answer is waited for before the script runs at whatever MTU the connection
+ * has: an exchange takes a few connection events, and the link reads as silent 10 s after the
+ * connection opens.
+ */
+private const val MTU_WAIT_MILLIS = 2_000L
+
+/**
  * One probe monitored over Bluetooth, [acknowledged] when the person said "Got it" before Android
  * restarted the service, and [startCoreCelsius] the core its cook started from, kept by then. It connects with `autoConnect`, so Android connects once the
- * charger is in reach and keeps no scan running, then runs its driver's connection script one
- * operation at a time. It never writes a characteristic and never bonds (docs/PROTOCOL.md § 5).
+ * charger is in reach and keeps no scan running, asks for a larger MTU so that no frame arrives
+ * cut, then runs its driver's connection script one operation at a time. The MTU exchange is an
+ * ATT request, not a write: it never writes a characteristic and never bonds (docs/PROTOCOL.md § 5).
  *
  * The service checks `BLUETOOTH_CONNECT` before it builds a link: Android's calls here need it.
  */
@@ -77,6 +94,9 @@ class GattProbeLink(
     private var closed = false
     private var pending: ArrayDeque<GattOperation> = ArrayDeque()
     private var scriptDone = false
+
+    /** Whether the connection waits for its MTU exchange before its script starts. */
+    private var awaitingMtu = false
 
     /**
      * Whether a failed connection's charger is being listened to. Nothing connects meanwhile: a
@@ -144,6 +164,7 @@ class GattProbeLink(
             wanted = true
             if (gatt != null || checking || !adapter.isEnabled) return
             scriptDone = false
+            awaitingMtu = false
             pending = ArrayDeque(script)
             // The one call that connects with autoConnect on every API level the app supports.
             @Suppress("DEPRECATION")
@@ -168,6 +189,35 @@ class GattProbeLink(
 
     /** Whether [connection] is the one the link holds, not one it dropped. */
     private fun current(connection: BluetoothGatt): Boolean = synchronized(lock) { gatt === connection }
+
+    /**
+     * Asks for a larger MTU, then runs the script once Android answers, or after [MTU_WAIT_MILLIS]
+     * without an answer. A phone that refuses runs the script at the MTU it has: the temperatures
+     * still come, from `ProbeTemp`.
+     */
+    private fun exchangeMtu(connection: BluetoothGatt) {
+        synchronized(lock) {
+            if (gatt !== connection) return
+            awaitingMtu = true
+        }
+        if (!connection.requestMtu(ATT_MTU)) {
+            startScript(connection)
+            return
+        }
+        scope.launch {
+            delay(MTU_WAIT_MILLIS)
+            startScript(connection)
+        }
+    }
+
+    /** Starts the script of a connection waiting for its MTU; once only, whoever calls first. */
+    private fun startScript(connection: BluetoothGatt) {
+        val waiting = synchronized(lock) {
+            // A timer left by a closed connection must not clear the flag of the one after it.
+            (gatt === connection && awaitingMtu).also { if (it) awaitingMtu = false }
+        }
+        if (waiting) next(connection)
+    }
 
     /** The next operation of the script, or the script's end; a dropped connection has none. */
     private fun next(connection: BluetoothGatt) {
@@ -254,7 +304,12 @@ class GattProbeLink(
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            if (status == BluetoothGatt.GATT_SUCCESS) next(gatt) else gatt.disconnect()
+            if (status == BluetoothGatt.GATT_SUCCESS) exchangeMtu(gatt) else gatt.disconnect()
+        }
+
+        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            // Whatever the outcome: at the default MTU, the script still brings the temperatures.
+            startScript(gatt)
         }
 
         override fun onCharacteristicRead(
