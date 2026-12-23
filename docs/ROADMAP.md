@@ -141,14 +141,14 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   pinned at the bottom of the cook screen, and the signal of both links, phone to charger and
   charger to probe, in its top bar; folded, a probe's name on one line; unfolded, the cook screen's
   tiles whole during a countdown. The system's font size is still followed, up to 200 %.
-- 🚧 Release (`add-android-release`): signed sideload APK attached to a GitHub release after each
+- ✅ Release (`add-android-release`): signed sideload APK attached to a GitHub release after each
   merge that changes the app, with the licence texts of the Rust crates the core links (decision
-  0003); Settings shows the version, `0.1.0 (N)`, and the crates' licences. Delivered, not yet
-  verified: two releases, the second installed over the first ([`RELEASE.md`](RELEASE.md)).
+  0003); Settings shows the version, `0.1.0 (N)`, and the crates' licences. Checked on a phone:
+  the second release installed over the first, its paired probe kept ([`RELEASE.md`](RELEASE.md)).
 - Exit check: a complete real cook monitored on a physical phone, with the notification and alerts.
   Seen on a phone so far: pairing, the list, the start from the charger, reconnection, and the
   ongoing notification promoted to a Live Update. The Live Update's bar during a cook, the alerts
-  and a cook with the phone locked wait for it.
+  and a cook with the phone locked wait for it ([Pending checks](#pending-checks)).
 
 ## Stage 4 — Gateway
 
@@ -175,7 +175,8 @@ entity names. It ships in five steps, each its own OpenSpec change and pull requ
   M5Stack Atom Lite as reference board.
 - ✅ Output through the ESPHome native API to Home Assistant.
 - ✅ One example: the blocks to add to an existing device, next to its Bluetooth proxy.
-- Exit check: a real cook monitored in Home Assistant, with the board's free memory measured.
+- Exit check: a real cook monitored in Home Assistant, with the board's free memory measured
+  ([Pending checks](#pending-checks)).
 
 ### 4b — Package (`add-esphome-package`)
 
@@ -198,6 +199,69 @@ entity names. It ships in five steps, each its own OpenSpec change and pull requ
 - App gateway mode: MQTT source and ESPHome event-stream source, with discovery on the local network.
 - Exit check: one ESP32 board serves Home Assistant, an MQTT client and the app at the same time
   during a real cook, with its free memory measured.
+
+## Pending checks
+
+A change is archived only once all its tasks are done ([`WORKFLOW.md`](WORKFLOW.md#openspec)).
+The changes below were archived before that rule, with tasks still open. They stay archived, and
+those tasks are gathered here, each with what it waits for: adb with the phone on USB, a gesture
+of the maintainer's on the probe, or a real cook. Once a check passes, its task is ticked in the
+archived `tasks.md` with the evidence, and the check leaves this list.
+
+- [ ] **Probe taken out of its charger, app closed**:
+  [`add-android-background-following`][following] 2.5, monitoring started when a probe is taken
+  out of its charger, whose `cook-monitoring` scenario "Probe taken out of its charger" is left to
+  run on a physical phone. Open: [#23][pr-23] recorded the start from the charger by adb; the run
+  with the app closed was grouped with the real cook. Waits for: the maintainer closing the app,
+  then taking the probe out of its charger; adb reads the companion-device appearance, the service
+  in the foreground and the connection.
+- [ ] **Phone locked during a cook**: [`add-android-background-following`][following] 2.2,
+  "Foreground service of type `connectedDevice`, the Bluetooth connection with `autoConnect` and
+  its background start", whose `cook-monitoring` scenario "Phone locked during a cook" is left to
+  run on a physical phone. Open: it needs a cook in progress. Waits for: a real cook, the phone
+  locked for 30 minutes, then read by adb.
+- [ ] **Phone checks of the cook notifications**:
+  [`add-android-cook-notifications`][notifications] 3.3, "Phone checks of this change, by adb with
+  the phone on USB, with the probe and watch gestures they need", for the items of the list in
+  [#24][pr-24] not run yet: 2 Live Update, 3 refused
+  promotion, 5 E6, 6 E6 at the end of the cook, 7 E7, 8 taps on E6, E7 and E8, 9 restart after
+  "Got it", the probe gestures 2 to 5, and the watch. Open: E6 to E8 and the Live Update's bar
+  come only during a cook, and the test phone shows no per-app switch for live notifications; 1,
+  4, 10 and the taps on the ongoing notification passed by adb on 2026-12-23. Waits for: a real
+  cook, with adb, the maintainer's gestures on the probe and a paired watch.
+- [ ] **Tracker drawable on the phone**: [`enrich-android-live-update`][live-update] 2.1, "The
+  tracker drawable, Lucide's thermometer in white on an aubergine disc with a white ring, its
+  provenance in `NOTICE`", verified when the drawable renders in the phone check (3.1). Open: lint
+  passes and it renders off the phone; on the phone it shows only during a cook. Waits for: a real
+  cook, read by adb with the next check.
+- [ ] **Live Update during a cook**: [`enrich-android-live-update`][live-update] 3.1, "Phone check
+  by adb, with the phone on USB: the Live Update promoted with its tracker, point and accent, in
+  the light and dark themes, a compact screenshot". Open: the promotion and the accent passed by
+  adb on 2026-12-23 with no cook; the tracker, the point and the bar show only during a cook.
+  Waits for: a real cook, read by adb in both themes.
+- [ ] **Stage 3 exit check**: a complete real cook followed on a physical phone, with the
+  notification and the alerts. [`add-android-release`][release] 2.2 owns it, with the released
+  APK, and records the cook in `docs/research/`; [`add-android-background-following`][following]
+  3.2, [`add-android-cook-notifications`][notifications] 3.2 and
+  [`enrich-android-live-update`][live-update] 3.3 each list it too.
+  `add-android-cook-notifications` adds what a paired Wear OS watch shows of the alerts and of the
+  Live Update: the countdown running on the watch between two posts, "Got it" on the watch
+  silencing E6 on the phone, an alert dismissed on one side gone from the other. Open: it needs a
+  real cook. Waits for: a real cook, with a physical phone and a paired watch.
+- [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
+  monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
+  with its free memory measured before and during the cook, then its own configuration flashed
+  back. Open: it needs a real cook; two over-the-air trials without one passed on 2026-12-23,
+  each with the probe's values read in Home Assistant. Waits for: a real cook, grouped with the
+  Android app's, and the maintainer's go-ahead for the update over the air.
+
+[release]: ../openspec/changes/archive/2026-12-23-add-android-release/tasks.md
+[following]: ../openspec/changes/archive/2026-12-22-add-android-background-following/tasks.md
+[notifications]: ../openspec/changes/archive/2026-12-23-add-android-cook-notifications/tasks.md
+[live-update]: ../openspec/changes/archive/2026-12-23-enrich-android-live-update/tasks.md
+[home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
+[pr-23]: https://github.com/jeje/rotisseur/pull/23
+[pr-24]: https://github.com/jeje/rotisseur/pull/24
 
 ## Stage 5 — Second probe
 
