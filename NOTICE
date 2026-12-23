@@ -34,3 +34,7 @@ those icons, are in android/ui/src/main/assets/licenses/Lucide-LICENSE.txt:
 
 They are modified: their stroke width is 1.8 instead of 2
 (android/ui/src/main/valkyrieResources/PROVENANCE.md).
+
+The Live Update's tracker, android/app/src/main/res/drawable/ic_live_update_tracker.xml, draws
+Lucide's thermometer icon from the same release, under the same ISC License, modified: scaled
+down, with a heavier stroke, in white on a disc.

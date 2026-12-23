@@ -71,6 +71,12 @@ sealed interface NotificationLine {
  */
 data class NotificationProgress(val max: Int, val current: Int) {
     val reached: Boolean get() = current >= max
+
+    /**
+     * Where the Live Update marks the target: a tenth of a degree before the end of the bar, since
+     * Android drops a point at either end; null for a segment too short to hold one.
+     */
+    val targetPoint: Int? get() = (max - 1).takeIf { it > 0 }
 }
 
 /** The Live Update chip's longest text: Android shows 7 characters, docs/UX.md. */

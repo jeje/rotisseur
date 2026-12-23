@@ -1,7 +1,7 @@
 // The notifications of a monitored cook on Android (`cook-notification`, `cook-alerts`, docs/UX.md
 // E1 to E9): what `:monitoring` decided, in the words of `:ui`, handed to Android. The ongoing
-// notification is a Live Update from Android 16 on, a classic one before or when promotion is
-// refused; the alerts ring on their own channel.
+// notification is a Live Update when Android may promote it, from Android 16 on, a classic one
+// otherwise; the alerts ring on their own channel.
 package org.rotisseur.cook
 
 import android.app.Notification
@@ -14,12 +14,15 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import org.rotisseur.MainActivity
 import org.rotisseur.R
 import org.rotisseur.monitoring.CookNotification
 import org.rotisseur.monitoring.MonitorState
 import org.rotisseur.monitoring.NotificationLine
+import org.rotisseur.monitoring.NotificationProgress
 import org.rotisseur.monitoring.notification
 import org.rotisseur.ui.notification.EndedNotification
 import org.rotisseur.ui.notification.NotificationStage
@@ -100,6 +103,8 @@ internal class CookNotifications(private val context: Context) {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // The accent alone: Android promotes no colorized notification.
+            .setColor(ACCENT)
             .setContentIntent(cookScreen(probe))
             .addAction(0, context.getString(UiR.string.action_stop_following), command(MonitorService.ACTION_STOP, probe))
         when (val shown = state?.notification()) {
@@ -163,20 +168,17 @@ internal class CookNotifications(private val context: Context) {
         setContentTitle(text.title).setContentText(text.text)
         val progress = shown.progress
         (shown.line as? NotificationLine.Countdown)?.let { countdown(it.endsAtMillis) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-            // A Live Update: Android promotes it when the person lets the app, the classic look
-            // otherwise. Its style takes no big text: the details make the second of the two lines
-            // it shows expanded, and the collapsed notification shows the first alone.
+        if (canPromote(context)) {
+            // A Live Update. Its style takes no big text: the details make the second of the two
+            // lines it shows expanded, and the collapsed notification shows the first alone. Were
+            // it posted while Android may not promote it, it would show as an ordinary notification
+            // without those details: the classic one below keeps them.
             setRequestPromotedOngoing(true)
             setContentText(liveUpdateText(text))
             // A countdown's chip is the chronometer below, which Android counts itself.
             shown.chip?.let(::setShortCriticalText)
             if (progress != null) {
-                setStyle(
-                    NotificationCompat.ProgressStyle()
-                        .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(progress.max)))
-                        .setProgress(progress.current),
-                )
+                setStyle(liveUpdateProgress(progress))
             } else if (shown.line is NotificationLine.Estimating) {
                 setStyle(NotificationCompat.ProgressStyle().setProgressIndeterminate(true))
             }
@@ -186,6 +188,16 @@ internal class CookNotifications(private val context: Context) {
         }
         return this
     }
+
+    /**
+     * The Live Update's bar from the starting core to the target: the core's thermometer riding it,
+     * drawn untinted, and the target's point at its end.
+     */
+    private fun liveUpdateProgress(progress: NotificationProgress) = NotificationCompat.ProgressStyle()
+        .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(progress.max)))
+        .setProgress(progress.current)
+        .setProgressTrackerIcon(IconCompat.createWithResource(context, R.drawable.ic_live_update_tracker))
+        .setProgressPoints(listOfNotNull(progress.targetPoint?.let { NotificationCompat.ProgressStyle.Point(it).setColor(TARGET) }))
 
     /**
      * The countdown to the cook's end, which Android counts itself, in the notification and on a
@@ -264,6 +276,19 @@ internal class CookNotifications(private val context: Context) {
     companion object {
         const val CHANNEL_ONGOING = "cook_in_progress"
         const val CHANNEL_ALERTS = "cook_alerts"
+
+        /**
+         * Whether Android may promote the app's notifications to Live Updates: never before Android
+         * 16, and not once the person turned them off. Asked before each post, since the setting
+         * may change during a cook; a test's answer under Robolectric, which models no such setting.
+         */
+        internal var canPromote: (Context) -> Boolean = { NotificationManagerCompat.from(it).canPostPromotedNotifications() }
+
+        /** The theme's accent, aubergine (docs/UX.md): Android adapts it to a dark background. */
+        private const val ACCENT = 0xFF6B4FD8.toInt()
+
+        /** The theme's target-reached green, `ok`, for the target's point on the Live Update's bar. */
+        private const val TARGET = 0xFF0E7A57.toInt()
 
         /** The channel of the first `cook-monitoring` notification, the probe's label alone. */
         private const val LEGACY_CHANNEL = "following"

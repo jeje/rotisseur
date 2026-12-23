@@ -129,6 +129,10 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - ✅ Live Update notification (`add-android-cook-notifications`; Android 16 and later,
   `ProgressStyle`): core against target, remaining time, progress from start to target. Classic
   ongoing notification as a fallback.
+- ✅ Live Update marks and colour (`enrich-android-live-update`): the app's thermometer rides the
+  bar at the core and a point marks the target; the notification takes the aubergine accent,
+  never colorized. The classic notification, its details expanded, whenever Android may not
+  promote the app's notifications, including when the person has turned live notifications off.
 - ✅ Alerts (`add-android-cook-notifications`): target reached, probe lost, cook ended.
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
@@ -136,8 +140,9 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - Release: signed sideload APK attached to a GitHub release after each merge that changes the app,
   with the licence texts of the Rust crates the core links (decision 0003).
 - Exit check: a complete real cook monitored on a physical phone, with the notification and alerts.
-  Seen on a phone so far: pairing, the list, the start from the charger, reconnection and the
-  ongoing notification. The Live Update, the alerts and a cook with the phone locked wait for it.
+  Seen on a phone so far: pairing, the list, the start from the charger, reconnection, and the
+  ongoing notification promoted to a Live Update. The Live Update's bar during a cook, the alerts
+  and a cook with the phone locked wait for it.
 
 ## Stage 4 — Gateway
 
