@@ -9,7 +9,8 @@ mod discovery;
 
 use crate::model::{Capabilities, Snapshot, Timestamp};
 pub use discovery::{
-    Advertisement, DiscoveryCondition, DiscoveryFilter, DiscoveryRule, ManufacturerData,
+    Advertisement, AdvertisingPacket, DiscoveryCondition, DiscoveryFilter, DiscoveryRule,
+    MAX_MANUFACTURER_DATA, MAX_SERVICE_UUIDS, ManufacturerData,
 };
 
 /// A Bluetooth UUID, from the `uuid` crate that Bluetooth libraries share. Constants are written

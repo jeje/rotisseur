@@ -1,0 +1,19 @@
+# One probe without an address: it monitors the first device a driver claims.
+# Expect: valid
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+esp32_ble:
+  max_connections: 2
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: only_probe
+      core_temperature:
+        name: Core temperature

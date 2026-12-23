@@ -141,28 +141,52 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 
 ## Stage 4 — Gateway
 
-- ESPHome external component `rotisseur`, generic: one platform per probe type, standard entity
-  names, outputs through the ESPHome native API, MQTT and the web server event stream.
+An ESPHome external component `rotisseur`, generic: one platform per probe type, with standard
+entity names. It ships in five steps, each its own OpenSpec change and pull request.
+
 - Choosing the charger needs no configuration: each probe-type platform follows the device its
   driver claims, since a home has a single Thermomix Sensor and possibly a probe of another
-  type next to it; an optional `mac_address` pins one. Each probe monitored takes one
-  connection from the board's budget.
-- One decoding implementation, per the stage 2 decision: the component either links the Rust
-  core, or uses a C++ decoder generated from `probes/` (CI fails when generated code is out of
-  date). Either way, it is tested against the same fixtures as the app.
-- Example configurations with placeholder values only, plus a package that an existing device
-  configuration imports with `packages:` next to `external_components:`. Remote packages cannot
-  look up secrets, so the package takes substitutions that the local configuration sets from its
-  own `secrets.yaml`.
+  type next to it; an optional `mac_address` pins one, and several probes of one type need one
+  each. Each probe monitored takes one connection from the board's budget.
+- The component links the Rust core as a C static library (decision 0002): decoding, link state
+  and cook progress stay in Rust, tested against the same fixtures as the app, and the C++ side
+  only relays between ESPHome and the core.
 - Builds with the ESP-IDF framework.
 - Coexistence with `bluetooth_proxy` on the same board, a common setup: `esp32_ble.max_connections`
-  is shared between proxy slots and the probe client, so the docs give the budget; default scan
-  parameters are kept, since Wi-Fi and Bluetooth share one radio. The examples enable the `debug`
+  is shared between proxy slots and the probe client, so the docs give the budget; the device's
+  scan parameters are kept, since Wi-Fi and Bluetooth share one radio, with a short
+  `connection_scan_window` when its scan window is long. The examples enable the `debug`
   component's heap sensors.
+
+### 4a — Home Assistant (`add-esphome-home-assistant`)
+
+- ✅ The component and its Thermomix Sensor platform, built locally, for a classic ESP32, with the
+  M5Stack Atom Lite as reference board.
+- ✅ Output through the ESPHome native API to Home Assistant.
+- ✅ One example: the blocks to add to an existing device, next to its Bluetooth proxy.
+- Exit check: a real cook monitored in Home Assistant, with the board's free memory measured.
+
+### 4b — Package (`add-esphome-package`)
+
+- A package that an existing device configuration imports with `packages:` next to
+  `external_components:`. Remote packages cannot look up secrets, so the package takes
+  substitutions that the local configuration sets from its own `secrets.yaml`.
+- Libraries prebuilt per chip at a tag, the RISC-V chips, and the licence texts of the crates the
+  firmware links (decision 0003).
+
+### 4c — MQTT (`add-esphome-mqtt`)
+
+- The same values on ESPHome's MQTT state topics.
+
+### 4d — Event stream (`add-esphome-event-stream`)
+
+- The same values on the web server's event stream.
+
+### 4e — App gateway mode (`add-android-gateway-mode`)
+
 - App gateway mode: MQTT source and ESPHome event-stream source, with discovery on the local network.
 - Exit check: one ESP32 board serves Home Assistant, an MQTT client and the app at the same time
-  during a real cook, with its free memory measured. A firmware that links the Rust core ships
-  with the licence texts of the crates it links (decision 0003).
+  during a real cook, with its free memory measured.
 
 ## Stage 5 — Second probe
 

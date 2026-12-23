@@ -1,9 +1,10 @@
 //! Rotisseur's shared core: the brand-free model, the driver contract, every driver, the cook
-//! progress rules, the link state, the cook events and the probe listing. Clients use this crate;
-//! it is the only one that knows every driver.
+//! progress rules, the link state, the cook events, the probe listing and a gateway's rules.
+//! Clients use this crate; it is the only one that knows every driver.
 
 #![no_std]
 
+pub mod gateway;
 pub mod listing;
 
 pub use rotisseur_domain::{cook_events, cook_progress, driver, link, model, signal};

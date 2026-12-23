@@ -381,6 +381,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
+name = "rotisseur-c"
+version = "0.1.0"
+dependencies = [
+ "rotisseur-core",
+ "rotisseur-testkit",
+]
+
+[[package]]
 name = "rotisseur-core"
 version = "0.1.0"
 dependencies = [
@@ -397,6 +405,7 @@ dependencies = [
  "rotisseur-thermomix-sensor",
  "serde_json",
  "thiserror",
+ "toml",
  "uuid",
 ]
 

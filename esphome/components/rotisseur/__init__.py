@@ -1,0 +1,156 @@
+"""Rotisseur: cooking probes monitored from ESPHome, read-only, with the logic in Rotisseur's core.
+
+The component is a thin binding: the core, linked as a static library built by `just
+esphome-build`, decides when to connect, what to read and what each entity reads.
+"""
+
+from pathlib import Path
+
+import esphome.codegen as cg
+from esphome.components import esp32, esp32_ble, esp32_ble_client, esp32_ble_tracker
+from esphome.components import sensor, text_sensor
+from esphome.components.esp32.const import VARIANT_ESP32
+from esphome.components.esp32_ble import BTLoggers
+import esphome.config_validation as cv
+from esphome.const import (
+    CONF_ID,
+    CONF_MAC_ADDRESS,
+    DEVICE_CLASS_DURATION,
+    DEVICE_CLASS_TEMPERATURE,
+    ENTITY_CATEGORY_DIAGNOSTIC,
+    ICON_TIMER,
+    STATE_CLASS_MEASUREMENT,
+    UNIT_CELSIUS,
+    UNIT_MINUTE,
+)
+from esphome.core import CORE
+
+AUTO_LOAD = ["esp32_ble_client", "sensor", "text_sensor"]
+DEPENDENCIES = ["esp32_ble_tracker"]
+
+CONF_THERMOMIX_SENSOR = "thermomix_sensor"
+CONF_CORE_TEMPERATURE = "core_temperature"
+CONF_AMBIENT_TEMPERATURE = "ambient_temperature"
+CONF_TARGET_TEMPERATURE = "target_temperature"
+CONF_REMAINING_TIME = "remaining_time"
+CONF_COOK_STATE = "cook_state"
+CONF_LINK_STATE = "link_state"
+
+# The core built for the classic ESP32, which `just esphome-build` writes here.
+LIBRARY = Path(__file__).parent / "lib" / "esp32" / "librotisseur_c.a"
+
+rotisseur_ns = cg.esphome_ns.namespace("rotisseur")
+ThermomixSensor = rotisseur_ns.class_(
+    "ThermomixSensor", esp32_ble_client.BLEClientBase
+)
+
+
+def _temperature_schema():
+    return sensor.sensor_schema(
+        unit_of_measurement=UNIT_CELSIUS,
+        accuracy_decimals=1,
+        device_class=DEVICE_CLASS_TEMPERATURE,
+        state_class=STATE_CLASS_MEASUREMENT,
+    )
+
+
+# One key per entity; the README's entity table lists the same keys, which a test checks.
+SENSORS = {
+    CONF_CORE_TEMPERATURE: _temperature_schema(),
+    CONF_AMBIENT_TEMPERATURE: _temperature_schema(),
+    CONF_TARGET_TEMPERATURE: _temperature_schema(),
+    CONF_REMAINING_TIME: sensor.sensor_schema(
+        unit_of_measurement=UNIT_MINUTE,
+        icon=ICON_TIMER,
+        accuracy_decimals=0,
+        device_class=DEVICE_CLASS_DURATION,
+    ),
+}
+TEXT_SENSORS = {
+    CONF_COOK_STATE: text_sensor.text_sensor_schema(),
+    CONF_LINK_STATE: text_sensor.text_sensor_schema(
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+    ),
+}
+
+THERMOMIX_SENSOR_SCHEMA = cv.All(
+    cv.Schema(
+        {
+            cv.GenerateID(): cv.declare_id(ThermomixSensor),
+            cv.Optional(CONF_MAC_ADDRESS): cv.mac_address,
+            **{cv.Optional(key): schema for key, schema in SENSORS.items()},
+            **{cv.Optional(key): schema for key, schema in TEXT_SENSORS.items()},
+        }
+    )
+    .extend(cv.COMPONENT_SCHEMA)
+    .extend(esp32_ble_tracker.ESP_BLE_DEVICE_SCHEMA),
+    esp32_ble.consume_connection_slots(1, "rotisseur"),
+)
+
+
+def _one_device_each(probes):
+    # A gateway without an address monitors the first probe it hears: two of them would both
+    # monitor the same one, and take both of its charger's connections.
+    if len(probes) < 2:
+        return probes
+    if any(CONF_MAC_ADDRESS not in probe for probe in probes):
+        raise cv.Invalid("Several probes need a `mac_address` each")
+    addresses = [str(probe[CONF_MAC_ADDRESS]) for probe in probes]
+    if len(set(addresses)) != len(addresses):
+        raise cv.Invalid("Two probes have the same `mac_address`")
+    return probes
+
+
+CONFIG_SCHEMA = cv.Schema(
+    {
+        cv.Optional(CONF_THERMOMIX_SENSOR, default=[]): cv.All(
+            cv.ensure_list(THERMOMIX_SENSOR_SCHEMA), _one_device_each
+        ),
+    }
+)
+
+
+def _final_validate(config):
+    if not CORE.using_toolchain_esp_idf:
+        raise cv.Invalid("Rotisseur builds with ESP-IDF only: set `framework: type: esp-idf`")
+    esp32.only_on_variant(
+        supported=[VARIANT_ESP32], msg_prefix="Rotisseur"
+    )(config)
+    if not LIBRARY.is_file():
+        raise cv.Invalid(
+            f"Rotisseur's core is missing at {LIBRARY}: run `just esphome-build` first"
+        )
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _final_validate
+
+# The library is declared to ESP-IDF's CMake directly: its build drops `-L` and `-l` flags.
+LINK_CMAKE = """
+add_prebuilt_library(rotisseur_c "{library}")
+target_link_libraries(${{COMPONENT_LIB}} PRIVATE rotisseur_c)
+"""
+
+
+async def to_code(config):
+    probes = config[CONF_THERMOMIX_SENSOR]
+    if not probes:
+        return
+    esp32_ble.register_bt_logger(BTLoggers.GATT)
+    cg.add_define("USE_ESP32_BLE_UUID")
+    esp32.add_src_cmake(LINK_CMAKE.format(library=LIBRARY.resolve().as_posix()))
+
+    for probe in probes:
+        var = cg.new_Pvariable(probe[CONF_ID])
+        await cg.register_component(var, probe)
+        await esp32_ble_tracker.register_client(var, probe)
+        if CONF_MAC_ADDRESS in probe:
+            cg.add(var.set_configured_address(probe[CONF_MAC_ADDRESS].as_hex))
+        for key in SENSORS:
+            if key in probe:
+                entity = await sensor.new_sensor(probe[key])
+                cg.add(getattr(var, f"set_{key}_sensor")(entity))
+        for key in TEXT_SENSORS:
+            if key in probe:
+                entity = await text_sensor.new_text_sensor(probe[key])
+                cg.add(getattr(var, f"set_{key}_text_sensor")(entity))

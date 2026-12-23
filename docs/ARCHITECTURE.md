@@ -18,12 +18,14 @@ flowchart BT
   thermomix["rotisseur-thermomix-sensor<br/>a driver"]
   core["rotisseur-core<br/>every driver and the probe listing, for clients"]
   uniffi["rotisseur-uniffi<br/>the core for Kotlin"]
+  cabi["rotisseur-c<br/>the core for firmware, in C"]
   testkit["rotisseur-testkit<br/>recorded fixtures, for tests"]
 
   thermomix --> domain
   core --> domain
   core --> thermomix
   uniffi --> core
+  cabi --> core
   testkit --> domain
 ```
 
@@ -33,6 +35,7 @@ flowchart BT
 | `rotisseur-thermomix-sensor` | `core/drivers/thermomix-sensor/` | Thermomix Sensor driver, following [`PROTOCOL.md`](PROTOCOL.md) |
 | `rotisseur-core` | `core/rotisseur/` | Every driver behind one type, the scan rule, the probe listing (the address key, the probe labels, a scan's signal level, whether a saved probe is nearby), the domain's modules re-exported under the same names, and the entry point of the bindings |
 | `rotisseur-uniffi` | `core/uniffi/` | The core for clients in other languages, through UniFFI: drivers as data, the scan rule, probe sessions, the probe listing, as owned types |
+| `rotisseur-c` | `core/c/` | The core for firmware written in C or C++, the ESPHome gateway first: a gateway in caller-owned storage, its functions and their types, built as a static library whose header cbindgen writes |
 | `rotisseur-testkit` | `core/testkit/` | Test support: reads `probes/<probe>/fixtures/` |
 
 ## Crates: module first
@@ -52,6 +55,7 @@ registry goes into `rotisseur-core`, as `listing` does.
 | A driver, under `core/drivers/` | One crate per probe: depends on `rotisseur-domain` only | Cargo, since `rotisseur-core` depends on it; the architecture test, for another driver |
 | `rotisseur-core` | The one shipped crate that knows every driver; no standard library | The architecture test; the RISC-V build of `just core-test` |
 | `rotisseur-uniffi` | The standard library and UniFFI, under the MPL, kept apart; reaches the drivers through `rotisseur-core` only | The architecture test: it depends on `rotisseur-core` and on no driver, and no other crate uses UniFFI |
+| `rotisseur-c` | The one crate with `unsafe` code, at the C boundary; no standard library, no heap; reaches the drivers through `rotisseur-core` only | The architecture test: it depends on `rotisseur-core` and on no driver, and it alone relaxes `unsafe_code`; the RISC-V build of `just core-test`, whose library exports `rotisseur_*` symbols only |
 | `rotisseur-testkit` | The standard library and `serde_json`, for tests only | The architecture test: no crate has it as a normal or build dependency |
 
 The fixture tests of `rotisseur-domain` drive the real driver through dev-dependencies, which

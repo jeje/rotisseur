@@ -1,0 +1,23 @@
+# Two probes, the second without an address: it could monitor the first one's device.
+# Expect: Several probes need a `mac_address` each
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+esp32_ble:
+  max_connections: 2
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: first_probe
+      mac_address: !secret probe_a
+      core_temperature:
+        name: First core temperature
+    - id: second_probe
+      core_temperature:
+        name: Second core temperature
