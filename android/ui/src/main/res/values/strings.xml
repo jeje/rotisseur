@@ -44,6 +44,7 @@
     <!-- C1 to C7, docs/UX.md. -->
     <string name="no_cook_title">No cook under way</string>
     <string name="no_cook_hint_thermomix_sensor">Set a target on your Thermomix. Rotisseur follows the cook from there.</string>
+    <string name="ambient_hint_thermomix_sensor">The probe never reports it below the core.</string>
     <string name="not_started_title">Not started</string>
     <string name="not_started_text">Starts when the probe heats up</string>
     <string name="estimating_title">Estimating…</string>

@@ -44,8 +44,9 @@ internal val COOK_UNDER_WAY = CookScreenState(
 
 /**
  * The cook screen (docs/UX.md C1 to C7, D1, D3, D5, D6 and D8) and the list while a probe is monitored
- * (B3, D7), in the light and the dark theme, in English and in French. References are recorded
- * on CI only, as for [ScreenshotTest].
+ * (B3, D7), in the light and the dark theme, in English and in French; the ambient tile's hint,
+ * with the ambient equal to the core and for a probe without it. References are recorded on CI
+ * only, as for [ScreenshotTest].
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -88,6 +89,23 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
     fun ended() = cook("following-c7") {
         copy(stage = CookScreenStage.Ended(minutesToTarget = 27, peakCoreCelsius = 67), coreCelsius = 61)
     }
+
+    /** C1 with the probe out of its charger, away from any heat: its ambient reads as its core. */
+    @Test
+    fun ambientEqualToCore() = cook("following-c1-ambient-equal") {
+        copy(
+            stage = CookScreenStage.NoCook,
+            coreCelsius = 27,
+            ambientCelsius = 27,
+            targetCelsius = null,
+            startCelsius = null,
+            elapsedMinutes = null,
+        )
+    }
+
+    /** C5 for a probe whose driver says nothing of its ambient: no line under it. */
+    @Test
+    fun otherProbe() = cook("following-c5-other-probe") { copy(probeName = "Probe", driverKey = "other-probe") }
 
     @Test
     fun bluetoothOff() = cook("following-d1") { copy(link = CookScreenLink.BluetoothOff, phoneSignal = null, probeSignal = null) }

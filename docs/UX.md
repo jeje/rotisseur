@@ -229,7 +229,7 @@ The cook screen, top to bottom, as C5 shows it:
 | Readout | The core, "52 °C", and on the right the TARGET label over "65 °C" | Readout; Label and Title |
 | Progress | A bar from the starting core to the target, "6 °C" and "Target 65 °C" under it | `accent` on a `tile` track; Caption, `muted` |
 | Remaining card | REMAINING, "12:34", "Ready around 19:42" | Label; Countdown; Body, `text2` |
-| Wide tile | AMBIENT (PROBE) and "162 °C" on one line | Label; Display |
+| Wide tile | AMBIENT (PROBE) and "162 °C" on one line, the probe type's hint under them | Label; Display; Caption, `text2` |
 | Wide tile | ELAPSED and "18 min" on one line | Label; Display |
 | Text button | Stop following, pinned at the bottom | Body, `text2` |
 
@@ -239,6 +239,12 @@ and D6 the values turn `muted`.
 - **Tiles follow capabilities.** A tile shows only a value the probe's driver declares
   (`probe-model`): the Thermomix Sensor declares core, ambient, target, remaining time, elapsed
   time and signal, so it has no battery tile.
+- **Ambient hint.** A probe type whose ambient never reads below its core says so under the
+  value, on a line of its own across the tile (`cook-screen` › Ambient tile hint): the Thermomix
+  Sensor computes its ambient and never reports it below the core (`docs/PROTOCOL.md` § 4.1),
+  so out of the charger, away from any heat, both read the same. The line keeps `text2` when
+  the value turns `muted`: it says how to read the value, not how fresh it is. Another probe
+  has no line.
 - **Signal** sits in the top bar, as two links on the thresholds of A3, Good from -70 dBm, Fair
   from -85 dBm, Weak below, which the core holds. The charger's icon, the upright charger of the
   Thermomix Sensor's illustration, comes with the strength at which the phone hears the charger,
@@ -318,6 +324,7 @@ the link's state.
 | Chips | No cook / Target set / Cooking / Target reached / Cook ended | Pas de cuisson / Cible réglée / Cuisson / Cible atteinte / Cuisson terminée |
 | C1 | No cook under way | Aucune cuisson en cours |
 | C1, Thermomix Sensor hint | Set a target on your Thermomix. Rotisseur follows the cook from there. | Réglez une cible sur votre Thermomix : Rotisseur suit la cuisson à partir de là. |
+| Ambient, Thermomix Sensor hint | The probe never reports it below the core. | La sonde ne la donne jamais sous le cœur. |
 | C2 | Not started / Starts when the probe heats up | Pas commencée / Démarre quand la sonde chauffe |
 | C3 | Estimating… / Cooking for N min | Estimation… / En cuisson depuis N min |
 | C4 | about N min / Settling as the probe learns the cook | environ N min / S'affine au fil de la cuisson |

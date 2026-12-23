@@ -53,7 +53,10 @@ import org.rotisseur.ui.theme.RotisseurDimensions
 import org.rotisseur.ui.theme.RotisseurTheme
 import org.rotisseur.ui.wizard.WizardScaffold
 
-/** The Thermomix Sensor's driver key, whose probe type has its own hint on C1. */
+/**
+ * The Thermomix Sensor's driver key, whose probe type has its own hints: on C1, and under the
+ * ambient, which the probe never reports below the core (`docs/PROTOCOL.md` § 4.1).
+ */
 private const val THERMOMIX_SENSOR = "thermomix-sensor"
 
 /** Where the cook stands (C1 to C7), as the cook screen words it. */
@@ -182,6 +185,11 @@ fun CookScreen(
                     stringResource(R.string.label_ambient_probe),
                     stringResource(R.string.temperature_celsius, ambient),
                     tone = if (heard) ValueTone.Normal else ValueTone.Dimmed,
+                    supporting = if (state.driverKey == THERMOMIX_SENSOR) {
+                        stringResource(R.string.ambient_hint_thermomix_sensor)
+                    } else {
+                        null
+                    },
                 )
             }
             state.elapsedMinutes?.let {
