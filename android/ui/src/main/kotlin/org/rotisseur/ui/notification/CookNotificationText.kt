@@ -22,10 +22,10 @@ sealed interface NotificationStage {
     data class About(val minutes: Int) : NotificationStage
 
     /**
-     * E3: ready around [readyAround], a time in the phone's format; Android's chronometer shows
-     * the countdown itself (D-73).
+     * E3: [minutesLeft], rounded up, and ready around [readyAround], a time in the phone's format.
+     * Posted again as the minutes change, without a chronometer.
      */
-    data class Countdown(val readyAround: String) : NotificationStage
+    data class Countdown(val minutesLeft: Int, val readyAround: String) : NotificationStage
 
     /** The target reached (C6), in [minutesToTarget] when the core has a time to target. */
     data class TargetReached(val minutesToTarget: Int?) : NotificationStage
@@ -54,10 +54,13 @@ data class EndedNotification(
     val peakCoreCelsius: Int?,
 )
 
-/** A notification's words: its [title], its [text], and the [details] shown once expanded. */
+/**
+ * A notification's words: its [title], its [text], and the [details] that the classic notification
+ * shows once expanded; a Live Update leaves them to the app.
+ */
 data class NotificationText(val title: String, val text: String, val details: List<String> = emptyList())
 
-/** E1 to E5: "52 °C / 65 °C", "Ready around 19:42", the ambient and the elapsed time. */
+/** E1 to E5: "44 °C → 65 °C", "14 min left · ready around 15:38", the ambient and the elapsed time. */
 fun Resources.ongoingText(notification: OngoingNotification): NotificationText {
     val core = notification.coreCelsius?.let(::temperature) ?: (NO_VALUE + " " + getString(R.string.unit_celsius))
     val title = notification.targetCelsius?.let { getString(R.string.notification_title, core, temperature(it)) }
@@ -114,7 +117,8 @@ private fun Resources.stageText(stage: NotificationStage): String = when (stage)
         stage.elapsedMinutes?.let { getString(R.string.notification_estimating, duration(it)) }
             ?: getString(R.string.estimating_title)
     is NotificationStage.About -> getString(R.string.notification_about, duration(stage.minutes))
-    is NotificationStage.Countdown -> getString(R.string.remaining_ready_around, stage.readyAround)
+    is NotificationStage.Countdown ->
+        getString(R.string.notification_minutes_left, duration(stage.minutesLeft), stage.readyAround)
     is NotificationStage.TargetReached ->
         stage.minutesToTarget?.let { getString(R.string.reached_text, duration(it)) }
             ?: getString(R.string.chip_target_reached)

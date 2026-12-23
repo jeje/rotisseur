@@ -19,4 +19,8 @@ rules:
     - Every scenario must be checkable against recorded fixtures or a deterministic clock.
     - Shared capabilities stay brand-free; a probe is named only in its driver's capability.
   tasks:
-    - End with `just check` and the stage exit check from docs/ROADMAP.md.
+    - End with `just check`, then the stage exit check from docs/ROADMAP.md unless it is a field
+      check.
+    - A field check, such as a real cook or a gesture on the probe months later, is never a task;
+      it goes to the Pending checks of docs/ROADMAP.md, linked to the change, and does not hold
+      back its archive.

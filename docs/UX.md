@@ -401,32 +401,38 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 
 | Part | Content in E3 | Shown |
 | --- | --- | --- |
-| Header | App icon, "Rotisseur", the probe's name, the countdown to the end ("12:34"), or the time in other states | Always, drawn by Android |
-| Title | Core against target: "52 °C / 65 °C" | Always |
-| Text | "Ready around 19:42" | Always |
+| Header | App icon, "Rotisseur", and the probe's name only while several cooks are followed (E9); no time | Always, drawn by Android |
+| Title | Core on its way to the target: "52 °C → 65 °C" | Always |
+| Text | One line: "13 min left · ready around 19:42" | Always |
 | Progress | Segment from the starting core to the target; on a Live Update, the app's thermometer rides it at the core and a green point marks the target at its end | Always |
-| Details | "Ambient (probe) 162 °C", "Elapsed 18 min" | Expanded only; a Live Update joins them on the text's second line |
+| Details | "Ambient (probe) 162 °C", "Elapsed 18 min" | Expanded classic notification only; a Live Update leaves them to the cook screen |
 | Action | Stop following | Expanded only |
 
 | State | Text, English | Text, French | Live Update chip |
 | --- | --- | --- | --- |
 | Estimating (E4) | Estimating · cooking for 3 min | Estimation · en cuisson depuis 3 min | Icon only |
-| Approximate (E5) | about 15 min left | environ 15 min restantes | ~15 min |
-| Precise (E1, E3) | Ready around 19:42 | Prêt vers 19:42 | 12:34, Android's countdown |
+| Approximate (E5) | About 15 min left | Encore environ 15 min | ~15 min |
+| Precise (E1, E3) | 13 min left · ready around 19:42 | Encore 13 min · prêt vers 19:42 | 13 min |
+| Precise, an hour or more | 1 h 05 min left · ready around 20:34 | Encore 1 h 05 min · prêt vers 20:34 | 1 h 05 |
 
 - **Same content everywhere.** A Live Update when Android may promote the app's notifications,
   from Android 16 on (`Notification.ProgressStyle`, promotion requested); a classic ongoing
   notification, its details shown expanded, before Android 16 or when the person has turned live
   notifications off for the app (E1, E2). The app asks Android before each post. The title is the
-  core against the target, "52 °C / 65 °C".
+  core on its way to the target, "52 °C → 65 °C": an arrow, which a slash would turn into a
+  fraction.
 - **Live Update chip.** Android shows a short text next to the icon in the status bar: at most
-  7 characters, and Android cuts it at 96 dp. The chip shows the countdown when precise,
-  "~N min" when approximate, and the icon alone while estimating or once the target is
-  reached.
-- **A countdown Android counts itself.** When precise, the notification carries the cook's end
-  time and a chronometer counting down to it, in the header and the chip; it is posted again only
-  when the end moves. A paired watch shows the same countdown, without the phone posting every
-  second.
+  7 characters, and Android cuts it at 96 dp. The chip shows the minutes left when precise,
+  "13 min", then "1 h 05" from an hour on; "~N min" when approximate, "~N h" from 100 minutes;
+  and the icon alone while estimating, once the target is reached, or while the probe is unheard
+  or its charger busy.
+- **Minutes left and an end time, no clock.** When precise, the text gives the minutes left,
+  rounded up and never 0, and the time they give from now: the clock plus the minutes left, so
+  the two never disagree. The notification shows no chronometer and no time in its header: a
+  "13:54" there reads as the time now. It is posted again when the minutes left or the end time
+  change, at most twice a minute while the estimate holds; a paired watch shows the same text.
+- **One line on a Live Update.** Its text is the time left and nothing else: the ambient and the
+  elapsed time stay on the cook screen, and the classic notification keeps them when expanded.
 - **On a paired watch**, Android bridges E6 to E8; "Got it" on the watch silences E6 on the
   phone, and an alert dismissed on one side is dismissed on the other.
 - **Not allowed in a Live Update:** colorized notifications, custom views, a group summary. The
@@ -435,7 +441,9 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 - **The Live Update's bar** carries the app's thermometer, white on an aubergine disc, at the
   core, drawn by Android as it is, and a point in the `ok` green at the target, a tenth of a
   degree before the end of the bar, since Android drops a point at either end.
-- **Several cooks**: one notification per cook (E9), its probe's name in the header. From
+- **Several cooks**: one notification per cook (E9), its probe's name in the header, which tells
+  them apart; with one cook left, the name goes, and every notification still shown is posted
+  again as the count crosses one. The cook-ended summary (E8) always names its probe. From
   Android 16 each is its own Live Update with its own chip; Android picks which chip the status
   bar shows.
 - **Ambient** reads "Ambient (probe)" / "Ambiante (sonde)" on the expanded notification

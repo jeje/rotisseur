@@ -20,7 +20,6 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import java.time.Duration
-import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -163,11 +162,11 @@ class MonitorServiceTest {
     }
 
     @Test
-    fun `a monitored probe keeps the service in the foreground, its notification naming it`() {
+    fun `a monitored probe keeps the service in the foreground, its notification titled with it until its first values`() {
         val service = start(first)
 
         val shadow = shadowOf(service.get())
-        assertEquals(first.label, shadow.lastForegroundNotification.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertEquals(first.label, shadow.lastForegroundNotification.words(Notification.EXTRA_TITLE))
         assertFalse(shadow.isForegroundStopped)
         assertTrue(links.getValue(first.address).started)
         assertEquals(setOf(first.address), Monitors.probes.value.keys)
@@ -323,14 +322,14 @@ class MonitorServiceTest {
         service.get().onStartCommand(monitor(second), 0, 2)
         val notifications = context.getSystemService(NotificationManager::class.java)
 
-        val labels = shadowOf(notifications).allNotifications.map { it.extras.getString(Notification.EXTRA_SUB_TEXT) }
-        assertTrue(second.label in labels, "notifications: $labels")
+        // Two cooks followed: the second probe's notification names it.
+        assertEquals(second.label, shadowOf(notifications).getNotification(FIRST_ONGOING + 1)?.words(Notification.EXTRA_SUB_TEXT))
 
         service.get().onStartCommand(command(MonitorService.ACTION_DONE, first.address), 0, 3)
 
         val shadow = shadowOf(service.get())
         assertFalse(shadow.isStoppedBySelf)
-        assertEquals(second.label, shadow.lastForegroundNotification.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertEquals(FIRST_ONGOING + 1, shadow.lastForegroundNotificationId)
         assertEquals(setOf(second.address), Monitors.probes.value.keys)
     }
 
@@ -360,7 +359,7 @@ class MonitorServiceTest {
 
         assertEquals(setOf(first.address, second.address), links.keys)
         assertTrue(links.values.all { it.started && !it.acknowledged })
-        assertEquals(first.label, shadowOf(restarted.get()).lastForegroundNotification.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertEquals(first.label, shadowOf(restarted.get()).lastForegroundNotification.words(Notification.EXTRA_TITLE))
         assertEquals(setOf(first.address, second.address), Monitors.probes.value.keys)
     }
 
@@ -461,7 +460,7 @@ class MonitorServiceTest {
 
         assertEquals(setOf(first.address), links.keys)
         assertTrue(links.getValue(first.address).started)
-        assertEquals(first.label, shadowOf(resumed.get()).lastForegroundNotification.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertEquals(first.label, shadowOf(resumed.get()).lastForegroundNotification.words(Notification.EXTRA_TITLE))
         assertEquals(setOf(first.address), Monitors.probes.value.keys)
     }
 
@@ -620,6 +619,8 @@ class MonitorServiceTest {
         val service = start(first).apply { get().onStartCommand(monitor(second), 0, 2) }
         val link = links.getValue(first.address)
         cooking(link)
+        cooking(links.getValue(second.address))
+        links.getValue(second.address).values = COOKING.copy(coreCelsius = 40f)
         link.stage = ENDED
         tick()
         shadowOf(service.get()).setThrowInStartForeground(ForegroundServiceStartNotAllowedException("refused"))
@@ -630,8 +631,8 @@ class MonitorServiceTest {
         // The service stays in the foreground under the ended probe's notification, which only
         // stopping the foreground takes away: the next probe's shows there, once.
         val manager = shadowOf(context.getSystemService(NotificationManager::class.java))
-        assertEquals(second.label, manager.getNotification(FIRST_ONGOING)?.extras?.getString(Notification.EXTRA_SUB_TEXT))
-        assertEquals(listOf(first.label, second.label), notifications().map { it.extras.getString(Notification.EXTRA_SUB_TEXT).orEmpty() }.sorted())
+        assertEquals("40 °C → 65 °C", manager.getNotification(FIRST_ONGOING)?.words(Notification.EXTRA_TITLE))
+        assertEquals(listOf("40 °C → 65 °C", "Cook ended"), notifications().map { it.words(Notification.EXTRA_TITLE).orEmpty() }.sorted())
     }
 
     @Test
@@ -668,7 +669,8 @@ class MonitorServiceTest {
         start(first)
 
         assertNull(shadowOf(manager).getNotification(FIRST_ONGOING + 1), "the second probe's, left by a killed service")
-        assertEquals(listOf(first.label), notifications().map { it.extras.getString(Notification.EXTRA_SUB_TEXT) })
+        assertNotNull(shadowOf(manager).getNotification(FIRST_ONGOING), "the first probe's")
+        assertEquals(1, notifications().size, "notifications")
     }
 
     @Test
@@ -682,12 +684,12 @@ class MonitorServiceTest {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         tick()
 
-        assertEquals("52 °C / 65 °C", ongoing(service).words(Notification.EXTRA_TITLE))
+        assertEquals("52 °C → 65 °C", ongoing(service).words(Notification.EXTRA_TITLE))
     }
 
     @Test
     @Config(sdk = [RECENT_SDK])
-    fun `promotion allowed - a Live Update with its progress bar and its chip`() {
+    fun `promotion allowed - a Live Update with one line of text, its progress bar and its chip`() {
         CookNotifications.canPromote = { true }
         val service = start(first)
         cooking(links.getValue(first.address))
@@ -695,12 +697,17 @@ class MonitorServiceTest {
 
         val shown = ongoing(service)
         assertTrue(shown.extras.getBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING), "requests promotion")
-        assertEquals("52 °C / 65 °C", shown.words(Notification.EXTRA_TITLE))
-        assertTrue(text(shown).startsWith("Ready around "), text(shown))
+        assertEquals("52 °C → 65 °C", shown.words(Notification.EXTRA_TITLE))
+        assertTrue(Regex("13 min left · ready around .+").matches(shown.words(Notification.EXTRA_TEXT).orEmpty()), shown.words(Notification.EXTRA_TEXT))
         assertNotNull(progressStyle(shown), "the Live Update's progress bar")
-        // A countdown's chip is the chronometer, which Android counts down itself.
-        assertTrue(shown.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
-        assertTrue(shown.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertEquals("13 min", NotificationCompat.getShortCriticalText(shown)?.replace('\u00A0', ' '))
+        // The ambient and the elapsed time stay in the app.
+        assertNull(shown.words(Notification.EXTRA_BIG_TEXT))
+        assertEquals(
+            listOf(context.getString(org.rotisseur.ui.R.string.action_stop_following)),
+            shown.actions.map { it.title.toString() },
+        )
+        assertNoTimeInHeader(shown)
     }
 
     @Test
@@ -839,6 +846,7 @@ class MonitorServiceTest {
         val summary = ongoing(service)
         assertEquals("Cook ended", summary.words(Notification.EXTRA_TITLE))
         assertEquals("65 °C reached in 27 min · peak core 70 °C", summary.words(Notification.EXTRA_TEXT))
+        assertEquals(first.label, summary.words(Notification.EXTRA_SUB_TEXT), "named, a single cook too")
 
         link.ending = Ending.DOCKED
         tick()
@@ -847,6 +855,7 @@ class MonitorServiceTest {
         val left = notifications().single()
         assertEquals("Cook ended", left.words(Notification.EXTRA_TITLE))
         assertEquals("65 °C reached in 27 min · peak core 70 °C", left.words(Notification.EXTRA_TEXT))
+        assertEquals(first.label, left.words(Notification.EXTRA_SUB_TEXT))
         assertTrue(left.flags and Notification.FLAG_ONGOING_EVENT == 0, "swiped away")
         assertTrue(left.flags and Notification.FLAG_AUTO_CANCEL != 0, "a touch opens the app and clears it")
     }
@@ -936,24 +945,70 @@ class MonitorServiceTest {
     }
 
     @Test
-    fun `countdown - the end time, and a chronometer that Android counts down to it`() {
+    fun `countdown - the minutes left and the time it ends, posted again as the minutes change`() {
         val service = start(first)
         val link = links.getValue(first.address)
-        link.stage = CookStage.Countdown(remainingSeconds = 12 * 60 + 34, endsAtMillis = SystemClock.elapsedRealtime() + 754_000)
+        val endsAtMillis = SystemClock.elapsedRealtime() + 754_000
+        link.stage = CookStage.Countdown(remainingSeconds = 12 * 60 + 34, endsAtMillis = endsAtMillis)
+        link.values = COOKING
+        tick()
+
+        // The time shown is the clock plus the 13 min shown, not the core's end 26 s sooner.
+        val shown = ongoing(service)
+        assertEquals("13 min left · ready around ${timeOfDay(context)(endsAtMillis - 754_000 + 13 * 60_000)}", text(shown))
+        assertNoTimeInHeader(shown)
+
+        // The core's end settling by two seconds, its minutes the same, is not worth posting again.
+        link.stage = CookStage.Countdown(remainingSeconds = 12 * 60 + 32, endsAtMillis = endsAtMillis - 2_000)
+        tick()
+        assertSame(shown, ongoing(service))
+
+        link.stage = CookStage.Countdown(remainingSeconds = 11 * 60 + 50, endsAtMillis = SystemClock.elapsedRealtime() + 710_000)
+        tick()
+        assertTrue(text(ongoing(service)).startsWith("12 min left · ready around "), text(ongoing(service)))
+    }
+
+    @Test
+    fun `long cook - the minutes left in hours and minutes`() {
+        CookNotifications.canPromote = { true }
+        val service = start(first)
+        val link = links.getValue(first.address)
+        link.stage = CookStage.Countdown(remainingSeconds = 64 * 60 + 10, endsAtMillis = SystemClock.elapsedRealtime() + 3_850_000)
         link.values = COOKING
         tick()
 
         val shown = ongoing(service)
-        assertTrue(shown.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), "a chronometer")
-        assertTrue(shown.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN), "counting down")
-        assertTrue(abs(shown.`when` - (System.currentTimeMillis() + 753_000)) < 2_000, "to the cook's end")
-        assertTrue(text(shown).startsWith("Ready around "), text(shown))
+        assertTrue(text(shown).startsWith("1 h 05 min left · ready around "), text(shown))
+        assertEquals("1 h 05", NotificationCompat.getShortCriticalText(shown)?.replace('\u00A0', ' '))
+    }
 
-        // The end moving by a second is not worth posting again: the chronometer keeps counting.
-        val posted = shown.`when`
-        link.stage = CookStage.Countdown(remainingSeconds = 12 * 60 + 32, endsAtMillis = SystemClock.elapsedRealtime() + 753_000)
+    @Test
+    fun `one cook - its notification does not name its probe`() {
+        val service = start(first)
+        cooking(links.getValue(first.address))
         tick()
-        assertEquals(posted, ongoing(service).`when`)
+
+        assertNull(ongoing(service).extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+    }
+
+    @Test
+    fun `a second cook - each notification names its probe, until one cook is left`() {
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+        service.get().onStartCommand(monitor(second), 0, 2)
+        cooking(links.getValue(second.address))
+        tick()
+
+        val manager = shadowOf(context.getSystemService(NotificationManager::class.java))
+        assertEquals(first.label, ongoing(service).words(Notification.EXTRA_SUB_TEXT))
+        assertEquals(second.label, manager.getNotification(FIRST_ONGOING + 1)?.words(Notification.EXTRA_SUB_TEXT))
+
+        service.get().onStartCommand(command(MonitorService.ACTION_STOP, second.address), 0, 3)
+        tick()
+
+        assertNull(ongoing(service).extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+        assertEquals("52 °C → 65 °C", ongoing(service).words(Notification.EXTRA_TITLE))
     }
 
     @Test
@@ -1061,8 +1116,8 @@ class MonitorServiceTest {
 
     /** The classic ongoing notification: the cook's values, a classic progress bar, the details expanded. */
     private fun assertClassic(shown: Notification) {
-        assertEquals("52 °C / 65 °C", shown.words(Notification.EXTRA_TITLE))
-        assertTrue(text(shown).startsWith("Ready around "), text(shown))
+        assertEquals("52 °C → 65 °C", shown.words(Notification.EXTRA_TITLE))
+        assertTrue(text(shown).startsWith("13 min left · ready around "), text(shown))
         assertEquals(530, shown.extras.getInt(Notification.EXTRA_PROGRESS_MAX), "from 12 °C to 65 °C, in tenths")
         assertEquals(402, shown.extras.getInt(Notification.EXTRA_PROGRESS))
         val details = assertNotNull(shown.words(Notification.EXTRA_BIG_TEXT), "the expanded text")
@@ -1073,6 +1128,13 @@ class MonitorServiceTest {
             shown.actions.map { it.title.toString() },
         )
         assertTrue(shown.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertNoTimeInHeader(shown)
+    }
+
+    /** No chronometer and no time of day in the header, which would read as the time now. */
+    private fun assertNoTimeInHeader(shown: Notification) {
+        assertFalse(shown.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), "a chronometer")
+        assertFalse(shown.extras.getBoolean(Notification.EXTRA_SHOW_WHEN), "a time of day")
     }
 
     /** The Live Update's progress bar, as Android reads it back; null for any other style. */

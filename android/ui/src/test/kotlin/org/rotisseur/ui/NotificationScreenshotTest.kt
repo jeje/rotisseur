@@ -35,18 +35,18 @@ private const val PROBE = "Thermomix Sensor"
 
 /** A cook under way, its values those of docs/UX.md's examples. */
 private val COOKING = OngoingNotification(
-    coreCelsius = 52,
+    coreCelsius = 44,
     targetCelsius = 65,
-    stage = NotificationStage.Countdown(readyAround = "19:42"),
+    stage = NotificationStage.Countdown(minutesLeft = 14, readyAround = "15:38"),
     ambientCelsius = 182,
     elapsedMinutes = 38,
 )
 
 /**
- * The words of the notifications (docs/UX.md E3 to E8), expanded, in the light and the dark
- * theme, in English and in French. Android draws the notification itself: these record what it
- * says, so that a translation that runs long shows. References are recorded on CI only, as for
- * [ScreenshotTest].
+ * The words of the notifications (docs/UX.md E3 to E9), as a Live Update shows them, in the light
+ * and the dark theme, in English and in French. Android draws the notification itself: these
+ * record what it says, so that a translation that runs long shows. References are recorded on CI
+ * only, as for [ScreenshotTest].
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -60,7 +60,12 @@ class NotificationScreenshotTest(private val theme: String, private val language
     }
 
     @Test
-    fun countdown() = capture("notification-e3", progress = 0.78f, chronometer = "12:34") { ongoingText(COOKING) }
+    fun countdown() = capture("notification-e3", progress = 0.62f) { ongoingText(COOKING) }
+
+    @Test
+    fun longCountdown() = capture("notification-e3-long", progress = 0.18f) {
+        ongoingText(COOKING.copy(coreCelsius = 21, stage = NotificationStage.Countdown(65, "16:29")))
+    }
 
     @Test
     fun estimating() = capture("notification-e4", progress = 0.05f) {
@@ -73,32 +78,35 @@ class NotificationScreenshotTest(private val theme: String, private val language
     }
 
     @Test
-    fun targetReached() = capture("notification-e6", action = R.string.action_got_it) { targetReachedText(65) }
+    fun severalCooks() = capture("notification-e9", probeName = PROBE, progress = 0.62f) { ongoingText(COOKING) }
 
     @Test
-    fun probeLost() = capture("notification-e7", action = R.string.action_open) { probeLostText() }
+    fun targetReached() =
+        capture("notification-e6", probeName = PROBE, action = R.string.action_got_it) { targetReachedText(65) }
 
     @Test
-    fun ended() = capture("notification-e8") {
+    fun probeLost() = capture("notification-e7", probeName = PROBE, action = R.string.action_open) { probeLostText() }
+
+    @Test
+    fun ended() = capture("notification-e8", probeName = PROBE) {
         endedText(EndedNotification(65, targetReached = true, minutesToTarget = 27, peakCoreCelsius = 70))
     }
 
     private fun capture(
         name: String,
+        probeName: String? = null,
         progress: Float? = null,
         action: Int? = null,
-        chronometer: String? = null,
         text: android.content.res.Resources.() -> NotificationText,
     ) = captureRoboImage("$name-$variant.png") {
         RotisseurTheme {
             Shade {
                 NotificationPreview(
-                    PROBE,
                     LocalResources.current.text(),
                     Modifier.fillMaxWidth(),
+                    probeName = probeName,
                     progress = progress,
                     action = action?.let { stringResource(it) },
-                    chronometer = chronometer,
                 )
             }
         }

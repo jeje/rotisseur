@@ -29,7 +29,7 @@ class CookNotificationTest {
     private fun <T : CookNotification> replayUntil(until: (CookNotification) -> T?): T = replay { until(it.notification()) }
 
     @Test
-    fun `cooking with an estimate - core against target, countdown, progress from the starting core`() {
+    fun `cooking with an estimate - core against target, minutes left and end, progress from the starting core`() {
         val state = replay { state -> state.takeIf { (it.stage as? CookStage.Countdown)?.remainingSeconds in 0L..16 * 60 } }
         val stage = assertIs<CookStage.Countdown>(state.stage)
         val shown = assertIs<CookNotification.Ongoing>(state.notification())
@@ -37,8 +37,8 @@ class CookNotificationTest {
         assertEquals(30, shown.coreCelsius)
         assertEquals(65, shown.targetCelsius)
         assertEquals(16, stage.remainingSeconds / 60)
-        assertEquals(NotificationLine.Countdown(stage.endsAtMillis), shown.line, "an end time, which Android counts down to")
-        assertNull(shown.chip, "Android's chronometer fills the chip")
+        assertEquals(NotificationLine.Countdown(16, stage.endsAtMillis), shown.line, "16 min left exactly, the core's end")
+        assertEquals("16\u00a0min", shown.chip, "the chip reads the minutes left")
         val progress = assertNotNull(shown.progress)
         assertEquals(598, progress.max, "from the starting core, 5.2 °C, to 65 °C, in tenths")
         assertTrue(progress.current in 1 until progress.max, "$progress")
@@ -89,32 +89,87 @@ class CookNotificationTest {
     }
 
     @Test
-    fun `chip - seven characters at most, none for a countdown, which Android shows`() {
-        assertEquals("~99 min", chip(CookStage.About(99)))
-        assertEquals("~2 h", chip(CookStage.About(100)))
-        assertNull(chip(CookStage.Countdown(588, 0)))
-        assertNull(chip(CookStage.Estimating(180)))
-        assertNull(chip(CookStage.TargetReached(1594, acknowledged = false)))
-        for (stage in listOf(CookStage.About(99), CookStage.About(599))) {
-            assertTrue(chip(stage)!!.length <= CHIP_LENGTH, "$stage")
+    fun `chip with the minutes left - seven characters at most, the text's duration without its last unit`() {
+        assertEquals("14\u00a0min", chip(NotificationLine.Countdown(14, 0)))
+        assertEquals("1\u00a0h\u00a005", chip(NotificationLine.Countdown(65, 0)))
+        assertEquals("~99\u00a0min", chip(NotificationLine.About(99)))
+        assertEquals("~2\u00a0h", chip(NotificationLine.About(100)))
+        assertNull(chip(NotificationLine.Estimating(3)))
+        assertNull(chip(NotificationLine.TargetReached(27)))
+        val lines = listOf(
+            NotificationLine.About(99),
+            NotificationLine.About(599),
+            NotificationLine.Countdown(59, 0),
+            NotificationLine.Countdown(599, 0),
+        )
+        for (line in lines) {
+            assertTrue(chip(line)!!.length <= CHIP_LENGTH, "$line")
         }
     }
 
     @Test
-    fun `countdown shown as an end time - posted again only once its end moved`() {
-        val posted = ongoing(NotificationLine.Countdown(endsAtMillis = 600_000))
+    fun `last minute - the minutes left rounded up, one at the least`() {
+        assertEquals(13, minutesLeft(12 * 60 + 34))
+        assertEquals(13, minutesLeft(13 * 60))
+        assertEquals(65, minutesLeft(64 * 60 + 10))
+        assertEquals(1, minutesLeft(40), "the last 40 s")
+        assertEquals(1, minutesLeft(0), "never 0 min while the core is short of the target")
+    }
 
-        assertTrue(ongoing(NotificationLine.Countdown(600_900)).sameAs(posted), "the core's end, a tick later")
-        assertTrue(ongoing(NotificationLine.Countdown(604_999)).sameAs(posted))
-        assertFalse(ongoing(NotificationLine.Countdown(605_000)).sameAs(posted), "an end 5 s later")
-        assertFalse(ongoing(NotificationLine.Countdown(595_000)).sameAs(posted), "an end 5 s sooner")
-        assertFalse(ongoing(NotificationLine.Countdown(600_000)).copy(coreCelsius = 53).sameAs(posted), "another core")
-        assertFalse(ongoing(NotificationLine.About(15)).sameAs(posted))
-        assertTrue(ongoing(NotificationLine.About(15)).sameAs(ongoing(NotificationLine.About(15))))
-        assertFalse(ongoing(NotificationLine.About(15)).sameAs(null), "nothing posted yet")
+    @Test
+    fun `ready around - the clock's minute plus the minutes left, whatever the second`() {
+        // The core ends at 15:36:20; the clock runs from 15:24:00 to 15:27:00, a second at a time.
+        val end = clock(15, 36) + 20_000
+        for (now in clock(15, 24)..clock(15, 27) step 1_000) {
+            val line = countdown(remainingSeconds = (end - now) / 1000, endsAtMillis = end)
+            assertEquals(minuteOf(now) + line.minutesLeft, minuteOf(line.endsAtMillis), "at ${now / 1000} s")
+        }
+        // At 15:24:10, 12 min 10 s left: 13 min, ready around 15:37 rather than the core's 15:36.
+        assertEquals(
+            NotificationLine.Countdown(13, clock(15, 37) + 10_000),
+            countdown(remainingSeconds = 12 * 60 + 10, endsAtMillis = end),
+        )
+    }
+
+    @Test
+    fun `posted again as the minutes left change - or as the clock turns`() {
+        // 600_000 is 00:10:00 on the test clock.
+        val posted = ongoing(NotificationLine.Countdown(minutesLeft = 14, endsAtMillis = 600_000))
+
+        assertTrue(ongoing(NotificationLine.Countdown(14, 600_900)).sameAs(posted, ::minuteOf), "a tick later")
+        assertTrue(ongoing(NotificationLine.Countdown(14, 659_999)).sameAs(posted, ::minuteOf), "the same minute")
+        assertFalse(ongoing(NotificationLine.Countdown(13, 600_000)).sameAs(posted, ::minuteOf), "a minute less")
+        assertFalse(ongoing(NotificationLine.Countdown(14, 660_000)).sameAs(posted, ::minuteOf), "the clock turned")
+        assertFalse(ongoing(NotificationLine.Countdown(14, 599_999)).sameAs(posted, ::minuteOf), "an end a minute sooner")
+        assertFalse(
+            ongoing(NotificationLine.Countdown(14, 600_000)).copy(coreCelsius = 53).sameAs(posted, ::minuteOf),
+            "another core",
+        )
+        assertFalse(ongoing(NotificationLine.About(15)).sameAs(posted, ::minuteOf))
+        assertTrue(ongoing(NotificationLine.About(15)).sameAs(ongoing(NotificationLine.About(15)), ::minuteOf))
+        assertFalse(ongoing(NotificationLine.About(15)).sameAs(null, ::minuteOf), "nothing posted yet")
     }
 
     private fun ongoing(line: NotificationLine) = CookNotification.Ongoing(52, 65, line, null, null, 162, 18)
+
+    private fun countdown(remainingSeconds: Long, endsAtMillis: Long): NotificationLine.Countdown {
+        val shown = state(CookStage.Countdown(remainingSeconds, endsAtMillis)).notification()
+        return assertIs<NotificationLine.Countdown>(assertIs<CookNotification.Ongoing>(shown).line)
+    }
+
+    private fun state(stage: CookStage) = MonitorState(
+        stage = stage,
+        link = LinkView.Heard,
+        values = CookValues(null, null, null, null, null, null),
+        phoneSignal = null,
+        probeSignal = null,
+        ended = null,
+    )
+
+    /** [hours]:[minutes] on the test clock, which is the phone's: a minute is 60 000 ms. */
+    private fun clock(hours: Int, minutes: Int): Long = (hours * 60L + minutes) * 60_000
+
+    private fun minuteOf(atMillis: Long): Long = atMillis / 60_000
 
     @Test
     fun `cook ended after the target - 27 min to target and a 70 °C peak core`() {
@@ -124,14 +179,7 @@ class CookNotificationTest {
 
     @Test
     fun `cook ended without a time to target - the peak core alone`() {
-        val state = MonitorState(
-            stage = CookStage.Ended(CookSummary(65f, targetReached = false, timeToTargetSeconds = null, peakCoreCelsius = 52.2f)),
-            link = LinkView.Heard,
-            values = CookValues(null, null, null, null, null, null),
-            phoneSignal = null,
-            probeSignal = null,
-            ended = null,
-        )
+        val state = state(CookStage.Ended(CookSummary(65f, targetReached = false, timeToTargetSeconds = null, peakCoreCelsius = 52.2f)))
         assertEquals(CookNotification.Ended(65, targetReached = false, minutesToTarget = null, peakCoreCelsius = 52), state.notification())
     }
 
@@ -185,12 +233,15 @@ class CookNotificationTest {
             val backAt = lossAt + 120_000
             lines.filter { it.atMillis < lossAt }.forEach(player::play)
             monitoring.takeAlerts()
+            assertNotNull((player.state().notification() as CookNotification.Ongoing).chip)
 
             player.advance(lossAt)
             monitoring.disconnected(lossAt)
             player.advance(backAt)
             assertEquals(listOf(AlertChange.ProbeLost), monitoring.takeAlerts())
-            assertEquals(NotificationLine.ProbeLost, (player.state().notification() as CookNotification.Ongoing).line)
+            val lost = player.state().notification() as CookNotification.Ongoing
+            assertEquals(NotificationLine.ProbeLost, lost.line)
+            assertNull(lost.chip, "no time left counted while the probe is unheard")
 
             monitoring.connected(backAt)
             player.play(lines.first { it.atMillis >= backAt && it.name == "ProbeTemp" })

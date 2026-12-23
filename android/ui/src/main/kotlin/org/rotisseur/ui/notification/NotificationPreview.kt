@@ -1,6 +1,6 @@
-// A notification's content drawn with the theme, as the classic notification lays it out: what the
-// screenshot tests record in both themes and both languages. Android draws the notification itself;
-// this preview only shows its words, its progress and its action.
+// A notification's content drawn with the theme, as a Live Update lays it out: what the screenshot
+// tests record in both themes and both languages. Android draws the notification itself; this
+// preview only shows its words, its progress and its action.
 package org.rotisseur.ui.notification
 
 import androidx.compose.foundation.layout.Arrangement
@@ -24,18 +24,17 @@ import org.rotisseur.ui.icons.Thermometer
 import org.rotisseur.ui.theme.RotisseurTheme
 
 /**
- * A notification of [probeName] showing [text], expanded: its details, the [progress] from the
- * starting core to the target when it has one, and its [action]. A [chronometer] is the countdown
- * Android counts down in the header, after the probe's name.
+ * A notification showing [text], as a Live Update: the probe's name in the header when given, as
+ * with several cooks or on an alert, the [progress] from the starting core to the target when it has one, and its
+ * [action]. No chronometer and no details: the text says the time, and the details stay in the app.
  */
 @Composable
 internal fun NotificationPreview(
-    probeName: String,
     text: NotificationText,
     modifier: Modifier = Modifier,
+    probeName: String? = null,
     progress: Float? = null,
     action: String? = null,
-    chronometer: String? = null,
 ) {
     val colors = RotisseurTheme.colors
     val typography = RotisseurTheme.typography
@@ -43,9 +42,8 @@ internal fun NotificationPreview(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(RotisseurIcons.Thermometer, contentDescription = null, tint = colors.accent)
-                val header = stringResource(R.string.notification_joined, APP_NAME, probeName)
                 Text(
-                    chronometer?.let { stringResource(R.string.notification_joined, header, it) } ?: header,
+                    probeName?.let { stringResource(R.string.notification_joined, APP_NAME, it) } ?: APP_NAME,
                     typography.caption,
                     colors.text2,
                 )
@@ -61,7 +59,6 @@ internal fun NotificationPreview(
                     tone = if (it >= 1f) ValueTone.Reached else ValueTone.Normal,
                 )
             }
-            for (detail in text.details) Text(detail, typography.caption, colors.text2)
             action?.let { TextButton(it, onClick = {}, Modifier.align(Alignment.End)) }
         }
     }

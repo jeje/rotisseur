@@ -92,12 +92,14 @@ internal class CookNotifications(private val context: Context) {
 
     /**
      * E1 to E5, and E8 while monitoring goes on after the cook ended: the notification of [probe] in
-     * [state], or its label alone before the first state.
+     * [state], or its label alone before the first state. A cook in progress names its probe only
+     * when [several] cooks are followed (E9), E8 always; no time in its header: its text says when
+     * the cook ends.
      */
-    fun ongoing(probe: MonitoredProbe, state: MonitorState?): Notification {
+    fun ongoing(probe: MonitoredProbe, state: MonitorState?, several: Boolean): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setSubText(probe.label)
+            .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -107,7 +109,9 @@ internal class CookNotifications(private val context: Context) {
             .setColor(ACCENT)
             .setContentIntent(cookScreen(probe))
             .addAction(0, context.getString(UiR.string.action_stop_following), command(MonitorService.ACTION_STOP, probe))
-        when (val shown = state?.notification()) {
+        val shown = state?.notification()
+        if (several || shown is CookNotification.Ended) builder.setSubText(probe.label)
+        when (shown) {
             null -> builder.setContentTitle(probe.label)
             is CookNotification.Ended -> builder.content(context.resources.endedText(shown.toUi()))
             is CookNotification.Ongoing -> builder.ongoing(shown)
@@ -167,15 +171,11 @@ internal class CookNotifications(private val context: Context) {
         val text = context.resources.ongoingText(shown.toUi())
         setContentTitle(text.title).setContentText(text.text)
         val progress = shown.progress
-        (shown.line as? NotificationLine.Countdown)?.let { countdown(it.endsAtMillis) }
         if (canPromote(context)) {
-            // A Live Update. Its style takes no big text: the details make the second of the two
-            // lines it shows expanded, and the collapsed notification shows the first alone. Were
-            // it posted while Android may not promote it, it would show as an ordinary notification
-            // without those details: the classic one below keeps them.
+            // A Live Update: its one line of text, the details left to the app. Were it posted
+            // while Android may not promote it, it would show as an ordinary notification without
+            // them: the classic one below keeps them, expanded.
             setRequestPromotedOngoing(true)
-            setContentText(liveUpdateText(text))
-            // A countdown's chip is the chronometer below, which Android counts itself.
             shown.chip?.let(::setShortCriticalText)
             if (progress != null) {
                 setStyle(liveUpdateProgress(progress))
@@ -199,21 +199,8 @@ internal class CookNotifications(private val context: Context) {
         .setProgressTrackerIcon(IconCompat.createWithResource(context, R.drawable.ic_live_update_tracker))
         .setProgressPoints(listOfNotNull(progress.targetPoint?.let { NotificationCompat.ProgressStyle.Point(it).setColor(TARGET) }))
 
-    /**
-     * The countdown to the cook's end, which Android counts itself, in the notification and on a
-     * watch: posted again only once the end moves, never each second (D-73).
-     */
-    private fun NotificationCompat.Builder.countdown(endsAtMillis: Long) {
-        setWhen(wallClock(endsAtMillis)).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
-    }
-
     private fun NotificationCompat.Builder.content(text: NotificationText) =
         setContentTitle(text.title).setContentText(text.text).setStyle(NotificationCompat.BigTextStyle().bigText(expanded(text)))
-
-    /** The text, then the details on one line: the two lines of an expanded Live Update. */
-    private fun liveUpdateText(text: NotificationText): String =
-        text.details.reduceOrNull { a, b -> context.getString(UiR.string.notification_joined, a, b) }
-            ?.let { "${text.text}\n$it" } ?: text.text
 
     /** The text, then the details on their own lines: what the expanded notification shows. */
     private fun expanded(text: NotificationText): String = (listOf(text.text) + text.details).joinToString("\n")
@@ -225,7 +212,7 @@ internal class CookNotifications(private val context: Context) {
         NotificationLine.NotStarted -> NotificationStage.NotStarted
         is NotificationLine.Estimating -> NotificationStage.Estimating(elapsedMinutes)
         is NotificationLine.About -> NotificationStage.About(minutes)
-        is NotificationLine.Countdown -> NotificationStage.Countdown(timeOfDay(endsAtMillis))
+        is NotificationLine.Countdown -> NotificationStage.Countdown(minutesLeft, timeOfDay(endsAtMillis))
         is NotificationLine.TargetReached -> NotificationStage.TargetReached(minutesToTarget)
         NotificationLine.ProbeLost -> NotificationStage.ProbeLost
         NotificationLine.ChargerBusy -> NotificationStage.ChargerBusy
