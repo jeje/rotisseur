@@ -24,3 +24,11 @@ core/target/
 android/.gradle/
 android/.kotlin/
 android/**/build/
+
+# ESPHome: local credentials and build folder
+esphome/secrets.yaml
+esphome/.esphome/
+
+# The Rust core built for the ESP32, copied into the ESPHome component by `just esphome-build`
+esphome/components/rotisseur/lib/
+esphome/components/rotisseur/__pycache__/

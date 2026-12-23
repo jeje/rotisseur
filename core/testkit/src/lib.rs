@@ -453,6 +453,49 @@ impl AdvertisementFixture {
     }
 }
 
+impl AdvertisementFixture {
+    /// The advertising packet as a Bluetooth controller receives it, for a board that hands the
+    /// core raw bytes: the flags a connectable device sends, then the complete local name, each
+    /// service UUID in its shortest form, and each manufacturer data entry, as AD structures.
+    #[must_use]
+    pub fn advertising_bytes(&self) -> Vec<u8> {
+        self.advertising.bytes()
+    }
+}
+
+impl Packet {
+    fn bytes(&self) -> Vec<u8> {
+        // LE General Discoverable Mode, BR/EDR not supported.
+        let mut bytes = vec![2, 0x01, 0x06];
+        let mut push = |kind: u8, data: &[u8]| {
+            let length = u8::try_from(data.len() + 1).unwrap_or_else(|_| panic!("AD too long"));
+            bytes.push(length);
+            bytes.push(kind);
+            bytes.extend_from_slice(data);
+        };
+        if let Some(name) = &self.name {
+            push(0x09, name.as_bytes());
+        }
+        let base = Uuid::from_u128(0x0000_0000_0000_1000_8000_0080_5f9b_34fb);
+        for uuid in &self.service_uuids {
+            let bits = uuid.as_u128();
+            let short = u16::try_from(bits >> 96)
+                .ok()
+                .filter(|_| Uuid::from_u128(bits & !(0xFFFF_FFFF_u128 << 96)) == base);
+            match short {
+                Some(short) => push(0x03, &short.to_le_bytes()),
+                None => push(0x07, &bits.to_le_bytes()),
+            }
+        }
+        for (company_id, data) in &self.manufacturer_data {
+            let mut entry = company_id.to_le_bytes().to_vec();
+            entry.extend_from_slice(data);
+            push(0xFF, &entry);
+        }
+        bytes
+    }
+}
+
 /// Runs `test` on what `scan` receives of the advertisement fixture `file` of `probe`.
 pub fn with_advertisement<R>(
     probe: &str,

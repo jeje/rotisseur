@@ -1,0 +1,68 @@
+# Rotisseur on an existing ESPHome device: the blocks to ADD to its configuration.
+#
+# This is not a configuration on its own. The device keeps its own `esphome:` name, its board
+# (a classic ESP32, with the ESP-IDF framework), its `wifi:`, `api:`, `ota:` and `logger:`, and
+# whatever else it runs, such as a Bluetooth proxy or presence sensing. The blocks below go into
+# its configuration, which takes every credential from its own `secrets.yaml`.
+#
+# ESPHome refuses a key given twice. A block marked MERGE that the device already has is merged
+# into the device's block of the same name, never added a second time. A block the device pulls
+# in through `<<: !include` is replaced whole by a block of the same name written below it, so
+# copy the included content into the merged block.
+#
+# Under the device's own `esphome:`, add:
+#   min_version: 2026.12.0
+
+# The component, from the local build that `just esphome-build` writes. A configuration kept
+# outside this checkout points `path:` at the checkout's `esphome/components`.
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+# MERGE. One Bluetooth budget for the whole board: the proxy's three slots and one per probe.
+esp32_ble:
+  max_connections: 4
+
+# MERGE. Keep the device's own scan parameters. If its `window` is close to its `interval`, as
+# presence sensing often sets it, add `connection_scan_window: 30ms` under `scan_parameters:`, so
+# that the scan leaves the radio to the probe's connection.
+esp32_ble_tracker:
+
+# MERGE. Only if the device runs a Bluetooth proxy, which keeps its settings. Without a proxy,
+# leave this block out and size `max_connections` to the probes alone.
+bluetooth_proxy:
+  active: true
+  connection_slots: 3
+
+# The probe: the first one a driver claims from the advertising packets, or only the one at
+# `mac_address` when it is set. Several probes need a `mac_address` each.
+rotisseur:
+  thermomix_sensor:
+    - id: thermomix_sensor
+      core_temperature:
+        name: Core temperature
+      ambient_temperature:
+        name: Ambient temperature
+      target_temperature:
+        name: Target temperature
+      remaining_time:
+        name: Remaining time
+      cook_state:
+        name: Cook state
+      link_state:
+        name: Link state
+
+# MERGE, both blocks. Free memory, read before and during a cook: `debug:` once, and the `debug`
+# platform as one more item of the device's `sensor:` list.
+debug:
+
+sensor:
+  - platform: debug
+    free:
+      name: Heap free
+    block:
+      name: Heap largest block
+    min_free:
+      name: Heap minimum free

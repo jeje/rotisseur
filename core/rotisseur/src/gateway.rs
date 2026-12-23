@@ -1,0 +1,483 @@
+//! A gateway's rules: a board that monitors one probe on its own, with no person to pick it, and
+//! keeps the link through a whole cook. The ESPHome component relays between the board's
+//! Bluetooth stack and this module, and decides nothing itself.
+//!
+//! A [`Gateway`] monitors one device for one driver: the first device whose advertising packet the
+//! driver claims, or only the configured address. It takes what the board reports (advertising
+//! packets, connection events and frames, each with the board's time) and answers what to do next:
+//! connect, run the driver's next connection step, or drop a silent connection. Between those, it
+//! gives what to show: the latest values, the link state and the remaining time, and the
+//! [`Entities`] a board publishes, with those that changed since it last published.
+//!
+//! The link is kept open: after a connection ends, for any reason, or an attempt fails, the next
+//! advertising packet of the monitored device brings a new attempt. A connection that turns silent
+//! ([`LinkState::Silent`]) is dropped, so that a half-open link does not hold the gateway for the
+//! rest of the cook.
+//!
+//! The gateway reads and subscribes only, through the connection steps its driver declares, and has
+//! no way to bond. It runs on the times it is given, never on a clock of its own; they come from a
+//! monotonic clock (see [`Timestamp`]). It holds no heap memory, so that a board can keep it in
+//! static storage.
+
+use core::ffi::CStr;
+
+use rotisseur_domain::cook_progress::{CookProgress, RemainingTime};
+use rotisseur_domain::driver::{Advertisement, Driver, FrameError, GattOperation, Session, Uuid};
+use rotisseur_domain::link::{LinkState, LinkTracker};
+use rotisseur_domain::model::{ChannelKind, CookState, Snapshot, Timestamp};
+
+use crate::{AnyDriver, AnySession, claimant};
+
+/// A Bluetooth device address, as the board's stack gives it: its 48 bits in the low bits of a
+/// `u64`, the first byte of the address the most significant. Compared as a number, so that no
+/// spelling of it can make one device two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DeviceAddress(u64);
+
+impl DeviceAddress {
+    /// The address whose 48 bits are the low bits of `bits`; the high 16 bits are ignored.
+    #[must_use]
+    pub const fn new(bits: u64) -> Self {
+        Self(bits & 0xFFFF_FFFF_FFFF)
+    }
+
+    /// The address's 48 bits, in the low bits.
+    #[must_use]
+    pub const fn bits(self) -> u64 {
+        self.0
+    }
+}
+
+/// What the board does next with its Bluetooth stack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    /// Nothing.
+    None,
+    /// Open a connection to the device at this address, then report how the attempt ended with
+    /// [`Gateway::on_connected`] or [`Gateway::on_connect_failed`].
+    Connect(DeviceAddress),
+    /// Close the open connection, then report its end with [`Gateway::on_disconnected`].
+    Drop,
+}
+
+/// Where the gateway stands with its device's connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Connection {
+    /// No connection, nor attempt: the device's next advertising packet brings one.
+    Closed,
+    /// An attempt is under way.
+    Connecting,
+    /// A connection is open; `next_step` is the index of the connection step to run next.
+    Open { next_step: usize },
+    /// The gateway asked to drop the open connection, and waits for its end.
+    Dropping,
+}
+
+/// One gateway's rules, for one driver and one device.
+#[derive(Debug, Clone)]
+pub struct Gateway {
+    /// The driver whose devices this gateway monitors.
+    driver: AnyDriver,
+    /// The only address to monitor, when the configuration names one.
+    configured: Option<DeviceAddress>,
+    /// The device monitored, once one has been claimed.
+    monitored: Option<DeviceAddress>,
+    /// Where the connection stands.
+    connection: Connection,
+    /// The session of the open connection, or of the last one.
+    session: AnySession,
+    /// The latest values: the session's, as of its latest frame, laid over `kept`. A value remains
+    /// between connections until the next session reports its own, and the link state tells it is
+    /// not fresh.
+    shown: Snapshot,
+    /// The values shown when the open connection, or the last one, opened.
+    kept: Snapshot,
+    /// The link, across connections.
+    link: LinkTracker,
+    /// The cook's remaining time, across connections.
+    progress: CookProgress,
+    /// What the board last published.
+    publisher: Publisher,
+}
+
+impl Gateway {
+    /// A gateway that monitors a device of `driver`: the one at `configured` only, when given, or
+    /// else the first one whose advertising packet `driver` claims.
+    #[must_use]
+    pub fn new(driver: AnyDriver, configured: Option<DeviceAddress>) -> Self {
+        Self {
+            driver,
+            configured,
+            monitored: None,
+            connection: Connection::Closed,
+            session: driver.open_session(),
+            shown: Snapshot::default(),
+            kept: Snapshot::default(),
+            link: LinkTracker::new(&driver),
+            progress: CookProgress::new(),
+            publisher: Publisher::new(),
+        }
+    }
+
+    /// The driver whose devices this gateway monitors.
+    #[must_use]
+    pub const fn driver(&self) -> AnyDriver {
+        self.driver
+    }
+
+    /// The device monitored, once one has been claimed.
+    #[must_use]
+    pub const fn monitored(&self) -> Option<DeviceAddress> {
+        self.monitored
+    }
+
+    /// Takes an advertising packet received from `address`: the advertising packet alone, never
+    /// merged with a scan response, so that the gateway behaves the same next to a Bluetooth proxy
+    /// that scans passively. Answers [`Action::Connect`] when the packet comes from the monitored
+    /// device, or from the first device the driver claims at the configured address if any, and no
+    /// connection is open or under way.
+    pub fn on_advertisement(
+        &mut self,
+        address: DeviceAddress,
+        advertisement: &Advertisement<'_>,
+    ) -> Action {
+        if self.connection != Connection::Closed {
+            return Action::None;
+        }
+        let wanted = self.monitored.or(self.configured).is_none_or(|wanted| wanted == address);
+        if !wanted || !self.claims(advertisement) {
+            return Action::None;
+        }
+        self.monitored = Some(address);
+        self.connection = Connection::Connecting;
+        Action::Connect(address)
+    }
+
+    /// Records that the connection asked for opened at `at`, and opens a session for it. The board
+    /// then runs the connection steps that [`next_step`](Self::next_step) gives.
+    pub fn on_connected(&mut self, at: Timestamp) {
+        if self.connection != Connection::Connecting {
+            return;
+        }
+        self.session = self.driver.open_session();
+        self.kept = self.shown;
+        self.link.on_connected(at);
+        self.connection = Connection::Open { next_step: 0 };
+    }
+
+    /// Records that the connection attempt failed, as when the charger already serves all the
+    /// clients it can. The link state does not change, and the device's next advertising packet
+    /// brings a new attempt.
+    pub fn on_connect_failed(&mut self) {
+        if self.connection == Connection::Connecting {
+            self.connection = Connection::Closed;
+        }
+    }
+
+    /// The next connection step to run on the open connection: a read or a subscription, in the
+    /// order the driver declares, each given once. The board asks again once a step has ended, and
+    /// goes on after a step that failed: a connection that brings no readings turns silent and is
+    /// dropped. `None` when every step has been given, or no connection is open.
+    pub fn next_step(&mut self) -> Option<GattOperation> {
+        let Connection::Open { next_step } = self.connection else { return None };
+        let step = self.driver.connection_script().get(next_step).copied()?;
+        self.connection = Connection::Open { next_step: next_step + 1 };
+        Some(step)
+    }
+
+    /// Takes a frame read or notified on the open connection from `characteristic`, received at
+    /// `at`. A frame outside an open connection is ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`FrameError`] when the frame is damaged. It is dropped, and the previous values remain.
+    pub fn on_frame(
+        &mut self,
+        characteristic: Uuid,
+        value: &[u8],
+        at: Timestamp,
+    ) -> Result<(), FrameError> {
+        if !matches!(self.connection, Connection::Open { .. } | Connection::Dropping) {
+            return Ok(());
+        }
+        let result = self.session.on_frame(characteristic, value, at);
+        let fresh = self.session.snapshot();
+        self.shown = self.kept.laid_over(fresh);
+        self.link.update(fresh);
+        if result.is_ok()
+            && let Some(status) = fresh.cook
+        {
+            self.progress.update(&status, at);
+        }
+        result
+    }
+
+    /// Records that the connection ended at `at`, whoever closed it, or that an attempt under way
+    /// ended without opening. The device's next advertising packet brings a new attempt.
+    pub fn on_disconnected(&mut self, at: Timestamp) {
+        match self.connection {
+            Connection::Open { .. } | Connection::Dropping => {
+                let disconnection = self.session.on_disconnected(at);
+                self.shown = self.kept.laid_over(self.session.snapshot());
+                self.link.on_disconnected(disconnection);
+            }
+            Connection::Connecting | Connection::Closed => {}
+        }
+        self.connection = Connection::Closed;
+    }
+
+    /// What to do at `now`, asked by the board regularly: [`Action::Drop`] once, when the open
+    /// connection has turned silent.
+    pub fn poll(&mut self, now: Timestamp) -> Action {
+        match (self.connection, self.link.state(now)) {
+            (Connection::Open { .. }, LinkState::Silent { .. }) => {
+                self.connection = Connection::Dropping;
+                Action::Drop
+            }
+            _ => Action::None,
+        }
+    }
+
+    /// The latest values: those of the open connection, and for each value it has not reported
+    /// yet, the one before. Empty before the first frame.
+    #[must_use]
+    pub const fn snapshot(&self) -> &Snapshot {
+        &self.shown
+    }
+
+    /// The link state at `now`.
+    #[must_use]
+    pub fn link_state(&self, now: Timestamp) -> LinkState {
+        self.link.state(now)
+    }
+
+    /// The remaining time to show at `now`.
+    #[must_use]
+    pub fn remaining_time(&self, now: Timestamp) -> RemainingTime {
+        self.progress.remaining_time(now)
+    }
+
+    /// The entities' values at `now`.
+    #[must_use]
+    pub fn entities(&self, now: Timestamp) -> Entities {
+        Entities::new(&self.shown, self.remaining_time(now), self.link_state(now))
+    }
+
+    /// The entities' values at `now`, to publish, with those that changed since the last call
+    /// (see [`Publisher`]).
+    pub fn publish(&mut self, now: Timestamp) -> (Entities, Changed) {
+        let entities = self.entities(now);
+        (entities, self.publisher.publish(&entities))
+    }
+
+    /// Whether the gateway's driver alone claims `advertisement`.
+    fn claims(&self, advertisement: &Advertisement<'_>) -> bool {
+        claimant(advertisement).is_some_and(|driver| driver.key() == self.driver.key())
+    }
+}
+
+/// One entity a gateway publishes for its probe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Entity {
+    /// Core temperature, in degrees Celsius.
+    CoreTemperature,
+    /// Ambient temperature measured by the probe, in degrees Celsius: never the oven's.
+    AmbientTemperature,
+    /// Target core temperature, in degrees Celsius.
+    TargetTemperature,
+    /// Remaining time, in whole minutes.
+    RemainingTime,
+    /// Cook state, one of the names [`cook_state_name`] gives.
+    CookState,
+    /// Link state, one of the names [`link_state_name`] gives.
+    LinkState,
+}
+
+impl Entity {
+    /// Every entity.
+    pub const ALL: [Self; 6] = [
+        Self::CoreTemperature,
+        Self::AmbientTemperature,
+        Self::TargetTemperature,
+        Self::RemainingTime,
+        Self::CookState,
+        Self::LinkState,
+    ];
+
+    /// The entity's bit in [`Changed::bits`].
+    #[must_use]
+    pub const fn bit(self) -> u8 {
+        1 << match self {
+            Self::CoreTemperature => 0,
+            Self::AmbientTemperature => 1,
+            Self::TargetTemperature => 2,
+            Self::RemainingTime => 3,
+            Self::CookState => 4,
+            Self::LinkState => 5,
+        }
+    }
+}
+
+/// The entities whose value changed since the last publication.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Changed(u8);
+
+impl Changed {
+    /// Whether `entity` changed.
+    #[must_use]
+    pub const fn contains(self, entity: Entity) -> bool {
+        self.0 & entity.bit() != 0
+    }
+
+    /// Whether no entity changed.
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// One bit per changed entity, [`Entity::bit`].
+    #[must_use]
+    pub const fn bits(self) -> u8 {
+        self.0
+    }
+
+    const fn with(self, entity: Entity) -> Self {
+        Self(self.0 | entity.bit())
+    }
+
+    const fn with_if(self, entity: Entity, changed: bool) -> Self {
+        if changed { self.with(entity) } else { self }
+    }
+}
+
+/// The values a gateway publishes for its probe. `None` reads unknown, never zero.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Entities {
+    /// Core temperature, in degrees Celsius.
+    pub core_celsius: Option<f32>,
+    /// Ambient temperature measured by the probe, in degrees Celsius.
+    pub ambient_celsius: Option<f32>,
+    /// Target core temperature, in degrees Celsius: unknown while no cook is set.
+    pub target_celsius: Option<f32>,
+    /// Remaining time in whole minutes, rounded up, as the app shows it: zero once the target is
+    /// reached, unknown while no cook is under way or the probe has no estimate yet.
+    pub remaining_minutes: Option<u32>,
+    /// Cook state, unknown until the probe reports one.
+    pub cook_state: Option<CookState>,
+    /// Link state.
+    pub link_state: LinkState,
+}
+
+impl Entities {
+    /// The entities that show `snapshot`, with `remaining` and `link`.
+    #[must_use]
+    pub fn new(snapshot: &Snapshot, remaining: RemainingTime, link: LinkState) -> Self {
+        let celsius = |kind| snapshot.channels.get(kind).map(|channel| channel.celsius);
+        Self {
+            core_celsius: celsius(ChannelKind::Core),
+            ambient_celsius: celsius(ChannelKind::Ambient),
+            target_celsius: snapshot.cook.and_then(|cook| cook.target_celsius),
+            remaining_minutes: remaining_minutes(remaining),
+            cook_state: snapshot.cook.map(|cook| cook.state),
+            link_state: link,
+        }
+    }
+
+    /// Every entity unknown, the link waiting: what Home Assistant shows before any publication.
+    const UNKNOWN: Self = Self {
+        core_celsius: None,
+        ambient_celsius: None,
+        target_celsius: None,
+        remaining_minutes: None,
+        cook_state: None,
+        link_state: LinkState::Waiting,
+    };
+
+    /// The entities whose published value differs from `earlier`'s. A cook state that turns
+    /// unknown is not published: a text has no unknown value.
+    fn changed_since(&self, earlier: &Self) -> Changed {
+        let bits = |celsius: Option<f32>| celsius.map(f32::to_bits);
+        let cook_state = self.cook_state.map(cook_state_name);
+        Changed::default()
+            .with_if(Entity::CoreTemperature, bits(self.core_celsius) != bits(earlier.core_celsius))
+            .with_if(
+                Entity::AmbientTemperature,
+                bits(self.ambient_celsius) != bits(earlier.ambient_celsius),
+            )
+            .with_if(
+                Entity::TargetTemperature,
+                bits(self.target_celsius) != bits(earlier.target_celsius),
+            )
+            .with_if(Entity::RemainingTime, self.remaining_minutes != earlier.remaining_minutes)
+            .with_if(Entity::CookState, cook_state != earlier.cook_state.map(cook_state_name))
+            .with_if(
+                Entity::LinkState,
+                link_state_name(self.link_state) != link_state_name(earlier.link_state),
+            )
+    }
+}
+
+/// Tells which entities to publish: those whose value changed since the last publication. The
+/// board publishes those alone, so that a cook does not write the same values to Home
+/// Assistant's history again and again.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Publisher {
+    /// The entities as last published, `None` before the first publication.
+    published: Option<Entities>,
+}
+
+impl Publisher {
+    /// Nothing published yet.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { published: None }
+    }
+
+    /// Publishes `entities`: the ones that changed since the last call, or on the first call
+    /// every entity with a value, and the link state.
+    pub fn publish(&mut self, entities: &Entities) -> Changed {
+        let changed = match self.published {
+            Some(published) => entities.changed_since(&published),
+            None => entities.changed_since(&Entities::UNKNOWN).with(Entity::LinkState),
+        };
+        self.published = Some(*entities);
+        changed
+    }
+}
+
+/// Remaining time in whole minutes, as the app shows it: a precise countdown rounded up, the
+/// approximate minutes, zero once done, and unknown otherwise.
+const fn remaining_minutes(remaining: RemainingTime) -> Option<u32> {
+    match remaining {
+        RemainingTime::Precise { remaining_seconds, .. } => Some(remaining_seconds.div_ceil(60)),
+        RemainingTime::Approximate { minutes } => Some(minutes),
+        RemainingTime::Done => Some(0),
+        RemainingTime::Inactive | RemainingTime::Estimating { .. } => None,
+    }
+}
+
+/// The cook state's name as the cook state entity reads it.
+#[must_use]
+pub const fn cook_state_name(state: CookState) -> &'static CStr {
+    match state {
+        CookState::Idle => c"idle",
+        CookState::TargetSet => c"target_set",
+        CookState::Cooking => c"cooking",
+        CookState::TargetReached => c"target_reached",
+        CookState::Resting => c"resting",
+        CookState::Ended => c"ended",
+        CookState::Unknown { .. } => c"unrecognized",
+    }
+}
+
+/// The link state's name as the link state entity reads it.
+#[must_use]
+pub const fn link_state_name(state: LinkState) -> &'static CStr {
+    match state {
+        LinkState::Waiting => c"waiting",
+        LinkState::Connected => c"connected",
+        LinkState::Silent { .. } => c"silent",
+        LinkState::Lost => c"lost",
+        LinkState::Docked => c"docked",
+    }
+}

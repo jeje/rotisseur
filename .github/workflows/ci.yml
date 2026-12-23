@@ -21,25 +21,31 @@ jobs:
     timeout-minutes: 2
     outputs:
       android: ${{ steps.filter.outputs.android }}
+      esphome: ${{ steps.filter.outputs.esphome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2 # the pull request's merge commit and its parents, the base branch first
           persist-credentials: false
-      - name: Paths that the Android build depends on
+      - name: Paths that the Android and ESPHome builds depend on
         id: filter
-        # What `just android-check` builds, and the tools it runs with. Written here rather than
-        # with a path filter action: the repository allows GitHub's own actions and mise's only
-        # (docs/decisions/0001-repository-practices.md).
+        # What `just android-check` and `just esphome-check` build, and the tools they run with.
+        # Written here rather than with a path filter action: the repository allows GitHub's own
+        # actions and mise's only (docs/decisions/0001-repository-practices.md).
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
-          if grep --quiet --extended-regexp \
-            '^(core|probes|android)/|^(\.github/workflows/ci\.yml|mise\.toml|justfile)$' <<< "$changed"
-          then
-            echo "android=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "android=false" >> "$GITHUB_OUTPUT"
-          fi
+          tools='^(\.github/workflows/ci\.yml|mise\.toml|justfile)$'
+          for job in android esphome; do
+            case "$job" in
+              android) paths='^(core|probes|android)/' ;;
+              esphome) paths='^(core|probes|esphome|scripts)/' ;;
+            esac
+            if grep --quiet --extended-regexp "$paths|$tools" <<< "$changed"; then
+              echo "$job=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$job=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
 
   repository:
     name: Repository checks
@@ -108,10 +114,50 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  esphome:
+    name: ESPHome build
+    needs: changes
+    # On pull requests, only when they change what the job builds; on main and manual runs, always.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.esphome == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40 # the first run downloads the Xtensa Rust and ESPHome's ESP-IDF
+    env:
+      # espup reads its toolchain's release from GitHub's API, whose anonymous limit CI runners
+      # share; this job's own read-only token lifts it.
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.2 # also caches what mise installs, espup and ESPHome among them
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # The Xtensa Rust that espup installs, and the ESP-IDF and compilers that ESPHome
+          # downloads, renewed when their versions change.
+          path: |
+            ~/.rustup/toolchains/esp
+            ~/export-esp.sh
+            ~/.cache/esphome
+          key: esphome-tools-${{ runner.os }}-${{ hashFiles('mise.toml', 'justfile') }}
+          restore-keys: esphome-tools-${{ runner.os }}-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # The core's dependencies, fetched and built for the ESP32, renewed when the lock file
+          # or the toolchains change.
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: cargo-esphome-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml', 'justfile') }}
+          restore-keys: cargo-esphome-${{ runner.os }}-
+      - run: just esphome-check
+
   gate:
     name: CI gate
     if: always()
-    needs: [changes, repository, android]
+    needs: [changes, repository, android, esphome]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

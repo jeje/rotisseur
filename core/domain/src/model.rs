@@ -180,6 +180,24 @@ pub struct Snapshot {
     pub docked: Option<bool>,
 }
 
+impl Snapshot {
+    /// `fresh` laid over these values, one value at a time: each value `fresh` lacks keeps this
+    /// snapshot's. A client that shows a new connection's values over the last one's never blanks
+    /// a value before the new connection has reported its own.
+    #[must_use]
+    pub fn laid_over(self, fresh: &Self) -> Self {
+        let mut shown = self;
+        for channel in fresh.channels.iter() {
+            shown.channels.set(channel);
+        }
+        shown.cook = fresh.cook.or(self.cook);
+        shown.battery_percent = fresh.battery_percent.or(self.battery_percent);
+        shown.signal_dbm = fresh.signal_dbm.or(self.signal_dbm);
+        shown.docked = fresh.docked.or(self.docked);
+        shown
+    }
+}
+
 /// A value a probe can provide. Core temperature is always provided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Capability {

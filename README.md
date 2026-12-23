@@ -36,6 +36,7 @@ not yet followed a whole real cook on a phone: that check closes the Android sta
 | 📲 **Pairing in a few taps**: a first-run wizard, then Android's dialog. No location permission. Saved probes in a list, nearby or not | ✅ checked on a phone |
 | 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ checked on a phone · a whole cook with the phone locked: not yet |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
+| 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as six entities | ✅ built and tested · 🚧 real cook |
 | 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later | ✅ ongoing notification checked on a phone · Live Update: not yet |
 | ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
@@ -56,8 +57,8 @@ flowchart LR
 ```
 
 The charger accepts two Bluetooth clients at once: the Thermomix keeps one, Rotisseur takes the
-other. Later, a small gateway in that second place will share the cook with Home Assistant and
-with every phone and Mac in the house.
+other. An ESPHome gateway can take that second place instead and share the cook with Home
+Assistant; later, with every phone and Mac in the house too.
 
 ## Get the app
 
@@ -69,7 +70,8 @@ You will need a Thermomix Sensor with its charger, and an Android 12 or later ph
 ## What's next
 
 1. **Android app**, now: the first signed APK, then a whole real cook followed on a phone.
-2. **Gateway**: an ESP32 running ESPHome follows the probe for Home Assistant, MQTT and the app.
+2. **Gateway**: an ESP32 running ESPHome monitors the probe: Home Assistant first, built and
+   awaiting a real cook; then MQTT and the app.
 3. **Second probe**: the ThermoPro TP90x family, with Rotisseur's own time estimate.
 4. **macOS**: a menu bar app and widget, through the gateway.
 5. **Publication**: public repository, Google Play testing. An iOS app waits for a contributor
@@ -81,9 +83,9 @@ Stages and their exit checks: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 The core is written in Rust, without the standard library and without heap: it decodes each
 probe and decides what to show, so every client shows the same thing. The Android app links it
-through UniFFI; the gateway will link it as a C library. Every decoder is tested against frames
-recorded during real cooks, under [`probes/`](probes/), and every change of behaviour goes
-through an OpenSpec change, under [`openspec/`](openspec/).
+through UniFFI; the ESPHome gateway links it as a C static library. Every decoder is tested
+against frames recorded during real cooks, under [`probes/`](probes/), and every change of
+behaviour goes through an OpenSpec change, under [`openspec/`](openspec/).
 
 | To… | Read |
 | --- | --- |

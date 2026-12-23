@@ -115,8 +115,11 @@ impl Smoothing {
             // Straight to where the estimate's countdown stands at the end of the smoothing, even
             // below zero: an estimate under 30 s then keeps its pace, and the result stops at zero.
             let total_drop = from + SMOOTHING_MILLIS - self.estimate.millis;
-            let drop = u128::from(total_drop) * u128::from(elapsed) / u128::from(SMOOTHING_MILLIS);
-            from.saturating_sub(u64::try_from(drop).unwrap_or(from))
+            // `total_drop * elapsed / SMOOTHING_MILLIS`, split so that nothing overflows: `elapsed`
+            // is below `SMOOTHING_MILLIS` here. No 128-bit division: the ESP32's runtime has none.
+            let drop = total_drop / SMOOTHING_MILLIS * elapsed
+                + total_drop % SMOOTHING_MILLIS * elapsed / SMOOTHING_MILLIS;
+            from.saturating_sub(drop)
         } else {
             // Above it, a straight line could reach zero before the estimate's countdown, which
             // would stop it there while the probe still counts time: run at half the clock's speed

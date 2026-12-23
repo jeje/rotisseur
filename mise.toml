@@ -16,3 +16,13 @@ shellcheck = "0.12.0"
 java = "temurin-21.0.13.1+2.0.LTS"
 # Builds the core for Android, against the NDK that the Android build names (android/app).
 "github:bbqsrc/cargo-ndk" = "4.1.2"
+# Generates the C header between the core and the ESPHome component (decision 0002). A tool
+# rather than a build dependency: no build script writing into the source tree on every build, the
+# Xtensa one included, and none of its crates in the core's lock file and licence check.
+"cargo:cbindgen" = "0.29.4"
+# Installs the Rust for the ESP32's Xtensa cores, which upstream Rust lacks; `just esp-toolchain`
+# runs it at the version the justfile names.
+"github:esp-rs/espup" = "0.19.0"
+# Compiles the gateway's example blocks on a stand-in device (`just esphome-check`); the README
+# asks for 2026.12.0 or later.
+"pypi:esphome" = "2026.12.2"

@@ -1,0 +1,24 @@
+# Two probes at one address.
+# Expect: Two probes have the same `mac_address`
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+esp32_ble:
+  max_connections: 2
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: first_probe
+      mac_address: !secret probe_a
+      core_temperature:
+        name: First core temperature
+    - id: second_probe
+      mac_address: !secret probe_a
+      core_temperature:
+        name: Second core temperature

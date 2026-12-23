@@ -26,13 +26,14 @@ setup:
     git config core.hooksPath .githooks
     @echo "Hooks enabled. See docs/commit-hygiene.md to add your private denylist."
 
-# CI runs it in two jobs: `repository` runs `repository-check`, and `android` runs
-# `android-check`, on pull requests only when they change its inputs (.github/workflows/ci.yml).
+# CI runs it in three jobs: `repository` runs `repository-check`, `android` runs `android-check`
+# and `esphome` runs `esphome-check`, the last two on pull requests only when they change their
+# inputs (.github/workflows/ci.yml).
 # Repository quality gate: every check.
-check: repository-check android-check
+check: repository-check android-check esphome-check
 
 # Every check but the Android build: what the CI's `repository` job runs.
-repository-check: hygiene typos lint-md check-links check-editorconfig lint-actions lint-shell spec-validate secrets core-test
+repository-check: hygiene typos lint-md check-links check-editorconfig lint-actions lint-shell spec-validate secrets esphome-entities core-test
 
 # Forbidden paths and personal data in tracked files.
 hygiene:
@@ -74,9 +75,15 @@ spec-validate:
 secrets:
     gitleaks git --redact --no-banner --config .gitleaks.toml
 
+# The gateway's entities: the README's table against the component's schema and the example's
+# names, which Home Assistant dashboards and automations rely on.
+esphome-entities:
+    python3 scripts/check-esphome-entities.py
+
 # Shared core: formatting, lints, tests on every fixture, documentation, the licences and sources
-# of its dependencies (core/deny.toml), and a build without the standard library, as the ESPHome
-# gateway needs (Rust pinned in core/rust-toolchain.toml, rules in docs/RUST.md).
+# of its dependencies (core/deny.toml), the C header against what cbindgen generates, and a build
+# without the standard library, as the ESPHome gateway needs, whose C library must export nothing
+# but `rotisseur_*` (Rust pinned in core/rust-toolchain.toml, rules in docs/RUST.md).
 [working-directory('core')]
 core-test:
     cargo fmt --check
@@ -85,7 +92,58 @@ core-test:
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
     cargo fetch --locked
     cargo deny --locked --offline check licenses bans sources
+    cbindgen --quiet --config c/cbindgen.toml --crate rotisseur-c c | diff -u ../esphome/components/rotisseur/rotisseur.h - || { echo "esphome/components/rotisseur/rotisseur.h is stale: run just c-header." >&2; exit 1; }
     cargo build --locked --release --target riscv32imc-unknown-none-elf -p rotisseur-core
+    ../scripts/build-core-c.sh riscv32imc-unknown-none-elf
+
+# Regenerate the C header between the core and the ESPHome component (decision 0002).
+[working-directory('core')]
+c-header:
+    cbindgen --quiet --config c/cbindgen.toml --crate rotisseur-c --output ../esphome/components/rotisseur/rotisseur.h c
+
+# The Rust for the ESP32's Xtensa cores, which espup installs as the `esp` toolchain.
+esp_toolchain := "1.100.0.0"
+
+# Install the Rust for the ESP32's Xtensa cores, unless it is there.
+esp-toolchain:
+    @rustc +esp -V 2>/dev/null | grep -qF '({{ esp_toolchain }})' && [[ -f "$HOME/export-esp.sh" ]] || espup install --targets esp32 --toolchain-version {{ esp_toolchain }}
+
+# Build the core for the ESP32 into the ESPHome component, where its configuration links it.
+[working-directory('core')]
+esphome-build: esp-toolchain
+    source "$HOME/export-esp.sh" && CARGO_PREFIX=+esp CARGO_EXTRA=-Zbuild-std=core ../scripts/build-core-c.sh xtensa-esp32-none-elf ../esphome/components/rotisseur/lib/esp32/librotisseur_c.a
+
+# Compile the example's blocks (esphome/example.yaml) added to a stand-in for an existing device
+# (esphome/tests/device.yaml), with placeholder secrets, in esphome/.esphome/check, which keeps
+# ESPHome's build between runs. Then validate each esphome/tests/probe*.yaml case on that device:
+# its `# Expect:` line says `valid`, or the error ESPHome must give.
+esphome-check: esphome-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    work=esphome/.esphome/check
+    mkdir -p "$work"
+    cat esphome/tests/device.yaml esphome/example.yaml > "$work/example.yaml"
+    ln -sfn ../../components "$work/components"
+    # ESPHome wants a 32-byte key in base64, and refuses one of zeros. The probes' addresses are
+    # locally administered ones, written by format so that no address sits in the repository.
+    key=$(printf 'placeholder-key-for-example-only' | base64)
+    {
+        printf '%s\n' 'wifi_ssid: "example"' 'wifi_password: "placeholder"' "api_encryption_key: \"$key\""
+        printf 'probe_%s: "02:00:00:00:00:%02x"\n' a 1 b 2
+    } > "$work/secrets.yaml"
+    esphome compile "$work/example.yaml"
+    for case in esphome/tests/probe*.yaml; do
+        cat esphome/tests/device.yaml "$case" > "$work/case.yaml"
+        expect=$(sed -n 's/^# Expect: //p' "$case")
+        if esphome config "$work/case.yaml" > "$work/case.log" 2>&1; then
+            [[ $expect == valid ]] || { echo "$case: valid, but expected: $expect" >&2; exit 1; }
+        elif [[ $expect == valid ]] || ! grep -qF -- "$expect" "$work/case.log"; then
+            cat "$work/case.log" >&2
+            echo "$case: expected: $expect" >&2
+            exit 1
+        fi
+        echo "$case: $expect"
+    done
 
 # Android build: the core's Kotlin bindings, generated from the host library and tested on a JDK
 # against the probe fixtures (docs/decisions/0004-core-bindings.md); the pairing and monitoring
