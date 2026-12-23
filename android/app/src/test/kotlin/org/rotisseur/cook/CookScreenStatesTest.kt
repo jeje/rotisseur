@@ -1,0 +1,88 @@
+// What a monitored probe's state looks like on the cook screen and in the list: whole degrees and
+// minutes, times of day from the monotonic clock, and the link as the screen words it.
+package org.rotisseur.cook
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import org.rotisseur.monitoring.CookStage
+import org.rotisseur.monitoring.CookValues
+import org.rotisseur.monitoring.LinkView
+import org.rotisseur.monitoring.MonitorState
+import org.rotisseur.ui.cook.CookScreenLink
+import org.rotisseur.ui.cook.CookScreenStage
+import org.rotisseur.ui.cook.SignalLevel
+import uniffi.rotisseur_uniffi.CookSummary
+import uniffi.rotisseur_uniffi.ScanSignalLevel
+
+private val VALUES = CookValues(
+    coreCelsius = 51.6f,
+    ambientCelsius = 182.4f,
+    targetCelsius = 65f,
+    startCoreCelsius = 6.2f,
+    batteryPercent = 80,
+    elapsedSeconds = 38 * 60 + 59L,
+)
+
+private fun state(stage: CookStage, link: LinkView = LinkView.Heard) =
+    MonitorState(stage, link, VALUES, ScanSignalLevel.GOOD, ScanSignalLevel.WEAK, ended = null)
+
+/** A time on the monotonic clock, as the test's own words. */
+private val TIME_OF_DAY: (Long) -> String = { "at $it" }
+
+class CookScreenStatesTest {
+    @Test
+    fun `whole degrees and minutes`() {
+        val screen = state(CookStage.Estimating(elapsedSeconds = 4 * 60 + 59L))
+            .toScreen("Probe", "thermomix-sensor", nowMillis = 0, bluetoothOn = true, TIME_OF_DAY)
+
+        assertEquals(CookScreenStage.Estimating(elapsedMinutes = 4), screen.stage)
+        assertEquals(52, screen.coreCelsius)
+        assertEquals(182, screen.ambientCelsius)
+        assertEquals(65, screen.targetCelsius)
+        assertEquals(6, screen.startCelsius)
+        assertEquals(38, screen.elapsedMinutes)
+        assertEquals(SignalLevel.Good, screen.phoneSignal)
+        assertEquals(SignalLevel.Weak, screen.probeSignal)
+    }
+
+    @Test
+    fun `a countdown ends at a time of day`() {
+        val stage = state(CookStage.Countdown(remainingSeconds = 505, endsAtMillis = 1_000_000)).toRow(TIME_OF_DAY).stage
+
+        assertEquals(CookScreenStage.Countdown(remainingSeconds = 505, readyAround = "at 1000000"), stage)
+    }
+
+    @Test
+    fun `the time to target in minutes, to the nearest`() {
+        val reached = state(CookStage.TargetReached(timeToTargetSeconds = 1594, acknowledged = false)).toRow(TIME_OF_DAY)
+        val summary = CookSummary(targetCelsius = 65f, targetReached = true, timeToTargetSeconds = 1594u, peakCoreCelsius = 66.6f)
+        val ended = state(CookStage.Ended(summary)).toRow(TIME_OF_DAY)
+
+        assertEquals(CookScreenStage.TargetReached(minutesToTarget = 27, acknowledged = false), reached.stage)
+        assertEquals(CookScreenStage.Ended(minutesToTarget = 27, peakCoreCelsius = 67), ended.stage)
+    }
+
+    @Test
+    fun `the link as the screen words it`() {
+        fun link(view: LinkView) = state(CookStage.NoCook, view).toScreen("Probe", "thermomix-sensor", 60_000, bluetoothOn = true, TIME_OF_DAY).link
+
+        assertEquals(CookScreenLink.Waiting(secondsAgo = 18), link(LinkView.Unheard(lastHeardMillis = 42_000)))
+        assertEquals(CookScreenLink.Waiting(secondsAgo = null), link(LinkView.Unheard(lastHeardMillis = null)))
+        assertEquals(CookScreenLink.Lost(lastReadingAt = "at 42000"), link(LinkView.Lost(lastHeardMillis = 42_000)))
+        assertEquals(CookScreenLink.Busy, link(LinkView.Busy))
+        // Monitoring has ended: the list's D7 message says it, not the screen.
+        assertEquals(CookScreenLink.Heard, link(LinkView.Docked))
+    }
+
+    @Test
+    fun `with Bluetooth off, the screen says so in place of the link's state, with no signal`() {
+        fun screen(view: LinkView) = state(CookStage.NoCook, view).toScreen("Probe", "thermomix-sensor", 60_000, bluetoothOn = false, TIME_OF_DAY)
+
+        for (view in listOf(LinkView.Heard, LinkView.Unheard(42_000), LinkView.Lost(42_000), LinkView.Busy)) {
+            val screen = screen(view)
+            assertEquals(CookScreenLink.BluetoothOff, screen.link, "$view")
+            assertEquals(null, screen.phoneSignal, "$view")
+            assertEquals(null, screen.probeSignal, "$view")
+        }
+    }
+}

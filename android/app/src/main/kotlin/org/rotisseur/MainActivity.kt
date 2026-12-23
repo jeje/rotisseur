@@ -17,18 +17,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.rotisseur.cook.MonitorService
+import org.rotisseur.cook.MonitoredCook
+import org.rotisseur.cook.MonitoredProbe
 import org.rotisseur.pairing.FirstScreen
 import org.rotisseur.pairing.SavedProbeStore
 import org.rotisseur.pairing.WizardOrigin
 import org.rotisseur.pairing.firstScreenAtStart
 import org.rotisseur.system.CompanionAssociations
+import org.rotisseur.system.MonitorAutomatically
+import org.rotisseur.system.MonitoredProbesFile
 import org.rotisseur.system.PermissionRefusals
+import org.rotisseur.system.observeProbes
 import org.rotisseur.system.savedProbes
 import org.rotisseur.ui.probes.LicenceScreen
 import org.rotisseur.ui.probes.OpenSourceLicence
@@ -39,10 +47,11 @@ import uniffi.rotisseur_uniffi.claimant
 import uniffi.rotisseur_uniffi.drivers
 
 /**
- * What the app shows: the saved probes, the wizard, opened at start or by "Pair a probe", or
+ * What the app shows: the saved probes, the wizard, opened at start or by "Pair a probe", a
+ * monitored probe's cook screen, or
  * Settings and one of its licences.
  */
-private enum class AppScreen { PROBES, FIRST_LAUNCH, PAIR_A_PROBE, SETTINGS, LICENCE }
+private enum class AppScreen { PROBES, FIRST_LAUNCH, PAIR_A_PROBE, SETTINGS, LICENCE, COOK }
 
 /**
  * The open-source licences Settings lists: the theme's. The core's crates, once the build ships
@@ -62,6 +71,7 @@ class MainActivity : ComponentActivity() {
         }
         val store = SavedProbeStore(savedProbes, CompanionAssociations(manager))
         val refusals = PermissionRefusals(this)
+        val monitorAutomatically = MonitorAutomatically(this)
         val version = versionName()
         setContent {
             RotisseurTheme {
@@ -70,13 +80,25 @@ class MainActivity : ComponentActivity() {
                     var screen by rememberSaveable { mutableStateOf<AppScreen?>(null) }
                     // The licence open in Settings, by its asset.
                     var licencePath by rememberSaveable { mutableStateOf<String?>(null) }
+                    // The probe whose cook screen shows, by its address.
+                    var cookAddress by rememberSaveable { mutableStateOf<String?>(null) }
+                    // Settings' "Follow automatically", as saved.
+                    var monitorsAutomatically by remember { mutableStateOf(monitorAutomatically.on) }
                     LaunchedEffect(Unit) {
                         // Forgets the probes whose association went outside the app, every start.
                         val first = store.firstScreenAtStart()
+                        // Nor are they monitored any more, as a probe forgotten from the list.
+                        val saved = store.probes.first().map { it.address }.toSet()
+                        MonitoredProbesFile(this@MainActivity).read().map { it.probe.address }
+                            .filter { it !in saved }
+                            .forEach { MonitorService.forgotten(this@MainActivity, it) }
                         if (screen == null) {
                             screen = if (first == FirstScreen.WIZARD) AppScreen.FIRST_LAUNCH else AppScreen.PROBES
                         }
                     }
+                    // Every time the list shows, after a pairing too: Android watches every probe
+                    // paired, so that monitoring starts when one is taken out of its charger.
+                    if (screen == AppScreen.PROBES) LaunchedEffect(Unit) { manager.observeProbes() }
                     when (val shown = screen) {
                         null -> Unit
                         AppScreen.PROBES -> SavedProbesList(
@@ -86,11 +108,29 @@ class MainActivity : ComponentActivity() {
                             refusals = refusals,
                             showsRationale = ::shouldShowRequestPermissionRationale,
                             onPair = { screen = AppScreen.PAIR_A_PROBE },
+                            onOpen = { row ->
+                                val probe = MonitoredProbe(row.address, row.label, row.driverKey)
+                                if (MonitorService.monitor(this@MainActivity, probe)) {
+                                    cookAddress = row.address
+                                    screen = AppScreen.COOK
+                                }
+                            },
                             onSettings = { screen = AppScreen.SETTINGS },
                         )
+                        AppScreen.COOK -> {
+                            val leave = { screen = AppScreen.PROBES }
+                            BackHandler(onBack = leave)
+                            val address = cookAddress
+                            if (address == null) LaunchedEffect(Unit) { leave() } else MonitoredCook(address, bluetooth, onLeave = leave)
+                        }
                         AppScreen.SETTINGS -> {
                             BackHandler { screen = AppScreen.PROBES }
                             SettingsScreen(
+                                monitorAutomatically = monitorsAutomatically,
+                                onMonitorAutomatically = {
+                                    monitorAutomatically.on = it
+                                    monitorsAutomatically = it
+                                },
                                 version = version,
                                 licences = LICENCES,
                                 onLicence = { licence ->

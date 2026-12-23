@@ -3,7 +3,7 @@
 ## Context
 
 `add-android-background-following` holds the link in a foreground service, whose notification
-shows only the probe's label, and gives the app, through one object per followed probe, the
+shows only the probe's label, and gives the app, through one object per monitored probe, the
 snapshot, the remaining time and the core's cook events. This change gives that notification its
 content and turns the cook events into alerts.
 
@@ -36,7 +36,7 @@ content and turns the cook events into alerts.
   found withdraws it, cook ended replaces the ongoing notification with E8. The app keeps no rule
   of its own about when; a docked probe raises no probe-lost event, so it raises no E7.
 - **Notifications off.** When the person has turned the app's notifications off, the cook screen
-  shows D3 with a way to turn them on; following goes on without them.
+  shows D3 with a way to turn them on; monitoring goes on without them.
 
 ## Risks / Trade-offs
 

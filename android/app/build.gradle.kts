@@ -107,6 +107,7 @@ tasks.named("preBuild") {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":monitoring"))
     implementation(project(":pairing"))
     implementation(project(":ui"))
     // The Android archive of JNA, which holds its native part: the core's bindings load through it.

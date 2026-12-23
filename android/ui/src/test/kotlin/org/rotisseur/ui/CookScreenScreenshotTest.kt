@@ -1,0 +1,148 @@
+package org.rotisseur.ui
+
+import androidx.compose.runtime.Composable
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.rotisseur.ui.cook.CookScreen
+import org.rotisseur.ui.cook.CookScreenLink
+import org.rotisseur.ui.cook.CookScreenStage
+import org.rotisseur.ui.cook.CookScreenState
+import org.rotisseur.ui.cook.SignalLevel
+import org.rotisseur.ui.probes.ProbeListRow
+import org.rotisseur.ui.probes.ProbePresence
+import org.rotisseur.ui.probes.ProbesNotice
+import org.rotisseur.ui.probes.ProbesScreen
+import org.rotisseur.ui.probes.RowCook
+import org.rotisseur.ui.theme.RotisseurTheme
+
+/** A phone's screen, as for the list. */
+private const val PHONE = "w411dp-h891dp-xhdpi"
+
+// A made-up address, in the range kept for documentation (RFC 7042).
+private fun madeUpAddress(n: Int): String = "00:00:5E:00:53:%02X".format(n)
+
+/** A cook under way, heard, its values those of docs/UX.md's examples. */
+private val COOKING = CookScreenState(
+    probeName = "Thermomix Sensor",
+    driverKey = "thermomix-sensor",
+    stage = CookScreenStage.Countdown(remainingSeconds = 8 * 60 + 25, readyAround = "19:42"),
+    link = CookScreenLink.Heard,
+    coreCelsius = 52,
+    targetCelsius = 65,
+    startCelsius = 6,
+    ambientCelsius = 182,
+    elapsedMinutes = 38,
+    phoneSignal = SignalLevel.Good,
+    probeSignal = SignalLevel.Fair,
+)
+
+/**
+ * The cook screen (docs/UX.md C1 to C7, D1, D5, D6 and D8) and the list while a probe is monitored
+ * (B3, D7), in the light and the dark theme, in English and in French. References are recorded
+ * on CI only, as for [ScreenshotTest].
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [SCREENSHOT_SDK], qualifiers = PHONE)
+class CookScreenScreenshotTest(private val theme: String, private val language: String) {
+    private val variant = "$theme-$language"
+
+    @Before
+    fun configure() {
+        RuntimeEnvironment.setQualifiers("+$language-${nightQualifier(theme)}")
+    }
+
+    @Test
+    fun noCook() = cook("following-c1") {
+        copy(stage = CookScreenStage.NoCook, targetCelsius = null, startCelsius = null, elapsedMinutes = null)
+    }
+
+    @Test
+    fun notStarted() = cook("following-c2") {
+        copy(stage = CookScreenStage.NotStarted, coreCelsius = 7, startCelsius = null, elapsedMinutes = null)
+    }
+
+    @Test
+    fun estimating() = cook("following-c3") {
+        copy(stage = CookScreenStage.Estimating(elapsedMinutes = 4), coreCelsius = 9, elapsedMinutes = 4)
+    }
+
+    @Test
+    fun about() = cook("following-c4") { copy(stage = CookScreenStage.About(minutes = 25), coreCelsius = 31) }
+
+    @Test
+    fun countdown() = cook("following-c5") { this }
+
+    @Test
+    fun targetReached() = cook("following-c6") {
+        copy(stage = CookScreenStage.TargetReached(minutesToTarget = 27, acknowledged = false), coreCelsius = 65)
+    }
+
+    @Test
+    fun ended() = cook("following-c7") {
+        copy(stage = CookScreenStage.Ended(minutesToTarget = 27, peakCoreCelsius = 67), coreCelsius = 61)
+    }
+
+    @Test
+    fun bluetoothOff() = cook("following-d1") { copy(link = CookScreenLink.BluetoothOff, phoneSignal = null, probeSignal = null) }
+
+    @Test
+    fun waiting() = cook("following-d5") { copy(link = CookScreenLink.Waiting(secondsAgo = 18), phoneSignal = null, probeSignal = null) }
+
+    @Test
+    fun lost() = cook("following-d6") { copy(link = CookScreenLink.Lost(lastReadingAt = "19:31"), phoneSignal = null, probeSignal = null) }
+
+    @Test
+    fun busy() = cook("following-d8") {
+        copy(stage = CookScreenStage.NoCook, link = CookScreenLink.Busy, coreCelsius = null, phoneSignal = null, probeSignal = null)
+    }
+
+    @Test
+    fun list() = capture("following-b3") {
+        ProbesScreen(
+            listOf(
+                ProbeListRow(
+                    madeUpAddress(1),
+                    "Thermomix Sensor (1)",
+                    "thermomix-sensor",
+                    ProbePresence.Nearby,
+                    RowCook(CookScreenStage.Countdown(8 * 60 + 25, "19:42"), coreCelsius = 52),
+                ),
+                ProbeListRow(
+                    madeUpAddress(2),
+                    "Thermomix Sensor (2)",
+                    "thermomix-sensor",
+                    ProbePresence.Nearby,
+                    RowCook(CookScreenStage.About(25), coreCelsius = 31),
+                ),
+                ProbeListRow(madeUpAddress(3), "Thermomix Sensor (3)", "thermomix-sensor", ProbePresence.InCharger),
+            ),
+            onPair = {},
+            onOpen = {},
+            onForget = {},
+            onSettings = {},
+            message = ProbesNotice.MonitoringEnded,
+        )
+    }
+
+    private fun cook(name: String, state: CookScreenState.() -> CookScreenState) = capture(name) {
+        CookScreen(COOKING.state(), onBack = {}, onGotIt = {}, onDone = {}, onStop = {}, onRetry = {}, onTurnOnBluetooth = {})
+    }
+
+    private fun capture(name: String, content: @Composable () -> Unit) =
+        captureRoboImage("$name-$variant.png") { RotisseurTheme { content() } }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun variants(): List<Array<String>> = listOf("en", "fr").flatMap { language ->
+            listOf("light", "dark").map { theme -> arrayOf(theme, language) }
+        }
+    }
+}

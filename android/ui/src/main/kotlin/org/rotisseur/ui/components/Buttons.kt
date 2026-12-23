@@ -1,11 +1,14 @@
 package org.rotisseur.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
@@ -105,6 +108,44 @@ fun IconButton(
         }
     }
 }
+
+/**
+ * A setting that is on or off: a pill track, in the accent colour when [checked], with its thumb
+ * at the end; off, the track is the tile colour and the thumb sits at the start. With
+ * [onCheckedChange], it toggles on its own 48 dp touch target; without, it only shows the state,
+ * and the row that holds it, such as a settings card, toggles instead.
+ */
+@Composable
+fun Switch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
+    val colors = RotisseurTheme.colors
+    val toggle =
+        if (onCheckedChange == null) {
+            Modifier
+        } else {
+            Modifier.toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+        }
+    Box(modifier.then(toggle).size(SWITCH_WIDTH + 4.dp, RotisseurDimensions.touchTarget), Alignment.Center) {
+        Box(
+            Modifier
+                .size(SWITCH_WIDTH, SWITCH_HEIGHT)
+                .clip(RotisseurTheme.shapes.pill)
+                .background(if (checked) colors.accent else colors.tile)
+                .border(1.dp, if (checked) colors.accent else colors.border, RotisseurTheme.shapes.pill),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                Modifier
+                    .offset(x = if (checked) SWITCH_WIDTH - SWITCH_HEIGHT + 4.dp else 4.dp)
+                    .size(SWITCH_HEIGHT - 8.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) colors.onAccent else colors.muted),
+            )
+        }
+    }
+}
+
+private val SWITCH_WIDTH = 52.dp
+private val SWITCH_HEIGHT = 32.dp
 
 @Composable
 private fun PillButton(

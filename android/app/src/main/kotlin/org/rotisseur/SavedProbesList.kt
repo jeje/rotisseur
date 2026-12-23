@@ -1,8 +1,8 @@
 // The list of saved probes (`probe-pairing` › List of saved probes, Presence of saved probes, List
-// that cannot scan, docs/UX.md B1, B2 and B4, with the banners D1, D2, D2b and D10): the screen of
-// `:ui` over the rows of `:pairing`, and what only Android does, the scan that keeps the last-seen
-// times current, the permission and Bluetooth it needs, the clock's format and Forget's bottom
-// sheet.
+// that cannot scan, docs/UX.md B1 to B4, with the banners D1, D2, D2b and D10, and D7 once a
+// monitored probe is back in its charger): the screen of `:ui` over the rows of `:pairing`, and
+// what only Android does, the scan that keeps the last-seen times current, the permission and
+// Bluetooth it needs, the clock's format and Forget's bottom sheet.
 package org.rotisseur
 
 import android.bluetooth.BluetoothAdapter
@@ -39,9 +39,15 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.rotisseur.cook.MonitorService
+import org.rotisseur.cook.Monitors
+import org.rotisseur.cook.rememberTimeOfDay
+import org.rotisseur.cook.toRow
+import org.rotisseur.monitoring.CookMonitor
 import org.rotisseur.pairing.LastSeen
 import org.rotisseur.pairing.ListScanBlock
 import org.rotisseur.pairing.PermissionRoute
@@ -53,6 +59,8 @@ import org.rotisseur.pairing.restartedScan
 import org.rotisseur.pairing.savedProbeRows
 import org.rotisseur.system.BluetoothOffException
 import org.rotisseur.system.NEARBY_DEVICES
+import org.rotisseur.system.NothingToMonitor
+import org.rotisseur.system.NothingToMonitorFile
 import org.rotisseur.system.PermissionRefusals
 import org.rotisseur.system.ScanFailedException
 import org.rotisseur.system.bluetoothOn
@@ -63,6 +71,7 @@ import org.rotisseur.ui.probes.ForgetSheet
 import org.rotisseur.ui.probes.ListNotice
 import org.rotisseur.ui.probes.ProbeListRow
 import org.rotisseur.ui.probes.ProbePresence
+import org.rotisseur.ui.probes.ProbesNotice
 import org.rotisseur.ui.probes.ProbesScreen
 import uniffi.rotisseur_uniffi.DriverInfo
 
@@ -70,7 +79,11 @@ import uniffi.rotisseur_uniffi.DriverInfo
  * The saved probes, each with its presence. While the list shows, Bluetooth on and the permission
  * held, it scans for them, the scan started again every few minutes, and records when it hears
  * each. When it cannot scan, a banner says why and how to fix it, and the scan starts again as
- * soon as it can. "Pair a probe" calls [onPair], the gear [onSettings].
+ * soon as it can. "Pair a probe" calls [onPair], the gear [onSettings], a tap on a row [onOpen].
+ * A monitored probe's row shows its cook (B3); one whose monitoring ended in its charger shows so,
+ * with D7's message; one whose monitoring ended with nothing to monitor shows so until monitored
+ * again, with a message the first time the list shows after it, kept on disk so that a later
+ * opening of the app still shows it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +94,7 @@ fun SavedProbesList(
     refusals: PermissionRefusals,
     showsRationale: (String) -> Boolean,
     onPair: () -> Unit,
+    onOpen: (ProbeListRow) -> Unit,
     onSettings: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -139,9 +153,41 @@ fun SavedProbesList(
     val formats = remember(locale, DateFormat.is24HourFormat(context)) {
         PresenceFormats(locale, DateFormat.is24HourFormat(context))
     }
+    val monitored by Monitors.probes.collectAsStateWithLifecycle()
+    val inCharger by Monitors.inCharger.collectAsStateWithLifecycle()
+    val docked by Monitors.probeDocked.collectAsStateWithLifecycle()
+    val idleFile = remember(context) { NothingToMonitorFile(context) }
+    val idle by remember(idleFile) { idleFile.changes() }.collectAsStateWithLifecycle(null)
+    val timeOfDay = rememberTimeOfDay()
     // A probe the list cannot hear is not said to be nearby.
     val shown = rows?.map { if (block != null) it.unheard() else it }?.map { row ->
-        ProbeListRow(row.probe.address, row.label, row.probe.driverKey, row.lastSeen?.let(formats::presence))
+        val address = row.probe.address
+        // Back in its charger, until a later sighting says more recent news (lid open, or out again).
+        val ended = idle?.get(address)
+        val presence = if (Monitors.stillInCharger(inCharger[address], row.probe.lastSeenMillis)) {
+            ProbePresence.InCharger
+        } else if (ended != null) {
+            ProbePresence.NothingToMonitor(NOTHING_TO_MONITOR_MINUTES, ended == NothingToMonitor.Cause.NO_SIGNAL)
+        } else {
+            row.lastSeen?.let(formats::presence)
+        }
+        ProbeListRow(address, row.label, row.probe.driverKey, presence, monitored[address]?.state?.toRow(timeOfDay))
+    }
+    // D7's message shows a few seconds, as a snackbar does.
+    LaunchedEffect(docked) {
+        if (docked) {
+            delay(NOTICE_MILLIS)
+            Monitors.dockedShown()
+        }
+    }
+    // Its own message waits for D7's to end, then shows a few seconds as well, for the probe it
+    // concerns: one monitored again or forgotten meanwhile has nothing more to say.
+    val idleShown = idle?.unseen?.takeIf { foreground && !docked }
+    LaunchedEffect(idleShown) {
+        if (idleShown != null) {
+            delay(NOTICE_MILLIS)
+            idleFile.seen(idleShown)
+        }
     }
 
     // The probe whose Forget sheet shows, by its address, kept across a configuration change.
@@ -151,6 +197,7 @@ fun SavedProbesList(
     ProbesScreen(
         shown,
         onPair,
+        onOpen = onOpen,
         onForget = { forgetting = it.address },
         onSettings = onSettings,
         notice = when (block) {
@@ -168,6 +215,14 @@ fun SavedProbesList(
                 ListScanBlock.BLUETOOTH_OFF -> enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
                 ListScanBlock.SEARCH_INTERRUPTED -> attempt++
             }
+        },
+        message = when {
+            docked -> ProbesNotice.MonitoringEnded
+            idleShown != null -> ProbesNotice.NothingToMonitor(
+                NOTHING_TO_MONITOR_MINUTES,
+                idle?.get(idleShown) == NothingToMonitor.Cause.NO_SIGNAL,
+            )
+            else -> null
         },
     )
 
@@ -202,6 +257,7 @@ fun SavedProbesList(
                     close {
                         try {
                             store.forget(row.probe)
+                            MonitorService.forgotten(context, row.probe.address)
                         } catch (_: IOException) {
                             // The file is full or unreadable: the probe stays listed, to forget again.
                         }
@@ -214,6 +270,12 @@ fun SavedProbesList(
     // The probe went while its sheet showed, forgotten outside the app: the sheet closes.
     LaunchedEffect(row == null && rows != null) { if (row == null && rows != null) forgetting = null }
 }
+
+/** How long D7's message, or the one of monitoring ended with nothing to monitor, shows, as a short snackbar. */
+private const val NOTICE_MILLIS = 4_000L
+
+/** After how many minutes with nothing to monitor monitoring ends, as the list says it. */
+private const val NOTHING_TO_MONITOR_MINUTES = (CookMonitor.NOTHING_TO_MONITOR_MILLIS / 60_000L).toInt()
 
 /** The phone's formats of a time and a date, in [locale], on its 12- or 24-hour clock. */
 private class PresenceFormats(private val locale: Locale, is24Hour: Boolean) {

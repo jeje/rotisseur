@@ -2,7 +2,7 @@
 
 ## Why
 
-Roadmap stage 3, Android app v1, direct mode. A cook followed in the background must read at a
+Roadmap stage 3, Android app v1, direct mode. A cook monitored in the background must read at a
 glance from the lock screen and the status bar, and call for attention when something has to be
 done: take the dish out, or check a lost probe. The core decides when a cook calls for attention,
 once for every client (`cook-events`); this change decides how the Android app shows and alerts.
@@ -32,7 +32,7 @@ once for every client (`cook-events`); this change decides how the Android app s
   the readable figures of `add-android-direct-mode`.
 
 Builds on `cook-progress`, on `cook-events` of `add-cook-events`, which decides when each alert
-fires, and on `cook-following` of `add-android-background-following`, whose foreground service
+fires, and on `cook-monitoring` of `add-android-background-following`, whose foreground service
 carries the ongoing notification; each is archived before this change starts its code.
 
 ## Out of scope

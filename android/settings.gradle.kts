@@ -1,7 +1,9 @@
 // The Android side of Rotisseur: `core`, a JVM module holding the shared core's Kotlin bindings,
 // built from `../core` and tested on a JDK (docs/decisions/0004-core-bindings.md); `pairing`, the
-// pairing logic without Android, over `core` and tested on a JDK too; `ui`, the app's theme and
-// components, without the core; and `app`, the Android app over them
+// pairing logic without Android, over `core` and tested on a JDK too; `monitoring`, the monitoring of
+// a probe without Android, over `core` and tested on a JDK as well
+// (openspec/changes/archive/2026-12-22-add-android-background-following/design.md); `ui`, the
+// app's theme and components, without the core; and `app`, the Android app over them
 // (openspec/changes/archive/2026-12-21-add-android-direct-mode/design.md).
 
 pluginManagement {
@@ -22,4 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "rotisseur"
 
-include(":app", ":core", ":pairing", ":ui")
+include(":app", ":core", ":monitoring", ":pairing", ":ui")

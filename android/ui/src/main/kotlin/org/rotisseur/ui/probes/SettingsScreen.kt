@@ -1,5 +1,6 @@
-// Settings (docs/UX.md, Your probes): the app's version and the open-source licences it ships,
-// each opening its text. The language follows the phone, so Settings has no choice of it.
+// Settings (docs/UX.md, Your probes): whether monitoring starts on its own, the app's version and
+// the open-source licences it ships, each opening its text. The language follows the phone, so
+// Settings has no choice of it.
 package org.rotisseur.ui.probes
 
 import androidx.compose.foundation.background
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -23,6 +25,7 @@ import org.rotisseur.ui.R
 import org.rotisseur.ui.components.Card
 import org.rotisseur.ui.components.Icon
 import org.rotisseur.ui.components.Label
+import org.rotisseur.ui.components.Switch
 import org.rotisseur.ui.components.Text
 import org.rotisseur.ui.components.TopBar
 import org.rotisseur.ui.icons.ChevronRight
@@ -50,9 +53,14 @@ val THEME_LICENCES: List<OpenSourceLicence> = listOf(
     OpenSourceLicence("Lucide", "ISC License", "licenses/Lucide-LICENSE.txt"),
 )
 
-/** Settings: the app's [version], then each of [licences], which opens its text. */
+/**
+ * Settings: whether to [monitorAutomatically] a probe taken out of its charger, which the whole card
+ * toggles, then the app's [version], then each of [licences], which opens its text.
+ */
 @Composable
 fun SettingsScreen(
+    monitorAutomatically: Boolean,
+    onMonitorAutomatically: (Boolean) -> Unit,
     version: String,
     licences: List<OpenSourceLicence>,
     onLicence: (OpenSourceLicence) -> Unit,
@@ -63,6 +71,22 @@ fun SettingsScreen(
         TopBar(null, onBack = onBack)
         StepBody {
             ScreenTitle(stringResource(R.string.settings_title))
+            Card(
+                Modifier
+                    .clip(RotisseurTheme.shapes.card)
+                    .toggleable(monitorAutomatically, role = Role.Switch, onValueChange = onMonitorAutomatically),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        RowTitle(stringResource(R.string.settings_follow_automatically))
+                        Caption(stringResource(R.string.settings_follow_automatically_text))
+                    }
+                    Switch(monitorAutomatically, onCheckedChange = null)
+                }
+            }
             Card {
                 RowTitle(stringResource(R.string.settings_version))
                 Caption(version, Modifier.padding(top = 2.dp), color = RotisseurTheme.colors.text2)

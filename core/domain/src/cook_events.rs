@@ -79,6 +79,8 @@ struct Cook {
     started_at: Option<Timestamp>,
     target_celsius: Option<f32>,
     time_to_target_seconds: Option<u32>,
+    /// The first core temperature received from the start of cooking on.
+    start_core_celsius: Option<f32>,
     peak_core_celsius: Option<f32>,
 }
 
@@ -90,6 +92,7 @@ impl Cook {
             started_at: None,
             target_celsius: None,
             time_to_target_seconds: None,
+            start_core_celsius: None,
             peak_core_celsius: None,
         }
     }
@@ -124,6 +127,7 @@ impl Cook {
         if let (Some(started_at), Some(core)) = (self.started_at, core)
             && core.received_at >= started_at
         {
+            self.start_core_celsius.get_or_insert(core.celsius);
             self.peak_core_celsius =
                 Some(self.peak_core_celsius.map_or(core.celsius, |peak| peak.max(core.celsius)));
         }
@@ -161,6 +165,9 @@ pub struct CookEvents {
     /// until its new connection brings a reading, and its silence counts from then at the
     /// earliest.
     docked_at: Option<Timestamp>,
+    /// The start core a previous run gave, until the first status: the cook that status reports
+    /// takes it if it has already started cooking.
+    restored_start_core_celsius: Option<f32>,
 }
 
 impl CookEvents {
@@ -169,7 +176,22 @@ impl CookEvents {
     /// again once.
     #[must_use]
     pub const fn new() -> Self {
-        Self { cook: None, done: false, ended: false, lost_since: None, docked_at: None }
+        Self {
+            cook: None,
+            done: false,
+            ended: false,
+            lost_since: None,
+            docked_at: None,
+            restored_start_core_celsius: None,
+        }
+    }
+
+    /// Restores the start core of the cook a previous run followed, as after the app restarts, in
+    /// degrees Celsius: the core it no longer receives. Before any status, the cook the first
+    /// status reports takes it if it has already started cooking, the same cook carried on; a cook
+    /// first reported set, or no cook, leaves it, and a later one never takes it.
+    pub const fn restore_start_core_celsius(&mut self, celsius: f32) {
+        self.restored_start_core_celsius = Some(celsius);
     }
 
     /// Takes the session's snapshot after a frame received at `now`, the time the session was given
@@ -207,6 +229,14 @@ impl CookEvents {
         [found, lost].into_iter().flatten()
     }
 
+    /// Whether a cook is under way, from its target being set until it is idle or ended: once
+    /// ended, a target reached or resting state starts no new one. A client that shows an ended
+    /// cook's summary lets it give way to a cook under way.
+    #[must_use]
+    pub const fn cook_under_way(&self) -> bool {
+        self.cook.is_some()
+    }
+
     /// The time to target of the cook under way, in seconds, once known: the probe's count when
     /// the cook was seen going from cooking to target reached, the last time it did, as its
     /// summary will give it. A client shows it at the target, before the cook ends.
@@ -214,6 +244,17 @@ impl CookEvents {
     pub const fn time_to_target_seconds(&self) -> Option<u32> {
         match &self.cook {
             Some(cook) => cook.time_to_target_seconds,
+            None => None,
+        }
+    }
+
+    /// The core temperature at the start of the cook under way, in degrees Celsius, once known:
+    /// the first core reading received from the start of cooking on. A client draws the cook's
+    /// progress from it to the target.
+    #[must_use]
+    pub const fn start_core_celsius(&self) -> Option<f32> {
+        match &self.cook {
+            Some(cook) => cook.start_core_celsius,
             None => None,
         }
     }
@@ -227,6 +268,7 @@ impl CookEvents {
         now: Timestamp,
     ) -> (Option<CookEvent>, Option<CookEvent>) {
         let state = status.state;
+        let restored = self.restored_start_core_celsius.take();
         let was_done = self.done;
         if let Some(done) = state.target_reached() {
             self.done = done;
@@ -245,7 +287,11 @@ impl CookEvents {
             CookState::Unknown { .. } => self.cook.is_some(),
         };
         if under_way && self.cook.is_none() {
-            self.cook = Some(Cook::new(now));
+            let mut cook = Cook::new(now);
+            if let CookState::Cooking | CookState::TargetReached | CookState::Resting = state {
+                cook.start_core_celsius = restored;
+            }
+            self.cook = Some(cook);
         }
         if let Some(cook) = &mut self.cook {
             cook.follow(status, snapshot, now);
