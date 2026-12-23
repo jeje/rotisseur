@@ -2,10 +2,11 @@
 // in the foreground while a probe is monitored, with a notification that names it, and stops, its
 // notification gone, once monitoring ends; and Monitoring survives the app's process: a service
 // Android killed comes back with its probes, and so do they when the app's process starts or a
-// watched probe's charger appears. `cook-notification` › Promotion refused by the person and
-// Expanded notification, and the `cook-alerts` scenarios: the notifications Android is handed, on
-// Android 12 and on Android 16, where Robolectric promotes nothing. Its links are fakes that hand
-// out the states and alert changes `:monitoring` decides: these tests load no core.
+// watched probe's charger appears. `cook-notification` › Live Update where supported, Live Update
+// marks the core and the target, Notification in the app's accent and Expanded notification, and
+// the `cook-alerts` scenarios: the notifications Android is handed, on Android 12 and on Android
+// 16, where Robolectric promotes nothing unless a test lets Android promote. Its links are fakes
+// that hand out the states and alert changes `:monitoring` decides: these tests load no core.
 package org.rotisseur.cook
 
 import android.Manifest
@@ -14,6 +15,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
+import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
@@ -134,6 +136,7 @@ class MonitorServiceTest {
     private val context = RuntimeEnvironment.getApplication()
     private val links = mutableMapOf<String, FakeProbeLink>()
     private val original = MonitorService.factory
+    private val canPromote = CookNotifications.canPromote
     private val first = MonitoredProbe(madeUpAddress(1), "Thermomix Sensor (1)", "thermomix-sensor")
     private val second = MonitoredProbe(madeUpAddress(2), "Thermomix Sensor (2)", "thermomix-sensor")
 
@@ -154,6 +157,7 @@ class MonitorServiceTest {
     @AfterTest
     fun realLinks() {
         MonitorService.factory = original
+        CookNotifications.canPromote = canPromote
         Monitors.publish(emptyMap())
         Monitors.dockedShown()
     }
@@ -682,21 +686,78 @@ class MonitorServiceTest {
     }
 
     @Test
-    fun `promotion refused - the classic notification shows the cook's values on every version`() {
+    @Config(sdk = [RECENT_SDK])
+    fun `promotion allowed - a Live Update with its progress bar and its chip`() {
+        CookNotifications.canPromote = { true }
         val service = start(first)
         cooking(links.getValue(first.address))
         tick()
 
         val shown = ongoing(service)
+        assertTrue(shown.extras.getBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING), "requests promotion")
         assertEquals("52 °C / 65 °C", shown.words(Notification.EXTRA_TITLE))
         assertTrue(text(shown).startsWith("Ready around "), text(shown))
-        assertEquals(530, shown.extras.getInt(Notification.EXTRA_PROGRESS_MAX), "from 12 °C to 65 °C, in tenths")
-        assertEquals(402, shown.extras.getInt(Notification.EXTRA_PROGRESS))
+        assertNotNull(progressStyle(shown), "the Live Update's progress bar")
+        // A countdown's chip is the chronometer, which Android counts down itself.
+        assertTrue(shown.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(shown.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+    }
+
+    @Test
+    @Config(sdk = [RECENT_SDK])
+    fun `core on its way to the target - the thermometer rides the bar, a point marks the target`() {
+        CookNotifications.canPromote = { true }
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+
+        val style = assertNotNull(progressStyle(ongoing(service)))
+        assertEquals(402, style.progress, "from 12 °C to 52.2 °C, in tenths")
+        assertEquals(R.drawable.ic_live_update_tracker, style.progressTrackerIcon?.resId)
+        val point = style.progressPoints.single()
+        assertEquals(529, point.position, "the target, a tenth of a degree before the end of the bar")
+        assertEquals(0xFF0E7A57.toInt(), point.color, "the theme's target-reached green")
+    }
+
+    @Test
+    @Config(sdk = [RECENT_SDK])
+    fun `promotion refused by the person - the classic notification, its details expanded`() {
+        CookNotifications.canPromote = { false }
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+
+        val shown = ongoing(service)
+        assertFalse(shown.extras.getBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING), "no promotion requested")
+        assertNull(progressStyle(shown), "no Live Update's progress bar")
+        assertClassic(shown)
+    }
+
+    @Test
+    @Config(sdk = [MIN_SDK])
+    fun `before Android 16 - the same classic notification, its details expanded`() {
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+
+        assertClassic(ongoing(service))
+    }
+
+    @Test
+    fun `accent without colorizing - aubergine on the Live Update and on the classic notification`() {
+        // The Live Update on Android 16, the classic notification on Android 12.
+        CookNotifications.canPromote = { Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA }
+        val service = start(first)
+        cooking(links.getValue(first.address))
+        tick()
+
+        val shown = ongoing(service)
         assertEquals(
-            listOf(context.getString(org.rotisseur.ui.R.string.action_stop_following)),
-            shown.actions.map { it.title.toString() },
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA,
+            shown.extras.getBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING),
         )
-        assertTrue(shown.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertEquals(0xFF6B4FD8.toInt(), shown.color, "the theme's aubergine accent")
+        assertFalse(shown.extras.getBoolean(Notification.EXTRA_COLORIZED), "not colorized, which Android would not promote")
     }
 
     @Test
@@ -997,6 +1058,26 @@ class MonitorServiceTest {
     private fun ongoing(service: ServiceController<MonitorService>): Notification =
         shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(FIRST_ONGOING)
             ?: shadowOf(service.get()).lastForegroundNotification
+
+    /** The classic ongoing notification: the cook's values, a classic progress bar, the details expanded. */
+    private fun assertClassic(shown: Notification) {
+        assertEquals("52 °C / 65 °C", shown.words(Notification.EXTRA_TITLE))
+        assertTrue(text(shown).startsWith("Ready around "), text(shown))
+        assertEquals(530, shown.extras.getInt(Notification.EXTRA_PROGRESS_MAX), "from 12 °C to 65 °C, in tenths")
+        assertEquals(402, shown.extras.getInt(Notification.EXTRA_PROGRESS))
+        val details = assertNotNull(shown.words(Notification.EXTRA_BIG_TEXT), "the expanded text")
+        assertTrue("Ambient (probe) 162 °C" in details, details)
+        assertTrue("Elapsed 18 min" in details, details)
+        assertEquals(
+            listOf(context.getString(org.rotisseur.ui.R.string.action_stop_following)),
+            shown.actions.map { it.title.toString() },
+        )
+        assertTrue(shown.flags and Notification.FLAG_ONGOING_EVENT != 0)
+    }
+
+    /** The Live Update's progress bar, as Android reads it back; null for any other style. */
+    private fun progressStyle(notification: Notification): Notification.ProgressStyle? =
+        Notification.Builder.recoverBuilder(context, notification).style as? Notification.ProgressStyle
 
     /** The collapsed notification's line of text. */
     private fun text(notification: Notification): String = notification.words(Notification.EXTRA_TEXT).orEmpty().lines().first()

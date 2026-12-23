@@ -71,6 +71,14 @@ class CookNotificationTest {
     }
 
     @Test
+    fun `point kept inside the bar - the target a tenth of a degree before its end`() {
+        val progress = assertNotNull(replayUntil { (it as? CookNotification.Ongoing)?.takeIf { n -> n.progress != null } }.progress)
+        // Android drops a point at either end of the bar; a tenth before the end is drawn at it.
+        assertEquals(progress.max - 1, progress.targetPoint)
+        assertNull(NotificationProgress(max = 1, current = 0).targetPoint, "a segment too short to hold a point")
+    }
+
+    @Test
     fun `target reached - the segment stays full while the dish rests`() {
         val shown = replayUntil { n ->
             (n as? CookNotification.Ongoing)?.takeIf { it.line is NotificationLine.TargetReached && it.coreCelsius!! < 60 }

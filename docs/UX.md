@@ -389,7 +389,7 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 | Header | App icon, "Rotisseur", the probe's name, the countdown to the end ("12:34"), or the time in other states | Always, drawn by Android |
 | Title | Core against target: "52 °C / 65 °C" | Always |
 | Text | "Ready around 19:42" | Always |
-| Progress | Segment from the starting core to the target, a flag at the end | Always |
+| Progress | Segment from the starting core to the target; on a Live Update, the app's thermometer rides it at the core and a green point marks the target at its end | Always |
 | Details | "Ambient (probe) 162 °C", "Elapsed 18 min" | Expanded only; a Live Update joins them on the text's second line |
 | Action | Stop following | Expanded only |
 
@@ -399,10 +399,11 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 | Approximate (E5) | about 15 min left | environ 15 min restantes | ~15 min |
 | Precise (E1, E3) | Ready around 19:42 | Prêt vers 19:42 | 12:34, Android's countdown |
 
-- **Same content everywhere.** A Live Update on Android 16 and later
-  (`Notification.ProgressStyle`, promotion requested); a classic ongoing notification before
-  Android 16 or when the person refuses promotion (E1, E2). The title is the core against the
-  target, "52 °C / 65 °C".
+- **Same content everywhere.** A Live Update when Android may promote the app's notifications,
+  from Android 16 on (`Notification.ProgressStyle`, promotion requested); a classic ongoing
+  notification, its details shown expanded, before Android 16 or when the person has turned live
+  notifications off for the app (E1, E2). The app asks Android before each post. The title is the
+  core against the target, "52 °C / 65 °C".
 - **Live Update chip.** Android shows a short text next to the icon in the status bar: at most
   7 characters, and Android cuts it at 96 dp. The chip shows the countdown when precise,
   "~N min" when approximate, and the icon alone while estimating or once the target is
@@ -414,8 +415,11 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 - **On a paired watch**, Android bridges E6 to E8; "Got it" on the watch silences E6 on the
   phone, and an alert dismissed on one side is dismissed on the other.
 - **Not allowed in a Live Update:** colorized notifications, custom views, a group summary. The
-  colour of the chip and of the progress segment is Android's to choose, on every skin; the app
-  sets none.
+  notification takes the accent, aubergine, as its colour, in both forms, and is never colorized;
+  how much of it a skin gives the chip and the progress segment is Android's choice.
+- **The Live Update's bar** carries the app's thermometer, white on an aubergine disc, at the
+  core, drawn by Android as it is, and a point in the `ok` green at the target, a tenth of a
+  degree before the end of the bar, since Android drops a point at either end.
 - **Several cooks**: one notification per cook (E9), its probe's name in the header. From
   Android 16 each is its own Live Update with its own chip; Android picks which chip the status
   bar shows.
@@ -454,7 +458,8 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 ## Theme
 
 Two themes following the system setting: **light**, the default mood of a bright kitchen, and
-**dark**. One accent colour, aubergine, for progress, the primary button and the cooking chip.
+**dark**. One accent colour, aubergine, for progress, the primary button, the cooking chip and
+the ongoing notification.
 Green, amber and red are kept for states: target reached, attention, alert.
 
 The light theme takes the mood of a kitchen appliance's interface: white, light warm greys,
