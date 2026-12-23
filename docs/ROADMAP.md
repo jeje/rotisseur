@@ -144,6 +144,11 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - ✅ Ambient hint (`add-ambient-tile-hint`): for the Thermomix Sensor, a line under the ambient
   value says the probe never reports it below the core, so an ambient equal to the core out of
   the charger reads as the probe's rule rather than a fault.
+- ✅ Status frames read whole (a fix): the app asks for a larger ATT MTU before its connection
+  script. At the default MTU of 23 the 31-byte status frame arrived cut to 20 bytes and the driver
+  dropped it, so a phone never had the time left, the elapsed time, the charger-to-probe signal or
+  the out-of-reach mark (`docs/PROTOCOL.md` § 3). Checked on a phone with the probe docked; the
+  values that move only during a cook wait for it ([Pending checks](#pending-checks)).
 - ✅ Release (`add-android-release`): signed sideload APK attached to a GitHub release after each
   merge that changes the app, with the licence texts of the Rust crates the core links (decision
   0003); Settings shows the version, `0.1.0 (N)`, and the crates' licences. Checked on a phone:
@@ -209,7 +214,8 @@ A change is archived only once all its tasks are done ([`WORKFLOW.md`](WORKFLOW.
 The changes below were archived before that rule, with tasks still open. They stay archived, and
 those tasks are gathered here, each with what it waits for: adb with the phone on USB, a gesture
 of the maintainer's on the probe, or a real cook. Once a check passes, its task is ticked in the
-archived `tasks.md` with the evidence, and the check leaves this list.
+archived `tasks.md` with the evidence, and the check leaves this list. A fix that changes no
+spec lists its phone check here too.
 
 - [ ] **Probe taken out of its charger, app closed**:
   [`add-android-background-following`][following] 2.5, monitoring started when a probe is taken
@@ -251,6 +257,12 @@ archived `tasks.md` with the evidence, and the check leaves this list.
   Live Update: the countdown running on the watch between two posts, "Got it" on the watch
   silencing E6 on the phone, an alert dismissed on one side gone from the other. Open: it needs a
   real cook. Waits for: a real cook, with a physical phone and a paired watch.
+- [ ] **Status frames read whole on a phone**: the MTU fix, which has no OpenSpec change. Open:
+  on 2026-12-23, with the probe docked in its open charger, adb read the MTU granted (517 asked,
+  247 given), the subscriptions made after it, and the charger-to-probe bar filled for 30 seconds,
+  a value that only a whole 31-byte status frame carries; the values that move only during a cook
+  were not seen. Waits for: the real cook, read by adb: the state, the target, the time left and
+  elapsed, and the out-of-reach mark when the probe leaves the charger's reach.
 - [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
   monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
   with its free memory measured before and during the cook, then its own configuration flashed
@@ -289,6 +301,10 @@ archived `tasks.md` with the evidence, and the check leaves this list.
 - Before the Mac app: the cook notification's logic, kept in `:monitoring` by stage 3 (what the
   notification says, and when an alert is raised or withdrawn), moves into the Rust core too, so
   that the Mac shares it.
+- Before the Mac app: the request for a larger ATT MTU moves into the connection script, as a
+  `GattOperation::RequestMtu` step before the subscriptions, so that every client asks for it
+  (`docs/PROTOCOL.md` § 3). Until then the Android app asks for it on its own. Needs an OpenSpec
+  change, since the script is part of the driver contract.
 - Menu bar app with a widget, client of the gateway (values only, no decoding).
 - Exit check: a real cook monitored from a Mac out of Bluetooth range.
 

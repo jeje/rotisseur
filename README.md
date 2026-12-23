@@ -32,7 +32,7 @@ not yet followed a whole real cook on a phone: that check closes the Android sta
 | Feature | Status |
 | --- | --- |
 | 🌡️ **Core and ambient temperatures**, and the target you set on the Thermomix | ✅ on screen and in the notification |
-| ⏱️ **Honest time left**: "Estimating…", then "about 15 min", then a countdown and the time it will be ready | ✅ decided in the core, shown on screen and in the notification |
+| ⏱️ **Honest time left**: "Estimating…", then "about 15 min", then a countdown and the time it will be ready | ✅ decided in the core, shown on screen and in the notification · on a phone: not yet, its status frame arrived cut until the app asked for a larger MTU |
 | 📲 **Pairing in a few taps**: a first-run wizard, then Android's dialog. No location permission. Saved probes in a list, nearby or not | ✅ checked on a phone |
 | 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ checked on a phone · a whole cook with the phone locked: not yet |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
