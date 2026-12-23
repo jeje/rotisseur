@@ -35,3 +35,8 @@ repository's licence.
 Illustrations: probe-generic (the same slanted probe, with its signal), probe-thermomix-sensor (its
 upright charger, with the probe slanted beside it). Both draw the probe alike: a filled handle on
 a needle, at the same slant.
+
+`charger.svg` and `probe.svg` are original too, under the same terms: the cook screen's top bar
+puts one before the signal of each link. `charger` is the upright charger of
+probe-thermomix-sensor, centred on the grid; `probe` is the slanted probe both illustrations draw,
+grown to the grid's height, with a wider handle so that it reads at 20 dp.

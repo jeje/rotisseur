@@ -41,6 +41,7 @@ not yet followed a whole real cook on a phone: that check closes the Android sta
 | ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |
+| 📏 **Readable across the kitchen**, on a folded or unfolded phone, and with large text | ✅ folded, checked on a phone · unfolded: not yet |
 | 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one | 🚧 delivered · not verified: two releases, the second over the first |
 | 📜 **Version and licences in Settings**, the Rust crates' included | ✅ |
 

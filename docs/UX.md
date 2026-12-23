@@ -224,14 +224,14 @@ The cook screen, top to bottom, as C5 shows it:
 
 | Zone | Content in C5 | Type and colour |
 | --- | --- | --- |
-| Top bar | Back, the probe's name, signal icon | Top bar, `text` |
+| Top bar | Back, the probe's name, and on the right the signal of both links: the charger's icon with its bars, then the probe's with its bars | Top bar, `text`; the charger and the probe in `text2`, the bars in `text`, 20 dp |
 | State chip | A dot and "Cooking" | Caption, `text2` on `surface`; the dot in `accent` |
 | Readout | The core, "52 °C", and on the right the TARGET label over "65 °C" | Readout; Label and Title |
 | Progress | A bar from the starting core to the target, "6 °C" and "Target 65 °C" under it | `accent` on a `tile` track; Caption, `muted` |
 | Remaining card | REMAINING, "12:34", "Ready around 19:42" | Label; Countdown; Body, `text2` |
 | Wide tile | AMBIENT (PROBE) and "162 °C" on one line | Label; Display |
-| Two tiles | ELAPSED "18 min"; SIGNAL with two rows, "Good" over "Phone" and "Fair" over "Probe" | Label; Tile value |
-| Text button | Stop following | Body, `text2` |
+| Wide tile | ELAPSED and "18 min" on one line | Label; Display |
+| Text button | Stop following, pinned at the bottom | Body, `text2` |
 
 Cards and tiles sit on `surface`. In C6 the chip, the readout and the bar turn `ok`; in D1, D5
 and D6 the values turn `muted`.
@@ -239,14 +239,19 @@ and D6 the values turn `muted`.
 - **Tiles follow capabilities.** A tile shows only a value the probe's driver declares
   (`probe-model`): the Thermomix Sensor declares core, ambient, target, remaining time, elapsed
   time and signal, so it has no battery tile.
-- **Signal** shows two links on the thresholds of A3, Good from -70 dBm, Fair from -85 dBm, Weak
-  below, which the core holds: Phone, the strength at which the phone hears the charger, read
-  every 5 seconds; and Probe, the strength at which the charger hears the probe, which the probe
-  reports in its frames. The top bar's icon shows the weaker of the two. A link without a
-  connection, or with a strength that could not be read, says None.
+- **Signal** sits in the top bar, as two links on the thresholds of A3, Good from -70 dBm, Fair
+  from -85 dBm, Weak below, which the core holds. The charger's icon, the upright charger of the
+  Thermomix Sensor's illustration, comes with the strength at which the phone hears the charger,
+  read every 5 seconds; the probe's icon, the slanted probe that every probe illustration draws,
+  with the strength at which the charger hears the probe, which the charger reports in its frames.
+  A link without a connection, or with a strength that could not be read, shows no bars, only
+  their base.
+  TalkBack reads both links in one sentence, with their level's word.
 - **Progress** runs from the core at the start of cooking to the target, the same segment as the
   notification's.
 - **Stop following** ends following and removes the notification, without forgetting the probe.
+  It is pinned at the bottom of the screen, above the navigation bar, and the values scroll
+  above it, so it is in view on any screen and at any font size.
 
 ### Cook states
 
@@ -309,8 +314,7 @@ the link's state.
 
 | Text | English | French |
 | --- | --- | --- |
-| Labels | Core / Target / Ambient (probe) / Elapsed / Remaining / Signal | Cœur / Cible / Ambiante (sonde) / Écoulé / Restant / Signal |
-| Signal rows | Phone / Probe | Téléphone / Sonde |
+| Labels | Core / Target / Ambient (probe) / Elapsed / Remaining | Cœur / Cible / Ambiante (sonde) / Écoulé / Restant |
 | Chips | No cook / Target set / Cooking / Target reached / Cook ended | Pas de cuisson / Cible réglée / Cuisson / Cible atteinte / Cuisson terminée |
 | C1 | No cook under way | Aucune cuisson en cours |
 | C1, Thermomix Sensor hint | Set a target on your Thermomix. Rotisseur follows the cook from there. | Réglez une cible sur votre Thermomix : Rotisseur suit la cuisson à partir de là. |
@@ -321,6 +325,7 @@ the link's state.
 | C6 | Take the dish out / Reached in 27 min. / Got it | Sortez le plat / Atteinte en 27 min. / C'est noté |
 | C7 | Time to target / Peak core / Put the probe back in its charger. / Done | Jusqu'à la cible / Cœur max / Remettez la sonde dans son chargeur. / Terminé |
 | Signal | Good / Fair / Weak / None | Bon / Moyen / Faible / Aucun |
+| Signal, read by TalkBack | Signal from the phone to the charger: Good. From the charger to the probe: Fair. | Signal du téléphone au chargeur : Bon. Du chargeur à la sonde : Moyen. |
 | Button | Stop following | Arrêter le suivi |
 
 - **C6** stays "done" through resting and the states that follow, until the cook is idle
@@ -360,7 +365,7 @@ concern; full screens are kept for states that block everything.
 | D11 | Following ended after 30 min with nothing to follow | Row: Following stopped: no cook for 30 min, or no signal for 30 min when the probe was unheard, until the probe is followed again or forgotten. Snackbar, once, with the same words. | Ligne : Suivi arrêté : aucune cuisson depuis 30 min, ou aucun signal depuis 30 min quand la sonde n'était plus entendue, jusqu'à ce que la sonde soit de nouveau suivie ou oubliée. Message, une fois, avec les mêmes mots. | Open the probe to follow it again |
 
 - **D1** on the cook screen takes the place of D5, D6 and D8 and dims the values as they do;
-  both signal rows say None.
+  both links show no bars.
   Once Bluetooth is back on, following reconnects on its own (`cook-monitoring` › Automatic
   reconnection), and the screen shows the link's state again.
 - **D5 and D6** keep the last values on screen, dimmed to the muted colour, with the age of the
@@ -513,16 +518,16 @@ D5 and D6, and the time of "Ready around 19:42".
 
 | Role | Size (sp) / weight | Figures | Use |
 | --- | --- | --- | --- |
-| Readout | 112 / 400 | Tabular | Core temperature |
-| Countdown | 46 / 600 | Tabular | Remaining time; 34 when it is a word ("Estimating…", "about 15 min") |
-| Display | 30 / 600 | Tabular | Screen titles ("Your probes"), the wide tile's value |
-| Top bar | 18 / 600 | Proportional | The probe's name in the cook screen's top bar |
-| Title | 26 / 600 | Tabular | Wizard and state titles; the target next to the readout |
-| Sheet title | 22 / 600 | Proportional | Bottom sheets, target-reached card |
-| Tile value | 24 / 600 | Tabular | Tile values |
-| Body | 16 / 400 | Proportional | Sentences |
-| Caption | 13.5 / 400 | Proportional | Secondary lines, chips |
-| Label | 11.5 / 600, capitals, tracking +0.09 em | Proportional | Tile and card labels |
+| Readout | 88 / 400 | Tabular | Core temperature |
+| Countdown | 36 / 600 | Tabular | Remaining time; 28 when it is a word ("Estimating…", "about 15 min") |
+| Display | 24 / 600 | Tabular | Screen titles ("Your probes"), the wide tile's value |
+| Top bar | 16 / 600 | Proportional | The probe's name in the cook screen's top bar |
+| Title | 22 / 600 | Tabular | Wizard and state titles; the target next to the readout |
+| Sheet title | 20 / 600 | Proportional | Bottom sheets, target-reached card |
+| Tile value | 20 / 600 | Tabular | Tile values |
+| Body | 15 / 400 | Proportional | Sentences |
+| Caption | 13 / 400 | Proportional | Secondary lines, chips |
+| Label | 11 / 600, capitals, tracking +0.09 em | Proportional | Tile and card labels |
 
 ### Shape, space and icons
 
@@ -537,9 +542,11 @@ D5 and D6, and the time of "Ready around 19:42".
 - Things to check in a banner are a bulleted list, so a wrapped line does not read as a new
   item.
 - Content is at most 600 dp wide, centred, so an unfolded phone or a tablet does not stretch
-  cards and lines across the screen. Screens are checked at 360 dp, the narrowest common phone
-  and about a folded phone's outer screen; at 411 dp; and at about 700 dp, an unfolded phone.
-  Comfort on one phone never sets a size for all.
+  cards and lines across the screen. Screens are checked at 360 dp, the narrowest common phone;
+  at 369 × 905 dp, a folded phone's outer screen; at 411 dp; and at 707 × 823 dp, an unfolded
+  phone, about as tall as wide. Folded, a probe's name holds on one line; unfolded, the cook
+  screen's tiles show whole with a countdown; everywhere, "Stop following" shows without
+  scrolling (`readable-screens`). Comfort on one phone never sets a size for all.
 - Icons from [Lucide](https://github.com/lucide-icons/lucide) (ISC licence), 1.8 stroke.
 - Sora and Lucide enter the repository with the Compose theme, each with its licence
   and an entry in `NOTICE`.

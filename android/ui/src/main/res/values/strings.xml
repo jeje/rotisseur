@@ -28,14 +28,13 @@
     <string name="signal_fair">Fair</string>
     <string name="signal_weak">Weak</string>
     <string name="signal_none">None</string>
-    <!-- Under a level: the link it measures, the phone to the charger, the charger to the probe. -->
-    <string name="signal_phone">Phone</string>
-    <string name="signal_probe">Probe</string>
 
     <!-- Read aloud for icons. -->
     <string name="cd_back">Back</string>
     <string name="cd_more">More options</string>
     <string name="cd_signal">Signal: %1$s</string>
+    <!-- The cook screen's top bar: the signal of each link, %1$s and %2$s are levels. -->
+    <string name="cd_signal_links">Signal from the phone to the charger: %1$s. From the charger to the probe: %2$s.</string>
 
     <!-- The cook screen. -->
     <string name="remaining_ready_around">Ready around %1$s</string>

@@ -8,6 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.rotisseur.ui.cook.CookScreen
 import org.rotisseur.ui.sheets.ComponentSheet
 import org.rotisseur.ui.sheets.CookSheet
 import org.rotisseur.ui.theme.RotisseurTheme
@@ -31,4 +32,25 @@ class LargeTextScreenshotTest {
 
     @Test
     fun components() = captureRoboImage("components-large-text.png") { RotisseurTheme { ComponentSheet() } }
+
+    /**
+     * The cook screen itself, with the notifications banner (D3), on a phone's height: the values
+     * scroll, and "Stop following" stays pinned at the bottom.
+     */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun cookScreen() = captureRoboImage("following-d3-large-text.png") {
+        RotisseurTheme {
+            CookScreen(
+                COOK_UNDER_WAY,
+                onBack = {},
+                onGotIt = {},
+                onDone = {},
+                onStop = {},
+                onRetry = {},
+                onTurnOnBluetooth = {},
+                notificationsOff = true,
+            )
+        }
+    }
 }

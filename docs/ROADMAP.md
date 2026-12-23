@@ -137,6 +137,10 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
   "oven". Details in `docs/UX.md`.
+- ✅ A type scale that holds on a foldable phone (`reduce-android-type-scale`): "Stop following"
+  pinned at the bottom of the cook screen, and the signal of both links, phone to charger and
+  charger to probe, in its top bar; folded, a probe's name on one line; unfolded, the cook screen's
+  tiles whole during a countdown. The system's font size is still followed, up to 200 %.
 - 🚧 Release (`add-android-release`): signed sideload APK attached to a GitHub release after each
   merge that changes the app, with the licence texts of the Rust crates the core links (decision
   0003); Settings shows the version, `0.1.0 (N)`, and the crates' licences. Delivered, not yet

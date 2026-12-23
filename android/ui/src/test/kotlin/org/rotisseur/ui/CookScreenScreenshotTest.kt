@@ -28,7 +28,7 @@ private const val PHONE = "w411dp-h891dp-xhdpi"
 private fun madeUpAddress(n: Int): String = "00:00:5E:00:53:%02X".format(n)
 
 /** A cook under way, heard, its values those of docs/UX.md's examples. */
-private val COOKING = CookScreenState(
+internal val COOK_UNDER_WAY = CookScreenState(
     probeName = "Thermomix Sensor",
     driverKey = "thermomix-sensor",
     stage = CookScreenStage.Countdown(remainingSeconds = 8 * 60 + 25, readyAround = "19:42"),
@@ -105,39 +105,14 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
 
     @Test
     fun notificationsOff() = capture("following-d3") {
-        CookScreen(COOKING, onBack = {}, onGotIt = {}, onDone = {}, onStop = {}, onRetry = {}, onTurnOnBluetooth = {}, notificationsOff = true)
+        CookScreen(COOK_UNDER_WAY, onBack = {}, onGotIt = {}, onDone = {}, onStop = {}, onRetry = {}, onTurnOnBluetooth = {}, notificationsOff = true)
     }
 
     @Test
-    fun list() = capture("following-b3") {
-        ProbesScreen(
-            listOf(
-                ProbeListRow(
-                    madeUpAddress(1),
-                    "Thermomix Sensor (1)",
-                    "thermomix-sensor",
-                    ProbePresence.Nearby,
-                    RowCook(CookScreenStage.Countdown(8 * 60 + 25, "19:42"), coreCelsius = 52),
-                ),
-                ProbeListRow(
-                    madeUpAddress(2),
-                    "Thermomix Sensor (2)",
-                    "thermomix-sensor",
-                    ProbePresence.Nearby,
-                    RowCook(CookScreenStage.About(25), coreCelsius = 31),
-                ),
-                ProbeListRow(madeUpAddress(3), "Thermomix Sensor (3)", "thermomix-sensor", ProbePresence.InCharger),
-            ),
-            onPair = {},
-            onOpen = {},
-            onForget = {},
-            onSettings = {},
-            message = ProbesNotice.MonitoringEnded,
-        )
-    }
+    fun list() = capture("following-b3") { MonitoringList() }
 
     private fun cook(name: String, state: CookScreenState.() -> CookScreenState) = capture(name) {
-        CookScreen(COOKING.state(), onBack = {}, onGotIt = {}, onDone = {}, onStop = {}, onRetry = {}, onTurnOnBluetooth = {})
+        CookScreen(COOK_UNDER_WAY.state(), onBack = {}, onGotIt = {}, onDone = {}, onStop = {}, onRetry = {}, onTurnOnBluetooth = {})
     }
 
     private fun capture(name: String, content: @Composable () -> Unit) =
@@ -151,3 +126,31 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
         }
     }
 }
+
+/** The list while two of three probes are monitored (docs/UX.md B3). */
+@Composable
+internal fun MonitoringList() =
+    ProbesScreen(
+        listOf(
+            ProbeListRow(
+                madeUpAddress(1),
+                "Thermomix Sensor (1)",
+                "thermomix-sensor",
+                ProbePresence.Nearby,
+                RowCook(CookScreenStage.Countdown(8 * 60 + 25, "19:42"), coreCelsius = 52),
+            ),
+            ProbeListRow(
+                madeUpAddress(2),
+                "Thermomix Sensor (2)",
+                "thermomix-sensor",
+                ProbePresence.Nearby,
+                RowCook(CookScreenStage.About(25), coreCelsius = 31),
+            ),
+            ProbeListRow(madeUpAddress(3), "Thermomix Sensor (3)", "thermomix-sensor", ProbePresence.InCharger),
+        ),
+        onPair = {},
+        onOpen = {},
+        onForget = {},
+        onSettings = {},
+        message = ProbesNotice.MonitoringEnded,
+    )
