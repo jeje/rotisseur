@@ -17,12 +17,11 @@
     <string name="signal_fair">Moyen</string>
     <string name="signal_weak">Faible</string>
     <string name="signal_none">Aucun</string>
-    <string name="signal_phone">Téléphone</string>
-    <string name="signal_probe">Sonde</string>
 
     <string name="cd_back">Retour</string>
     <string name="cd_more">Plus d\'options</string>
     <string name="cd_signal">Signal : %1$s</string>
+    <string name="cd_signal_links">Signal du téléphone au chargeur : %1$s. Du chargeur à la sonde : %2$s.</string>
 
     <string name="remaining_ready_around">Prêt vers %1$s</string>
     <string name="progress_target">Cible %1$s</string>

@@ -5,6 +5,7 @@ package org.rotisseur.ui.cook
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import org.rotisseur.ui.R
 import org.rotisseur.ui.components.Banner
@@ -27,16 +31,17 @@ import org.rotisseur.ui.components.StateTone
 import org.rotisseur.ui.components.TemperatureReadout
 import org.rotisseur.ui.components.Text
 import org.rotisseur.ui.components.TextButton
-import org.rotisseur.ui.components.TileValue
 import org.rotisseur.ui.components.TopBar
 import org.rotisseur.ui.components.ValueTile
 import org.rotisseur.ui.components.ValueTone
-import org.rotisseur.ui.components.ValuesTile
 import org.rotisseur.ui.components.WideTile
+import org.rotisseur.ui.components.color
 import org.rotisseur.ui.icons.Bell
 import org.rotisseur.ui.icons.BluetoothOff
 import org.rotisseur.ui.icons.BluetoothSearching
+import org.rotisseur.ui.icons.Charger
 import org.rotisseur.ui.icons.LinkOff
+import org.rotisseur.ui.icons.Probe
 import org.rotisseur.ui.icons.RotateCw
 import org.rotisseur.ui.icons.RotisseurIcons
 import org.rotisseur.ui.icons.SignalHigh
@@ -119,9 +124,10 @@ data class CookScreenState(
 
 /**
  * C, the cook screen: the link's banner when the probe is not heard, the chip, the core and the
- * target, the progress, the remaining time or what replaces it, the ambient, elapsed and signal
- * tiles, and "Stop following". The top bar's signal is the weaker of the two links. [onAboutGateway]
- * is null while no page explains the gateway, and D8 then offers only "Try again".
+ * target, the progress, the remaining time or what replaces it, the ambient and elapsed tiles,
+ * which scroll, and "Stop following", pinned at the bottom. The top bar shows the signal of both
+ * links. [onAboutGateway] is null while no page explains the gateway, and D8 then offers only
+ * "Try again".
  * [onTurnOnBluetooth] is D1's "Turn on". D3 sits on top while [notificationsOff]: "Turn on" calls
  * [onTurnOnNotifications].
  */
@@ -140,25 +146,15 @@ fun CookScreen(
     onTurnOnNotifications: () -> Unit = {},
 ) {
     val heard = state.link == CookScreenLink.Heard
-    val weakest = listOfNotNull(state.phoneSignal, state.probeSignal).minOrNull()
     WizardScaffold(modifier) {
         TopBar(state.probeName, onBack = onBack) {
-            Icon(
-                signalIcon(weakest),
-                stringResource(R.string.cd_signal, signalText(weakest)),
-                Modifier.padding(horizontal = 12.dp),
-            )
+            SignalLinks(state, heard, Modifier.padding(horizontal = 12.dp))
         }
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(
-                    start = RotisseurDimensions.margin,
-                    top = 8.dp,
-                    end = RotisseurDimensions.margin,
-                    bottom = RotisseurDimensions.margin,
-                ),
+                .padding(start = RotisseurDimensions.margin, top = 8.dp, end = RotisseurDimensions.margin, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (notificationsOff) {
@@ -188,13 +184,20 @@ fun CookScreen(
                     tone = if (heard) ValueTone.Normal else ValueTone.Dimmed,
                 )
             }
-            Tiles(state, heard)
-            TextButton(
-                stringResource(R.string.action_stop_following),
-                onClick = onStop,
-                Modifier.align(Alignment.CenterHorizontally),
-            )
+            state.elapsedMinutes?.let {
+                WideTile(
+                    stringResource(R.string.label_elapsed),
+                    durationText(it),
+                    tone = if (heard) ValueTone.Normal else ValueTone.Dimmed,
+                )
+            }
         }
+        // Pinned under the values, out of their scroll, so that it is in view on every screen.
+        TextButton(
+            stringResource(R.string.action_stop_following),
+            onClick = onStop,
+            Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
+        )
     }
 }
 
@@ -389,22 +392,34 @@ private fun Ended(stage: CookScreenStage.Ended, onDone: () -> Unit) {
     }
 }
 
-/** The elapsed and signal tiles: the signal of each link, the phone's to the charger, then the probe's. */
+/**
+ * The signal of each link, in the top bar: the charger's icon with how well the phone hears it,
+ * then the probe's with how well the charger hears it; TalkBack reads both links in one sentence.
+ */
 @Composable
-private fun Tiles(state: CookScreenState, heard: Boolean) {
+private fun SignalLinks(state: CookScreenState, heard: Boolean, modifier: Modifier = Modifier) {
+    val colors = RotisseurTheme.colors
     val tone = if (heard) ValueTone.Normal else ValueTone.Dimmed
-    SideBySide {
-        state.elapsedMinutes?.let {
-            ValueTile(stringResource(R.string.label_elapsed), durationText(it), tone = tone)
+    val description = stringResource(
+        R.string.cd_signal_links,
+        signalText(state.phoneSignal),
+        signalText(state.probeSignal),
+    )
+
+    @Composable
+    fun Link(device: ImageVector, level: SignalLevel?) {
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(device, null, tint = tone.color(colors.text2), size = 20.dp)
+            Icon(signalIcon(level), null, tint = tone.color(colors.text), size = 20.dp)
         }
-        ValuesTile(
-            stringResource(R.string.label_signal),
-            listOf(
-                TileValue(signalText(state.phoneSignal), stringResource(R.string.signal_phone), signalIcon(state.phoneSignal)),
-                TileValue(signalText(state.probeSignal), stringResource(R.string.signal_probe), signalIcon(state.probeSignal)),
-            ),
-            tone = tone,
-        )
+    }
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Link(RotisseurIcons.Charger, state.phoneSignal)
+        Link(RotisseurIcons.Probe, state.probeSignal)
     }
 }
 
