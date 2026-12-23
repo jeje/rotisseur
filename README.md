@@ -37,7 +37,7 @@ not yet followed a whole real cook on a phone: that check closes the Android sta
 | 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ checked on a phone · a whole cook with the phone locked: not yet |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
 | 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as six entities | ✅ built and tested · 🚧 real cook |
-| 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later | ✅ ongoing notification checked on a phone · Live Update: promoted on a phone, its bar during a cook not yet |
+| 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later: the core on its way to the target, and when the cook will be ready | ✅ ongoing notification checked on a phone · Live Update: promoted on a phone, its text checked on a phone without a cook, its bar and text during a cook not yet |
 | ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |

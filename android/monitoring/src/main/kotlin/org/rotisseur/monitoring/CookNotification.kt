@@ -4,7 +4,6 @@
 // language, and hands them to Android.
 package org.rotisseur.monitoring
 
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import uniffi.rotisseur_uniffi.CookEvent
 
@@ -12,7 +11,8 @@ import uniffi.rotisseur_uniffi.CookEvent
 sealed interface CookNotification {
     /**
      * E1 to E5: the core against the target as the title, a [line] of text, the [progress] from
-     * the starting core to the target, the Live Update [chip], and the expanded details.
+     * the starting core to the target, the Live Update [chip], and the details that the classic
+     * notification shows expanded.
      */
     data class Ongoing(
         val coreCelsius: Int?,
@@ -50,10 +50,11 @@ sealed interface NotificationLine {
     data class About(val minutes: Int) : NotificationLine
 
     /**
-     * E3: "Ready around 19:42", and the countdown to [endsAtMillis], on the monotonic clock, which
-     * Android's chronometer counts itself (D-73): no text rewritten every second.
+     * E3: "14 min left · ready around 15:38": the [minutesLeft], rounded up, and the end they give
+     * from now, [endsAtMillis] on the monotonic clock, so that the time shown is always the clock
+     * plus the minutes shown. Posted again as either changes, without a chronometer.
      */
-    data class Countdown(val endsAtMillis: Long) : NotificationLine
+    data class Countdown(val minutesLeft: Int, val endsAtMillis: Long) : NotificationLine
 
     /** The target reached (C6), in [minutesToTarget] when the core has a time to target. */
     data class TargetReached(val minutesToTarget: Int?) : NotificationLine
@@ -82,13 +83,6 @@ data class NotificationProgress(val max: Int, val current: Int) {
 /** The Live Update chip's longest text: Android shows 7 characters, docs/UX.md. */
 const val CHIP_LENGTH = 7
 
-/**
- * How far a countdown's end may move before its notification is posted again: Android counts the
- * countdown down itself, and the core's end moves by under a second from one tick to the next as
- * the estimate settles.
- */
-const val END_TOLERANCE_MILLIS = 5_000L
-
 /** The notification of this state. */
 fun MonitorState.notification(): CookNotification {
     val stage = stage
@@ -101,13 +95,14 @@ fun MonitorState.notification(): CookNotification {
             peakCoreCelsius = summary.peakCoreCelsius?.roundToInt(),
         )
     }
+    val line = line(stage, link)
     return CookNotification.Ongoing(
         coreCelsius = values.coreCelsius?.roundToInt(),
         targetCelsius = values.targetCelsius?.roundToInt(),
-        line = line(stage, link),
+        line = line,
         // Once reached, the segment stays full while the core cools in the resting dish.
         progress = progress(values)?.let { if (stage is CookStage.TargetReached) it.copy(current = it.max) else it },
-        chip = chip(stage),
+        chip = chip(line),
         ambientCelsius = values.ambientCelsius?.roundToInt(),
         elapsedMinutes = values.elapsedSeconds?.let { (it / 60).toInt() },
     )
@@ -115,15 +110,19 @@ fun MonitorState.notification(): CookNotification {
 
 /**
  * Whether this notification says what [shown], the one last posted, says: the same values, and a
- * countdown ending within [END_TOLERANCE_MILLIS] of it. Only a notification that says something
- * else is worth posting again.
+ * countdown with the same minutes left, ending in the same minute of the phone's clock, which
+ * [minuteOf] gives for a time on the monotonic clock. Only a notification that says something else
+ * is worth posting again: a countdown's at most twice a minute, as its minutes left change and as
+ * the clock turns.
  */
-fun CookNotification.sameAs(shown: CookNotification?): Boolean {
+fun CookNotification.sameAs(shown: CookNotification?, minuteOf: (Long) -> Long): Boolean {
     if (this !is CookNotification.Ongoing || shown !is CookNotification.Ongoing) return this == shown
     val line = line
     val shownLine = shown.line
     if (line !is NotificationLine.Countdown || shownLine !is NotificationLine.Countdown) return this == shown
-    return abs(line.endsAtMillis - shownLine.endsAtMillis) < END_TOLERANCE_MILLIS && copy(line = shownLine) == shown
+    return line.minutesLeft == shownLine.minutesLeft &&
+        minuteOf(line.endsAtMillis) == minuteOf(shownLine.endsAtMillis) &&
+        copy(line = shownLine) == shown
 }
 
 /** What the alert notifications do on the core's cook events (E6, E7). */
@@ -156,18 +155,31 @@ fun alertChanges(events: List<CookEvent>, targetCelsius: Float?): List<AlertChan
 }
 
 /**
- * The chip of an approximate time, "~15 min" or "~2 h" from 100 minutes on, a no-break space
- * before the unit; null for the icon alone, and for a countdown, which Android's chronometer shows
- * in the chip itself (D-73).
+ * The chip of a [line], a no-break space before each unit: the minutes left of a countdown,
+ * "14 min" then "1 h 05", the text's duration without its last unit; an approximate time,
+ * "~15 min" or "~2 h" from 100 minutes on; null for the icon alone, as while the probe is unheard.
  */
-fun chip(stage: CookStage): String? = when (stage) {
-    is CookStage.About ->
-        if (stage.minutes < 100) "~${stage.minutes} min" else "~${(stage.minutes + 30) / 60} h"
+fun chip(line: NotificationLine): String? = when (line) {
+    is NotificationLine.Countdown -> line.minutesLeft.let { minutes ->
+        if (minutes < 60) {
+            "$minutes\u00a0min"
+        } else {
+            "${minutes / 60}\u00a0h\u00a0${(minutes % 60).toString().padStart(2, '0')}"
+        }
+    }
+    is NotificationLine.About ->
+        if (line.minutes < 100) "~${line.minutes}\u00a0min" else "~${(line.minutes + 30) / 60}\u00a0h"
     else -> null
 }
 
 /** Seconds to the nearest minute, as docs/UX.md shows a duration: 1594 s give 27 min. */
 fun nearestMinute(seconds: Long): Int = ((seconds + 30) / 60).toInt()
+
+/**
+ * The minutes left of a countdown, rounded up and one at the least, so the dish is never announced
+ * before it is ready: 12 min 34 s give 13 min, the last 40 s 1 min.
+ */
+fun minutesLeft(remainingSeconds: Long): Int = ((remainingSeconds + 59) / 60).toInt().coerceAtLeast(1)
 
 private fun line(stage: CookStage, link: LinkView): NotificationLine = when {
     link is LinkView.Lost -> NotificationLine.ProbeLost
@@ -177,10 +189,22 @@ private fun line(stage: CookStage, link: LinkView): NotificationLine = when {
         CookStage.NotStarted -> NotificationLine.NotStarted
         is CookStage.Estimating -> NotificationLine.Estimating(stage.elapsedSeconds?.let { (it / 60).toInt() })
         is CookStage.About -> NotificationLine.About(stage.minutes)
-        is CookStage.Countdown -> NotificationLine.Countdown(stage.endsAtMillis)
+        is CookStage.Countdown -> countdown(stage)
         is CookStage.TargetReached -> NotificationLine.TargetReached(stage.timeToTargetSeconds?.let(::nearestMinute))
         is CookStage.Ended -> error("an ended cook has its own notification")
     }
+}
+
+/**
+ * A countdown's line: its minutes left, rounded up, and the end they give from now, the core's end
+ * plus the seconds the rounding added. The clock plus the minutes shown then always give the time
+ * shown: at 15:24:10 with 12 min 10 s left, 13 min and 15:37, where the core ends at 15:36:20.
+ */
+private fun countdown(stage: CookStage.Countdown): NotificationLine.Countdown {
+    val minutes = minutesLeft(stage.remainingSeconds)
+    // The core ends its remaining seconds from now, to the millisecond.
+    val now = stage.endsAtMillis - stage.remainingSeconds * 1000
+    return NotificationLine.Countdown(minutes, now + minutes * 60_000L)
 }
 
 private fun progress(values: CookValues): NotificationProgress? {

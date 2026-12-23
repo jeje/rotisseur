@@ -77,16 +77,17 @@
     <!-- Notifications and alerts (E1 to E9), docs/UX.md; the channels as Android's settings list them. -->
     <string name="channel_cook_in_progress">Cook in progress</string>
     <string name="channel_cook_alerts">Cook alerts</string>
-    <!-- The ongoing notification's title, the core against the target: "52 °C / 65 °C". -->
-    <string name="notification_title" translatable="false">%1$s / %2$s</string>
+    <!-- The ongoing notification's title, the core towards the target: "44 °C → 65 °C". -->
+    <string name="notification_title" translatable="false">%1$s → %2$s</string>
     <!-- Parts of a notification's text, joined: "Estimating · cooking for 3 min". -->
     <string name="notification_joined" translatable="false">%1$s · %2$s</string>
     <!-- An expanded detail, a label and its value: "Ambient (probe) 162 °C". -->
     <string name="notification_detail" translatable="false">%1$s %2$s</string>
     <!-- The argument is a duration, duration_minutes or duration_hours_minutes. -->
     <string name="notification_estimating">Estimating · cooking for %1$s</string>
-    <string name="notification_about">about %1$s left</string>
-    <!-- The arguments are a countdown, "12:34", and a time in the phone's format. -->
+    <string name="notification_about">About %1$s left</string>
+    <!-- The arguments are a duration, as above, and a time in the phone's format: "14 min left · ready around 15:38". -->
+    <string name="notification_minutes_left">%1$s left · ready around %2$s</string>
     <!-- E7: shorter than D6, as the notification opens the cook screen. -->
     <string name="alert_probe_lost_text">No signal from the probe. Bring the phone closer to the charger.</string>
     <!-- E8, the arguments are temperatures and a duration: "65 °C reached in 27 min · peak core 70 °C". -->

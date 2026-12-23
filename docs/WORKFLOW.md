@@ -23,15 +23,18 @@ with scenarios), an optional design and a task list.
    clock.
 4. **Archive**: only once every task of the change is done, as the last commit of the pull
    request that does its last task: `openspec archive <name>` moves the deltas into
-   `openspec/specs/`. A change with a task still open, such as a check on a physical phone or a
-   real cook, is not archived: it stays in `openspec/changes/` after its pull request merges,
-   each open task saying why, and its deltas wait there for that last pull request.
+   `openspec/specs/`. A change with a task still open, such as a check by adb on a physical
+   phone, is not archived: it stays in `openspec/changes/` after its pull request merges, each
+   open task saying why, and its deltas wait there for that last pull request. A field check,
+   such as a real cook or a gesture on the probe months later, is never a task: it goes straight
+   to the [Pending checks](ROADMAP.md#pending-checks), with a link to its change, and does not
+   hold back the archive.
 5. **Roadmap and README**: the pull request that ships a feature ticks its item in
    `docs/ROADMAP.md` and, when it ships or changes a feature of the README's status table,
    updates that row.
 
-Changes archived before this rule with tasks still open stay archived; those tasks are listed in
-[Pending checks](ROADMAP.md#pending-checks).
+Changes archived with tasks still open before these rules stay archived; those tasks are listed
+in the [Pending checks](ROADMAP.md#pending-checks) too.
 
 `openspec validate --all --strict` runs in `just check`. The device protocol stays in
 `docs/PROTOCOL.md`: specs refer to it, they never restate it.

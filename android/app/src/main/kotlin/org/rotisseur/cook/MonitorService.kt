@@ -52,6 +52,9 @@ class MonitorService : Service() {
 
     /** The ongoing notification last posted, by probe: Android is told only of a change. */
     private val posted = mutableMapOf<String, MonitorState?>()
+
+    /** Whether that notification names its probe, by probe: only while several cooks are followed. */
+    private val named = mutableMapOf<String, Boolean>()
     private lateinit var notifications: CookNotifications
     private val kept = mutableMapOf<String, KeptProbe>()
     private val file by lazy { MonitoredProbesFile(this) }
@@ -207,7 +210,9 @@ class MonitorService : Service() {
             return
         }
         val id = nextNotification++
-        val shown = notifications.ongoing(probe, null)
+        // Named when another probe is monitored already; that one's is named on the next tick.
+        val several = links.isNotEmpty()
+        val shown = notifications.ongoing(probe, null, several)
         if (links.isEmpty()) {
             try {
                 ServiceCompat.startForeground(this, id, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
@@ -229,6 +234,7 @@ class MonitorService : Service() {
         notifications.cancel(probe.address, ProbeNotice.PROBE_LOST)
         notified[probe.address] = id
         posted[probe.address] = null
+        named[probe.address] = several
         keep(kept)
         links[probe.address] = link
         link.start()
@@ -289,16 +295,22 @@ class MonitorService : Service() {
     }
 
     /**
-     * Posts the ongoing notification of [probe] when what it says changed: a countdown's end moving
-     * by a few seconds does not, since Android counts it down itself.
+     * Posts the ongoing notification of [probe] when what it says changed: a countdown's minutes
+     * left, or the minute of the phone's clock it ends in, so at most twice a minute. So does its
+     * probe's name once the count of cooks crosses one.
      */
     private fun show(probe: MonitoredProbe, state: MonitorState) {
         val id = notified[probe.address] ?: return
         val content = state.notification()
+        val several = links.size > 1
         // Not shown without the permission: the next tick shows it once the person allows it.
-        if (!notifications.canPost() || content.sameAs(posted[probe.address]?.notification())) return
+        if (!notifications.canPost()) return
+        val toWallClock = wallClock(0)
+        val minuteOf = { atMillis: Long -> (atMillis + toWallClock) / 60_000 }
+        if (content.sameAs(posted[probe.address]?.notification(), minuteOf) && named[probe.address] == several) return
         posted[probe.address] = state
-        notifications.post(id, notifications.ongoing(probe, state))
+        named[probe.address] = several
+        notifications.post(id, notifications.ongoing(probe, state, several))
     }
 
     /** E6 and E7, raised or withdrawn as the core's cook events say; "Got it" also withdraws E6. */
@@ -321,6 +333,7 @@ class MonitorService : Service() {
         val heard = state.link == LinkView.Heard
         links.remove(address)
         posted.remove(address)
+        named.remove(address)
         link.close()
         kept.remove(address)
         file.forget(address)
@@ -353,7 +366,9 @@ class MonitorService : Service() {
         // The service's own notification goes with its probe: another probe's takes its place.
         val next = links.values.firstOrNull() ?: return
         val id = checkNotNull(notified[next.probe.address])
-        val shown = notifications.ongoing(next.probe, posted[next.probe.address])
+        val several = links.size > 1
+        val shown = notifications.ongoing(next.probe, posted[next.probe.address], several)
+        named[next.probe.address] = several
         try {
             ServiceCompat.startForeground(this, id, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             foreground = id

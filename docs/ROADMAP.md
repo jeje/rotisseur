@@ -133,6 +133,13 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   bar at the core and a point marks the target; the notification takes the aubergine accent,
   never colorized. The classic notification, its details expanded, whenever Android may not
   promote the app's notifications, including when the person has turned live notifications off.
+- ✅ Live Update text (`refine-android-live-update-text`): the core on its way to the target,
+  "44 °C → 65 °C", and one line, "14 min left · ready around 15:38", with no chronometer nor time
+  in the header. The ambient and the elapsed time stay on the cook screen; the probe is named only
+  while several cooks are followed.
+- Live Update bar and target (step B of the card's rework, the next pull request): the bar in the
+  theme's accent, read from its token rather than written in, and a target icon at the bar's end
+  instead of the green point. Tried on a phone under One UI, which draws both.
 - ✅ Alerts (`add-android-cook-notifications`): target reached, probe lost, cook ended.
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
@@ -155,8 +162,8 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   the second release installed over the first, its paired probe kept ([`RELEASE.md`](RELEASE.md)).
 - Exit check: a complete real cook monitored on a physical phone, with the notification and alerts.
   Seen on a phone so far: pairing, the list, the start from the charger, reconnection, and the
-  ongoing notification promoted to a Live Update. The Live Update's bar during a cook, the alerts
-  and a cook with the phone locked wait for it ([Pending checks](#pending-checks)).
+  ongoing notification promoted to a Live Update with its text. Its bar and text during a cook,
+  the alerts and a cook with the phone locked wait for it ([Pending checks](#pending-checks)).
 
 ## Stage 4 — Gateway
 
@@ -210,12 +217,14 @@ entity names. It ships in five steps, each its own OpenSpec change and pull requ
 
 ## Pending checks
 
-A change is archived only once all its tasks are done ([`WORKFLOW.md`](WORKFLOW.md#openspec)).
-The changes below were archived before that rule, with tasks still open. They stay archived, and
-those tasks are gathered here, each with what it waits for: adb with the phone on USB, a gesture
-of the maintainer's on the probe, or a real cook. Once a check passes, its task is ticked in the
-archived `tasks.md` with the evidence, and the check leaves this list. A fix that changes no
-spec lists its phone check here too.
+A change is archived only once all its tasks are done ([`WORKFLOW.md`](WORKFLOW.md#openspec)). A
+field check, such as a real cook or a gesture on the probe months later, is never one of those
+tasks: it is listed here straight away, with a link to the change it checks, and does not hold back
+that change's archive. Some changes below were archived before that rule with tasks still open; they
+stay archived, and those tasks are gathered here too. Each check says what it waits for: adb with
+the phone on USB, a gesture of the maintainer's on the probe, or a real cook. Once a check passes,
+its evidence is recorded, its task, when it has one, is ticked in the archived `tasks.md`, and the
+check leaves this list. A fix that changes no spec lists its phone check here too.
 
 - [ ] **Probe taken out of its charger, app closed**:
   [`add-android-background-following`][following] 2.5, monitoring started when a probe is taken
@@ -248,15 +257,27 @@ spec lists its phone check here too.
   the light and dark themes, a compact screenshot". Open: the promotion and the accent passed by
   adb on 2026-12-23 with no cook; the tracker, the point and the bar show only during a cook.
   Waits for: a real cook, read by adb in both themes.
+- [ ] **Live Update text during a cook**: [`refine-android-live-update-text`][live-update-text], its
+  `cook-notification` scenarios "Countdown shown as an end time", "Chip with the minutes left" and
+  "A second cook" on a real cook. The minutes left and the end time move on the card and its chip
+  with the app open, in the background and with the screen locked, where the service's timer runs
+  without a wake lock; and the probe's name shows in the header with two cooks. Seen so far: the
+  text, by adb on 2026-12-23 with a simulated cook. On a phone, the time left behind that text, the
+  chip and "About 15 min left" reaches the app only since the MTU fix
+  ([#34](https://github.com/jeje/rotisseur/pull/34), "Status frames read whole on a phone" below):
+  before it, the status frame arrived cut to 20 bytes and was dropped. Its phone check needs a build
+  with that fix. Waits for: a real cook, the phone locked for part of it and a second probe for the
+  header, read by adb, with the bar of the check above.
 - [ ] **Stage 3 exit check**: a complete real cook followed on a physical phone, with the
   notification and the alerts. [`add-android-release`][release] 2.2 owns it, with the released
   APK, and records the cook in `docs/research/`; [`add-android-background-following`][following]
   3.2, [`add-android-cook-notifications`][notifications] 3.2 and
   [`enrich-android-live-update`][live-update] 3.3 each list it too.
   `add-android-cook-notifications` adds what a paired Wear OS watch shows of the alerts and of the
-  Live Update: the countdown running on the watch between two posts, "Got it" on the watch
-  silencing E6 on the phone, an alert dismissed on one side gone from the other. Open: it needs a
-  real cook. Waits for: a real cook, with a physical phone and a paired watch.
+  Live Update: its text, the minutes left and the end time, as the phone posts it again (a
+  countdown until `refine-android-live-update-text`, whose check above joins this cook), "Got
+  it" on the watch silencing E6 on the phone, an alert dismissed on one side gone from the other.
+  Open: it needs a real cook. Waits for: a real cook, with a physical phone and a paired watch.
 - [ ] **Status frames read whole on a phone**: the MTU fix, which has no OpenSpec change. Open:
   on 2026-12-23, with the probe docked in its open charger, adb read the MTU granted (517 asked,
   247 given), the subscriptions made after it, and the charger-to-probe bar filled for 30 seconds,
@@ -274,6 +295,7 @@ spec lists its phone check here too.
 [following]: ../openspec/changes/archive/2026-12-22-add-android-background-following/tasks.md
 [notifications]: ../openspec/changes/archive/2026-12-23-add-android-cook-notifications/tasks.md
 [live-update]: ../openspec/changes/archive/2026-12-23-enrich-android-live-update/tasks.md
+[live-update-text]: ../openspec/changes/archive/2026-12-23-refine-android-live-update-text/tasks.md
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
 [pr-24]: https://github.com/jeje/rotisseur/pull/24
@@ -339,8 +361,9 @@ it comes free with stage 3, from what Wear OS bridges from the phone.
 
 - **Free with stage 3.** The alerts (target reached, probe lost, cook ended) are ordinary
   notifications, which Wear OS bridges to the watch. The ongoing cook notification is not
-  bridged. From Wear OS 7 a Live Update may be, if the watch maker allows it; a countdown then
-  bridges best as a time to count down to, not as text the app rewrites every second.
+  bridged. From Wear OS 7 a Live Update may be, if the watch maker allows it; it then shows the
+  card's text, the minutes left and the end time, refreshed as the phone posts it again, about
+  once a minute.
 - **What a Wear OS app adds**: an ongoing activity (an icon on the watch face), a tile, a
   complication and a cook screen, with core, target and remaining time. The phone sends them
   through the Wear OS Data Layer, in direct and gateway mode alike, as values its core already
