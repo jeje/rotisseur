@@ -193,4 +193,7 @@
     <string name="settings_follow_automatically_text">Starts following when you take a probe out of its charger.</string>
     <string name="settings_version">Version</string>
     <string name="settings_licences">Open-source licences</string>
+    <!-- The licences of the Rust crates the core links, gathered into one text by the build. -->
+    <string name="licence_core_crates">Rust crates</string>
+    <string name="licence_core_crates_licences">Apache-2.0, MIT and others</string>
 </resources>

@@ -1,0 +1,15 @@
+# What `cargo about` gathers into the app: the licence texts of the crates the core links into its
+# Android library, as MIT and Apache-2.0 ask (docs/decisions/0003-rust-dependencies.md). The app's
+# `gatherCoreLicences` task runs it; scripts/check-apk-licences.sh checks the APK against
+# `cargo tree`.
+
+# The crate the app loads, built for the one ABI the app ships (android/app/build.gradle.kts).
+targets = ["aarch64-linux-android"]
+# Only what reaches the library: crates used to build it or to test it are left out.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# The workspace's own crates are not published: their licence is Rotisseur's, in the app already.
+private = { ignore = true }
+# Tried in order when a crate offers a choice. The same licences as core/deny.toml allows, the
+# MPL-2.0 of UniFFI included.
+accepted = ["Apache-2.0", "MIT", "Unicode-3.0", "MPL-2.0"]

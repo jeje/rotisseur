@@ -8,8 +8,8 @@ follow a complete real cook with it.
 
 ## What Changes
 
-- A signed sideload APK attached to a GitHub release after each merge that changes the app, the
-  process written in `docs/RELEASE.md`.
+- A signed sideload APK attached to a GitHub release after each merge that changes the app, unless
+  a later merge's release already carries it, the process written in `docs/RELEASE.md`.
 - The licence texts of the Rust crates the core links, gathered into the APK, as MIT and
   Apache-2.0 ask (decision 0003), and shown from Settings next to the theme's licences.
 - The stage 3 exit check: a complete real cook followed on a physical phone, with the

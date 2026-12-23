@@ -41,6 +41,8 @@ not yet followed a whole real cook on a phone: that check closes the Android sta
 | ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |
+| 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one | 🚧 delivered · not verified: two releases, the second over the first |
+| 📜 **Version and licences in Settings**, the Rust crates' included | ✅ |
 
 ## How it works
 
@@ -62,8 +64,8 @@ Assistant; later, with every phone and Mac in the house too.
 
 ## Get the app
 
-Not yet. A signed APK will be attached to the project's releases after each change to the app:
-that release step is being built.
+Each merge that changes the app attaches a signed APK to the project's releases, which installs
+over the previous one; [`docs/RELEASE.md`](docs/RELEASE.md#installing) says how.
 
 You will need a Thermomix Sensor with its charger, and an Android 12 or later phone.
 

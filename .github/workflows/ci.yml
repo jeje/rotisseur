@@ -37,7 +37,7 @@ jobs:
           tools='^(\.github/workflows/ci\.yml|mise\.toml|justfile)$'
           for job in android esphome; do
             case "$job" in
-              android) paths='^(core|probes|android)/' ;;
+              android) paths='^(core|probes|android)/|^scripts/check-apk-licences\.sh$' ;;
               esphome) paths='^(core|probes|esphome|scripts)/' ;;
             esac
             if grep --quiet --extended-regexp "$paths|$tools" <<< "$changed"; then

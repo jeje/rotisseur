@@ -54,6 +54,20 @@ val THEME_LICENCES: List<OpenSourceLicence> = listOf(
 )
 
 /**
+ * The asset in which the app's build gathers the licence texts of the Rust crates the core links,
+ * each with the crates it covers (docs/RELEASE.md). This module does not ship it: the app does.
+ */
+const val CORE_CRATES_LICENCE_ASSET = "licenses/Rust-crates.txt"
+
+/** The licences of the Rust crates the core links, as Settings lists them, in the phone's language. */
+@Composable
+fun coreCratesLicence(): OpenSourceLicence = OpenSourceLicence(
+    stringResource(R.string.licence_core_crates),
+    stringResource(R.string.licence_core_crates_licences),
+    CORE_CRATES_LICENCE_ASSET,
+)
+
+/**
  * Settings: whether to [monitorAutomatically] a probe taken out of its charger, which the whole card
  * toggles, then the app's [version], then each of [licences], which opens its text.
  */

@@ -147,13 +147,23 @@ esphome-check: esphome-build
 
 # Android build: the core's Kotlin bindings, generated from the host library and tested on a JDK
 # against the probe fixtures (docs/decisions/0004-core-bindings.md); the pairing and monitoring
-# logic over them, tested on a JDK too; the theme, its screenshot tests and lint; then the app, with the core built
-# for Android by cargo-ndk: its build, unit tests and lint. JDK pinned in mise.toml, Gradle through
-# its wrapper. The pinned Rust is installed first: Gradle builds the core for the host and for
-# Android at once, and two rustup installs of one toolchain at once collide.
+# logic over them, tested on a JDK too; the theme, its screenshot tests and lint; then the app, with
+# the core built for Android by cargo-ndk: its build, unit tests and lint, and the licence texts of
+# the crates the core links, checked in the APK. JDK pinned in mise.toml, Gradle through its
+# wrapper. The pinned Rust is installed first: Gradle builds the core for the host and for Android
+# at once, and two rustup installs of one toolchain at once collide.
 [working-directory('android')]
 android-check: android-ndk rust-toolchain
     ./gradlew --warning-mode fail :core:test :pairing:test :monitoring:test {{ ui_screenshots }} :ui:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+    ../scripts/check-apk-licences.sh app/build/outputs/apk/debug/app-debug.apk
+
+# The release APK, as the release workflow builds it with its run number (docs/RELEASE.md): its
+# version code is `release_number` plus the base in android/gradle.properties. Always unsigned:
+# apksigner signs it apart, without the build ever reading the key.
+[working-directory('android')]
+android-release release_number: android-ndk rust-toolchain
+    ./gradlew --warning-mode fail -Protisseur.releaseNumber={{ release_number }} :app:assembleRelease
+    ../scripts/check-apk-licences.sh app/build/outputs/apk/release/app-release-unsigned.apk
 
 # Make the screenshots that a CI run rendered the new reference images. When a change alters the
 # theme's look, CI fails and keeps what it rendered as the run's `ui-screenshots` artifact: look at

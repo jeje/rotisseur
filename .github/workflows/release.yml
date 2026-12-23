@@ -1,0 +1,154 @@
+name: Release
+
+# A signed sideload APK, attached to a GitHub release, after each merge into main that changes the
+# app: the paths of CI's `android` job (ci.yml). The process, the secrets and the key: docs/RELEASE.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "core/**"
+      - "probes/**"
+      - "android/**"
+      - "mise.toml"
+      - "justfile"
+      - "scripts/check-apk-licences.sh"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, never cancelled once started, so each one's number is above the previous
+# one's. GitHub keeps one waiting run per group: a newer merge replaces the run still waiting, and
+# its release carries both merges (docs/RELEASE.md).
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Unsigned APK
+    # Never on a pull request or a fork's branch: only main is released.
+    if: github.ref == 'refs/heads/main' && github.repository_owner == 'jeje'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40 # the Rust toolchain download, the core built twice (host, Android), Gradle
+    # No environment: the build, and every third-party tool and plugin it runs, never receives the
+    # release key (docs/RELEASE.md).
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Gradle wrapper jar is the one Gradle publishes
+        working-directory: android
+        run: |
+          version=$(sed -n 's|^distributionUrl=.*/gradle-\(.*\)-bin\.zip$|\1|p' \
+            gradle/wrapper/gradle-wrapper.properties)
+          expected=$(curl --fail --silent --show-error --location \
+            "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
+          printf '%s  %s\n' "$expected" gradle/wrapper/gradle-wrapper.jar | sha256sum --check --strict
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.2
+      - name: Unsigned APK, its licences checked
+        env:
+          # Grows with each run of this workflow, so that the APK's version code is above the
+          # previous release's, and Android installs it over that one.
+          RELEASE_NUMBER: ${{ github.run_number }}
+        run: just android-release "$RELEASE_NUMBER"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Signed release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the release key's secrets; the maintainer restricts it to main (docs/RELEASE.md). This
+    # job runs no code of the project: no checkout, no build, only the runner's Android tools.
+    environment: android-release
+    permissions:
+      contents: write # creates the release and its tag
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-apk
+          path: ${{ runner.temp }}/unsigned
+      - name: Release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
+        # Nothing is published unsigned, nor signed with a key other than the release key.
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD CERT_SHA256; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::The release key is not set up: $name is empty. See docs/RELEASE.md."
+              exit 1
+            fi
+          done
+          base64 --decode <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/release.keystore"
+      - name: Signed APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        # apksigner signs an aligned APK only; -P 16 also checks the 16 KB page alignment of the
+        # core's native library. The passwords reach apksigner through its environment, never its
+        # command line.
+        run: |
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort --version-sort | tail -n 1)
+          unsigned="$RUNNER_TEMP/unsigned/app-release-unsigned.apk"
+          "$build_tools/zipalign" -c -P 16 4 "$unsigned"
+          "$build_tools/apksigner" sign \
+            --ks "$RUNNER_TEMP/release.keystore" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out "$RUNNER_TEMP/app-release.apk" \
+            "$unsigned"
+      - name: Forget the release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - name: The APK is signed with the release key
+        env:
+          CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
+        run: |
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort --version-sort | tail -n 1)
+          certificates=$("$build_tools/apksigner" verify --print-certs "$RUNNER_TEMP/app-release.apk")
+          expected=$(tr -d ': ' <<< "$CERT_SHA256" | tr '[:upper:]' '[:lower:]')
+          if ! grep --quiet --fixed-strings "certificate SHA-256 digest: $expected" <<< "$certificates"; then
+            echo "::error::The APK is not signed with the certificate ANDROID_RELEASE_CERT_SHA256 names."
+            exit 1
+          fi
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Named after the APK's own version name and code, as Settings shows them: 0.1.0 (N).
+        run: |
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort --version-sort | tail -n 1)
+          signed="$RUNNER_TEMP/app-release.apk"
+          badging=$("$build_tools/aapt2" dump badging "$signed")
+          package=$(grep --max-count=1 '^package:' <<< "$badging")
+          name=$(sed -n "s/.* versionName='\([^']*\)'.*/\1/p" <<< "$package")
+          code=$(sed -n "s/.* versionCode='\([^']*\)'.*/\1/p" <<< "$package")
+          if [[ -z "$name" || -z "$code" ]]; then
+            echo "::error::The APK's version name or code could not be read."
+            exit 1
+          fi
+          tag="android-v$name-$code"
+          apk="$RUNNER_TEMP/rotisseur-$name-$code.apk"
+          cp "$signed" "$apk"
+          gh release create "$tag" "$apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Rotisseur $name ($code)" \
+            --generate-notes \
+            --latest

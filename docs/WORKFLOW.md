@@ -48,7 +48,8 @@ Stop and ask the maintainer before:
 
 - merging into `main`;
 - a force-push or any history rewrite;
-- creating a tag or a release, or publishing an APK;
+- creating a tag or a release, or publishing an APK by hand: merging a pull request that changes
+  the app publishes its APK through the release workflow ([`RELEASE.md`](RELEASE.md));
 - changing the repository visibility or its settings;
 - anything that touches a secret;
 - adding a fixture or any data derived from a real capture.
