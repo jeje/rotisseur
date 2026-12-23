@@ -56,3 +56,6 @@ Started once the maintainer had answered the decisions in `design.md`, on 22 Dec
   flashed back — verify: the pull request records the run
   Open: 5.2 needs a real cook; it is grouped with the Android app's real-cook trials (#24,
   `add-android-cook-notifications`).
+  Done so far, without a cook: two over-the-air trials on a real proxy (2026-12-23), each with
+  the probe connected and its values read in Home Assistant, the free memory measured, and the
+  proxy's own configuration flashed back; the pull request records both.
