@@ -5,8 +5,9 @@
     "MD013": { "line_length": 100, "tables": false, "code_blocks": false, "headings": false },
     // Repeated headings are fine in different sections.
     "MD024": { "siblings_only": true },
-    // Inline HTML only for the README's screenshots, side by side, and their caption.
-    "MD033": { "allowed_elements": ["img", "p", "sub"] }
+    // Inline HTML only for the README: its head centred (logo, title and badges), and its
+    // screenshots, side by side, with their caption.
+    "MD033": { "allowed_elements": ["br", "div", "h1", "img", "p", "sub"] }
   },
   // Files git ignores, such as the documentation cargo builds in core/target/.
   "gitignore": true,
