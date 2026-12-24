@@ -32,12 +32,15 @@ pub enum LinkState {
         /// The later of the connection's opening and its last new readings.
         since: Timestamp,
     },
-    /// The last connection ended without the probe reported docked, and no connection has
-    /// brought new readings since; the open one, if any, has not turned silent.
+    /// The last connection ended without the probe reported docked or the login refused, and no
+    /// connection has brought new readings since; the open one, if any, has not turned silent.
     Lost,
     /// The probe is reported in its charger, on the open connection or by the end of the last
     /// one, and no connection has brought new readings since. The end of a cook, never a failure.
     Docked,
+    /// The device refused the driver's login, on the open connection or on the last one, and no
+    /// connection has brought new readings since. A failure that reconnecting does not mend.
+    LoginRefused,
 }
 
 /// The open connection, as far as the link is concerned.
@@ -47,6 +50,8 @@ struct Connection {
     opened: Timestamp,
     /// Whether its latest snapshot reports the probe in its charger.
     docked: bool,
+    /// Whether its latest snapshot reports the login refused.
+    login_refused: bool,
 }
 
 /// Follows the link with one probe across its connections.
@@ -81,7 +86,7 @@ impl LinkTracker {
 
     /// Records that a connection opened at `at`.
     pub const fn on_connected(&mut self, at: Timestamp) {
-        self.connection = Some(Connection { opened: at, docked: false });
+        self.connection = Some(Connection { opened: at, docked: false, login_refused: false });
     }
 
     /// Takes the session's snapshot after a frame, damaged or not. The probe is heard when the
@@ -98,6 +103,7 @@ impl LinkTracker {
         }
         if let Some(connection) = &mut self.connection {
             connection.docked = snapshot.docked == Some(true);
+            connection.login_refused = snapshot.login_refused;
         }
     }
 
@@ -109,8 +115,8 @@ impl LinkTracker {
 
     /// The state of the link at `now`. The first that holds wins: docked on the open connection, so
     /// that the probe's last readings before the charger closes the link never bring back
-    /// [`Connected`](LinkState::Connected); then silent; then connected; then the state between
-    /// connections, from how the last one ended.
+    /// [`Connected`](LinkState::Connected); then the login refused on it; then silent; then
+    /// connected; then the state between connections, from how the last one ended.
     #[must_use]
     pub fn state(&self, now: Timestamp) -> LinkState {
         let Some(connection) = self.connection else {
@@ -118,6 +124,9 @@ impl LinkTracker {
         };
         if connection.docked {
             return LinkState::Docked;
+        }
+        if connection.login_refused {
+            return LinkState::LoginRefused;
         }
         // Times are monotonic: readings heard since the opening came on this connection.
         let heard = self.last_heard.filter(|&at| at >= connection.opened);
@@ -143,6 +152,7 @@ impl LinkTracker {
             None => LinkState::Waiting,
             Some(Disconnection::ProbeDocked) => LinkState::Docked,
             Some(Disconnection::Lost) => LinkState::Lost,
+            Some(Disconnection::LoginRefused) => LinkState::LoginRefused,
         }
     }
 }

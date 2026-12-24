@@ -7,11 +7,12 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Active scan | A scan that asks each device for its scan response, and so receives both packets. Android and macOS scan this way, the Mac bench among them |
 | Address key | The form in which clients compare Bluetooth addresses: upper case, so that two spellings of one address are one probe. `address_key` in the core |
 | Advertising packet | What a probe broadcasts without being asked. Every scanner receives it, passive or active |
-| Ambient (probe) | Temperature at the probe's ceramic end. Lags far behind the oven: never call it the oven temperature |
+| Ambient (probe) | Temperature around the food, measured by the probe: at the Thermomix Sensor's ceramic end, or by the TP904's probe 2 hung on the rack. Never call it the oven temperature: the Sensor's lags far behind the oven |
 | Approximate display | "About 45 min", rounded to 5 minutes, shown while the charger's estimates still move by more than 2 minutes |
+| Base unit | The TP904's body: it holds the radio, the display and the sockets of its wired probes, and charges nothing. Rotisseur connects to the base unit, as to a Sensor's charger. Never "unit" alone, which names °C or °F |
 | Capability | A value a driver declares its probe provides (ambient, target, remaining time…). Declared only once its scale is established |
 | Change | An OpenSpec proposal under `openspec/changes/`: why, spec deltas, design, tasks |
-| Channel | One temperature of a probe, by kind: core, ambient, food or oven air, in °C, with the time it was received |
+| Channel | One temperature of a probe, by kind: core, ambient or oven air, in °C, with the time it was received |
 | Charger | The probe's base. It charges the probe and relays its readings over Bluetooth. Rotisseur connects to the charger, never to the probe |
 | Client | A device connected to the charger: a Thermomix, a phone, a gateway |
 | Cook | From the target being set to the cook being reset: under way until it is idle or ended, and once ended, over until it is idle, set or cooking again. It has started cooking once it is seen cooking, at its target or resting |
@@ -19,7 +20,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Cook monitor | The cook screen's state of one probe, without Android: it feeds the probe monitor with frames, connections and time, and says what to do next with the connection. `CookMonitor` in the app's `:monitoring` module |
 | Cook state | Idle, target set, cooking, target reached, resting, ended, or unknown |
 | Cook summary | What a cook came to, carried by the cook-ended event: its target, whether it was reached, the time to target and the peak core. `CookSummary` in the core |
-| Core | Temperature of the probe's internal sensor, inside the food |
+| Core | Temperature inside the food: the Thermomix Sensor's internal sensor, or the TP904's probe 1 |
 | Direct mode | The app connects to the charger over Bluetooth and decodes frames itself |
 | Docked | The probe is back in its charger. The charger then closes the link, about 5.5 s later |
 | Driver | The probe-specific part of the core: driver key, discovery filter, connection script, decoding |
@@ -37,9 +38,10 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Incomplete data | What the person reads of a frame problem: the cook screen's chip and sheet, and the gateway's `incomplete_data` entity |
 | Last seen | The time a client last heard a saved probe, from its scan or its readings. Kept with the saved probe on the wall clock, since it outlives the app's process |
 | Launcher icon | The app's icon on the phone's home screen and in its app list: the logo on plain teal, in layers Android shapes and, from Android 13, tints for a themed icon. `ic_launcher` in the app |
-| Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost or docked. Computed in the core from the times the client gives. `LinkState` in the core |
+| Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost, docked or login refused. Computed in the core from the times the client gives. `LinkState` in the core |
+| Login refused | The link state once a device has refused its driver's login, on the open connection or the last one, until a new connection brings readings, reports the probe docked or turns silent. A failure that reconnecting does not mend, never told as a lost probe. `login_refused` in the snapshot, `LoginRefused` in the core |
 | Logo | Rotisseur's sign: a flame with a rooster inside, orange on teal. Drawn by the launcher icon, the small icon, the splash screen and the tracker. Never a vendor's logo |
-| Lost | The link state once a connection has ended without the probe reported docked, until the probe is heard again, is reported docked, or a new connection turns silent |
+| Lost | The link state once a connection has ended without the probe reported docked or the login refused, until the probe is heard again, is reported docked, or a new connection turns silent |
 | Monitoring | What a client does with a probe from the moment it asks for its readings until the cook ends or the probe is docked. Code, specs and docs say monitor; the app's text says follow ("Stop following", "Follow automatically") |
 | Nearby | The presence of a saved probe that a client's scan heard within the last 30 seconds. `Presence::Nearby` in the core |
 | Passive scan | A scan that only listens, and so receives advertising packets alone. The ESPHome Bluetooth proxies measured scan this way: Home Assistant sets a proxy's scan mode, and so the gateway's on a board shared with a proxy |
@@ -57,12 +59,12 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Saved probe | A probe a client has paired with and keeps: its driver key, its address, its address type when the system gives it, its association and its last-seen time |
 | Scan response | A second packet a probe sends only to an active scanner that asks for it. Android and macOS merge it with the advertising packet |
 | Scan signal level | Good, Fair or Weak, from the signal strength of a probe's advertisement as a scan received it, by thresholds held in the core. A client without a reading shows None |
-| Session | One connection to a charger, in a driver: frames in, snapshot out |
+| Session | One connection to a charger or a base unit, in a driver: frames in, snapshot out |
 | Silence threshold | How long a connection may go without new readings before it is silent. Each driver declares its own: 10 s for the Thermomix Sensor |
 | Silent | The link state of an open connection that has brought no new readings for its driver's silence threshold, the probe not reported docked. A client may drop it |
 | Slot | One of the charger's two simultaneous client connections |
 | Small icon | The logo's flame alone, in white, at the head of every notification of a cook and in the status bar. Android reads only its shape. `ic_notification` in the app |
-| Snapshot | The latest values known for one probe: channels, cook status, battery, signal, docked |
+| Snapshot | The latest values known for one probe: channels, cook status, battery, signal, docked, login refused |
 | Source | Where the app gets values: Bluetooth (direct mode), event stream or MQTT (gateway mode) |
 | Spec | What Rotisseur does today, under `openspec/specs/`, as requirements with scenarios |
 | Spike | A short, time-boxed experiment that answers a technical question. Its output is a decision; its code is thrown away |

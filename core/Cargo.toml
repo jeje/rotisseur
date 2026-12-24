@@ -20,6 +20,7 @@ publish = false
 [workspace.dependencies]
 rotisseur-domain = { path = "domain" }
 rotisseur-thermomix-sensor = { path = "drivers/thermomix-sensor" }
+rotisseur-thermopro-tp904 = { path = "drivers/thermopro-tp904" }
 rotisseur-core = { path = "rotisseur" }
 rotisseur-testkit = { path = "testkit" }
 # Used by the no_std crates: default features off, so that none brings the standard library or a

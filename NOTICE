@@ -4,8 +4,9 @@ Copyright 2026 the Rotisseur authors
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 "Thermomix" and "Thermomix Sensor" are trademarks of Vorwerk. "MEATER" is a trademark of
-Apption Labs. They are used only to identify the hardware. This project is not affiliated with,
-endorsed by or supported by either company.
+Apption Labs. "ThermoPro" and "TempPro" are trademarks of their owner. They are used only to
+identify the hardware. This project is not affiliated with, endorsed by or supported by any of
+these companies.
 
 The neutral colours of the dark theme in docs/UX.md are adapted from OpenCine
 (https://github.com/erik-sutton95/OpenCine, commit 61b04db), licensed under the Apache License,

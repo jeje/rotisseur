@@ -121,7 +121,7 @@ extern "C" {
 // Sets up `gateway` to monitor a device of the driver whose key is `driver_key`, such as
 // `"thermomix-sensor"`: the one at `address` only when `has_address`, or else the first one whose
 // advertising packet the driver claims. Returns false, and leaves `gateway` as it was, when no
-// driver has this key.
+// driver has this key, or when its driver writes to its probe: the firmware writes nothing yet.
 //
 // # Safety
 //

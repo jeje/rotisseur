@@ -28,12 +28,15 @@ pub enum LinkState {
         /// The later of the connection's opening and its last new readings.
         since_millis: u64,
     },
-    /// The last connection ended without the probe reported docked, and no connection has
-    /// brought new readings since; the open one, if any, has not turned silent.
+    /// The last connection ended without the probe reported docked or the login refused, and no
+    /// connection has brought new readings since; the open one, if any, has not turned silent.
     Lost,
     /// The probe is reported in its charger, on the open connection or by the end of the last
     /// one, and no connection has brought new readings since. The end of a cook, never a failure.
     Docked,
+    /// The device refused the driver's login, on the open connection or on the last one, and no
+    /// connection has brought new readings since. A failure that reconnecting does not mend.
+    LoginRefused,
 }
 
 impl From<link::LinkState> for LinkState {
@@ -44,6 +47,7 @@ impl From<link::LinkState> for LinkState {
             link::LinkState::Silent { since } => Self::Silent { since_millis: since.millis() },
             link::LinkState::Lost => Self::Lost,
             link::LinkState::Docked => Self::Docked,
+            link::LinkState::LoginRefused => Self::LoginRefused,
         }
     }
 }

@@ -103,8 +103,8 @@ struct Reference {
 
 #[test]
 fn fixture_suite_through_the_gateway() {
-    for (probe, file) in recording_fixtures() {
-        assert_eq!(probe, PROBE, "{file}: replay it through its own driver");
+    // The other probes' recordings go through their own driver, which the gateway does not open.
+    for (probe, file) in recording_fixtures().into_iter().filter(|(probe, _)| probe == PROBE) {
         let mut gateway = Gateway::new(DRIVER, None);
         let mut reference = Reference {
             session: None,
@@ -218,10 +218,12 @@ fn connection_audit() {
     let steps = connect_after_advertisement(&mut gateway, T);
     assert_ne!(steps, [] as [GattOperation; 0]);
     for step in steps {
-        // Exhaustive: a step that writes or bonds would stop this test from compiling.
-        match step {
-            GattOperation::Read(_) | GattOperation::Subscribe(_) => {}
-        }
+        // Exhaustive: a new kind of step, such as a bond, would stop this test from compiling.
+        let writes = match step {
+            GattOperation::Read(_) | GattOperation::Subscribe(_) => false,
+            GattOperation::Write(..) => true,
+        };
+        assert!(!writes, "the Thermomix Sensor's connection writes nothing: {step:?}");
     }
     assert_eq!(gateway.next_step(), None, "each step is given once");
     // A new connection runs the steps again.
@@ -522,9 +524,10 @@ fn state_names() {
         LinkState::Silent { since: T },
         LinkState::Lost,
         LinkState::Docked,
+        LinkState::LoginRefused,
     ]
     .map(|state| link_state_name(state).to_str().unwrap());
-    assert_eq!(link, ["waiting", "connected", "silent", "lost", "docked"]);
+    assert_eq!(link, ["waiting", "connected", "silent", "lost", "docked", "login_refused"]);
 }
 
 // Incomplete data

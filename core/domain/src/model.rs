@@ -43,17 +43,16 @@ impl Timestamp {
 pub enum ChannelKind {
     /// Inside the food, at the probe's internal sensor.
     Core,
-    /// Around the probe's ceramic end. Lags far behind the oven: never the oven temperature.
+    /// Around the food: the probe's ceramic end on the Thermomix Sensor, which lags far behind
+    /// the oven, or a second probe beside the food. Never the oven temperature.
     Ambient,
-    /// A food probe that is not the core sensor.
-    Food,
     /// The oven air, measured by a device in the oven.
     OvenAir,
 }
 
 impl ChannelKind {
     /// Every kind, in display order.
-    pub const ALL: [Self; 4] = [Self::Core, Self::Ambient, Self::Food, Self::OvenAir];
+    pub const ALL: [Self; 3] = [Self::Core, Self::Ambient, Self::OvenAir];
 }
 
 /// One temperature reading.
@@ -75,7 +74,6 @@ pub struct Channel {
 pub struct Channels {
     core: Option<Channel>,
     ambient: Option<Channel>,
-    food: Option<Channel>,
     oven_air: Option<Channel>,
 }
 
@@ -86,7 +84,6 @@ impl Channels {
         match kind {
             ChannelKind::Core => self.core,
             ChannelKind::Ambient => self.ambient,
-            ChannelKind::Food => self.food,
             ChannelKind::OvenAir => self.oven_air,
         }
     }
@@ -96,7 +93,6 @@ impl Channels {
         let slot = match channel.kind {
             ChannelKind::Core => &mut self.core,
             ChannelKind::Ambient => &mut self.ambient,
-            ChannelKind::Food => &mut self.food,
             ChannelKind::OvenAir => &mut self.oven_air,
         };
         *slot = Some(channel);
@@ -104,7 +100,7 @@ impl Channels {
 
     /// Every reading, in display order.
     pub fn iter(&self) -> impl Iterator<Item = Channel> + use<> {
-        [self.core, self.ambient, self.food, self.oven_air].into_iter().flatten()
+        [self.core, self.ambient, self.oven_air].into_iter().flatten()
     }
 }
 
@@ -178,6 +174,9 @@ pub struct Snapshot {
     pub signal_dbm: Option<i8>,
     /// Whether the probe is back in its charger, once the charger has said.
     pub docked: Option<bool>,
+    /// Whether the device refused the login its driver wrote on this connection: no reading
+    /// will come on it. Always false for a driver that writes no login.
+    pub login_refused: bool,
 }
 
 impl Snapshot {
@@ -203,7 +202,7 @@ impl Snapshot {
 pub enum Capability {
     /// Core temperature.
     Core,
-    /// Ambient temperature at the probe.
+    /// Ambient temperature, around the food.
     Ambient,
     /// Target core temperature.
     Target,

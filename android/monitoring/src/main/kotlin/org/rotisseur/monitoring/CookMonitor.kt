@@ -110,6 +110,8 @@ class CookMonitor(
         return when (monitored.onDisconnected(atMillis.toULong())) {
             Disconnection.PROBE_DOCKED -> end(Ending.DOCKED)
             Disconnection.LOST, null -> NextStep.Reconnect
+            // Refused again if retried: no reconnection (D13); its screen comes with tp904 5.5.
+            Disconnection.LOGIN_REFUSED -> NextStep.WaitForPerson
         }
     }
 

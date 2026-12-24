@@ -386,8 +386,14 @@ too.
 
 ## Stage 5 — Second probe
 
-- Driver and ESPHome platform for the ThermoPro TP90x family (community-documented protocol;
-  licences checked before any reuse).
+- ✅ Documented writes in the driver contract (`add-driver-writes`): a driver writes only bytes
+  its probe's README documents, audited in the tests; read-only stays the rule for any other
+  probe. The Android client carries out no write yet.
+- ✅ The ThermoPro TP904's driver in the core (`add-thermopro-tp904-driver`), written from its
+  recordings in a clean room: its login, its two probes, a refused login reported as such.
+- The TP904 in the app: its icon and screens, among them the refused login (task 5.5). Until
+  then it stays out of the app's scan, by the maintainer's choice (D-131).
+- The ESPHome platform for the ThermoPro TP90x family.
 - Remaining-time estimator in the core for probes that do not compute one.
 - Cook progress rules checked against a second source of estimates. Their thresholds, smoothing
   time and new-estimate rule were set on the Thermomix Sensor's estimator alone. Replay its
