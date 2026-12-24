@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The app's window theme: the platform's, plus the splash screen, where the logo lights up
+      once in 800 ms on the logo's teal. The duration serves Android 12; later versions read it
+      from the animated vector. minSdk 31 needs no values-v31 folder and no SplashScreen library.
+    -->
+    <style name="Theme.Rotisseur" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_avd</item>
+        <item name="android:windowSplashScreenAnimationDuration">800</item>
+    </style>
+</resources>

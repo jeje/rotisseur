@@ -36,7 +36,9 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Heard | The probe is heard when a frame brings new readings from it: a channel measured by the probe, received again, even at the same value. A damaged frame, or one from the charger alone, does not count. The time it was last heard spans connections |
 | Incomplete data | What the person reads of a frame problem: the cook screen's chip and sheet, and the gateway's `incomplete_data` entity |
 | Last seen | The time a client last heard a saved probe, from its scan or its readings. Kept with the saved probe on the wall clock, since it outlives the app's process |
+| Launcher icon | The app's icon on the phone's home screen and in its app list: the logo on plain teal, in layers Android shapes and, from Android 13, tints for a themed icon. `ic_launcher` in the app |
 | Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost or docked. Computed in the core from the times the client gives. `LinkState` in the core |
+| Logo | Rotisseur's sign: a flame with a rooster inside, orange on teal. Drawn by the launcher icon, the small icon, the splash screen and the tracker. Never a vendor's logo |
 | Lost | The link state once a connection has ended without the probe reported docked, until the probe is heard again, is reported docked, or a new connection turns silent |
 | Monitoring | What a client does with a probe from the moment it asks for its readings until the cook ends or the probe is docked. Code, specs and docs say monitor; the app's text says follow ("Stop following", "Follow automatically") |
 | Nearby | The presence of a saved probe that a client's scan heard within the last 30 seconds. `Presence::Nearby` in the core |
@@ -59,10 +61,13 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Silence threshold | How long a connection may go without new readings before it is silent. Each driver declares its own: 10 s for the Thermomix Sensor |
 | Silent | The link state of an open connection that has brought no new readings for its driver's silence threshold, the probe not reported docked. A client may drop it |
 | Slot | One of the charger's two simultaneous client connections |
+| Small icon | The logo's flame alone, in white, at the head of every notification of a cook and in the status bar. Android reads only its shape. `ic_notification` in the app |
 | Snapshot | The latest values known for one probe: channels, cook status, battery, signal, docked |
 | Source | Where the app gets values: Bluetooth (direct mode), event stream or MQTT (gateway mode) |
 | Spec | What Rotisseur does today, under `openspec/specs/`, as requirements with scenarios |
 | Spike | A short, time-boxed experiment that answers a technical question. Its output is a decision; its code is thrown away |
+| Splash screen | What Android shows while the app starts from cold or from a closed task: the logo lighting up once, 0.8 s, still when animations are removed. The app leaves it once the logo is lit and its first screen is ready |
 | Target | The core temperature at which the cook is done, set on the Thermomix |
 | Thermomix | The kitchen appliance that sets up and drives a Sensor cook |
 | Time to target | The probe's elapsed cooking time when the cook reached its target, the last time it did. Known only when the change from cooking to target reached was seen, since the count goes on after the target |
+| Tracker | The icon that rides the Live Update's bar at the core: the logo, its flame white on an aubergine disc, the theme's accent. `ic_live_update_tracker` in the app |

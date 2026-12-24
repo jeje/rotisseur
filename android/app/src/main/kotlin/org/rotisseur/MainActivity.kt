@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before the first screen draws, which would otherwise end the logo's lighting.
+        leaveSplashOnceLogoLit()
         // Not again once recreated: the screen shown since was kept.
         if (savedInstanceState == null) openedCook = intent.cookAddress()
         enableEdgeToEdge()

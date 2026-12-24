@@ -276,7 +276,7 @@ class MonitorService : Service() {
         if (foregroundOwed) {
             foregroundOwed = false
             try {
-                val placeholder = Notification.Builder(this, CookNotifications.CHANNEL_ONGOING).setSmallIcon(R.drawable.ic_launcher_foreground).build()
+                val placeholder = Notification.Builder(this, CookNotifications.CHANNEL_ONGOING).setSmallIcon(R.drawable.ic_notification).build()
                 ServiceCompat.startForeground(this, IDLE_NOTIFICATION, placeholder, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             } catch (refused: RuntimeException) {
                 Log.w(TAG, "Android refused the foreground to a service about to stop", refused)
