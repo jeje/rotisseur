@@ -26,6 +26,7 @@ import org.rotisseur.ui.components.Icon
 import org.rotisseur.ui.components.Label
 import org.rotisseur.ui.components.PrimaryButton
 import org.rotisseur.ui.components.SideBySide
+import org.rotisseur.ui.components.Snackbar
 import org.rotisseur.ui.components.StateChip
 import org.rotisseur.ui.components.StateTone
 import org.rotisseur.ui.components.TemperatureReadout
@@ -109,7 +110,8 @@ enum class SignalLevel { Weak, Fair, Good }
  * stands, the link, and the values in whole degrees, the last known while the probe is unheard.
  * [phoneSignal], how well the phone hears the charger, and [probeSignal], how well the charger
  * hears the probe, are null while the probe is not heard or the level is not known. [startCelsius]
- * is the core at the start of cooking, where the progress starts.
+ * is the core at the start of cooking, where the progress starts. [incompleteData] is the core's
+ * frame problem, null while the probe's frames arrive whole.
  */
 data class CookScreenState(
     val probeName: String,
@@ -123,6 +125,7 @@ data class CookScreenState(
     val elapsedMinutes: Int?,
     val phoneSignal: SignalLevel?,
     val probeSignal: SignalLevel?,
+    val incompleteData: IncompleteData? = null,
 )
 
 /**
@@ -132,7 +135,8 @@ data class CookScreenState(
  * links. [onAboutGateway] is null while no page explains the gateway, and D8 then offers only
  * "Try again".
  * [onTurnOnBluetooth] is D1's "Turn on". D3 sits on top while [notificationsOff]: "Turn on" calls
- * [onTurnOnNotifications].
+ * [onTurnOnNotifications]. The incomplete data chip, under the state chip, calls [onIncompleteData].
+ * While [codeCopied], "Code copied" shows over "Stop following", where the system confirms no copy.
  */
 @Composable
 fun CookScreen(
@@ -147,6 +151,8 @@ fun CookScreen(
     onAboutGateway: (() -> Unit)? = null,
     notificationsOff: Boolean = false,
     onTurnOnNotifications: () -> Unit = {},
+    onIncompleteData: () -> Unit = {},
+    codeCopied: Boolean = false,
 ) {
     val heard = state.link == CookScreenLink.Heard
     WizardScaffold(modifier) {
@@ -176,7 +182,10 @@ fun CookScreen(
                 state.stage is CookScreenStage.TargetReached -> ValueTone.Reached
                 else -> ValueTone.Normal
             }
-            StateChip(chipText(state.stage), tone = chipTone(state.stage, heard))
+            Column {
+                StateChip(chipText(state.stage), tone = chipTone(state.stage, heard))
+                state.incompleteData?.let { IncompleteDataChip(it, onIncompleteData) }
+            }
             Readout(state, tone)
             Progress(state, tone)
             Remaining(state, onGotIt, onDone)
@@ -199,6 +208,12 @@ fun CookScreen(
                     tone = if (heard) ValueTone.Normal else ValueTone.Dimmed,
                 )
             }
+        }
+        if (codeCopied) {
+            Snackbar(
+                stringResource(R.string.code_copied),
+                Modifier.padding(start = RotisseurDimensions.margin, end = RotisseurDimensions.margin, top = 8.dp),
+            )
         }
         // Pinned under the values, out of their scroll, so that it is in view on every screen.
         TextButton(

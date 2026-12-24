@@ -64,6 +64,21 @@
     <!-- B3: a row of Your probes while a cook is followed, "Cooking · 52 °C", then "12:34 left". -->
     <string name="row_cook" translatable="false">%1$s · %2$s</string>
     <string name="row_left">%1$s left</string>
+    <!-- The incomplete data chip, under the state chip, and its sheet: the core keeps rejecting the
+         probe's frames. The argument is the problem's code, "F1"; the code the sheet shows is the
+         core's, in English, and is not translated. -->
+    <string name="chip_incomplete_data">Incomplete data · %1$s</string>
+    <string name="action_show_details">Show details</string>
+    <string name="incomplete_data_title">Incomplete data</string>
+    <string name="incomplete_data_cut_short">Frames from the probe arrive cut short.</string>
+    <string name="incomplete_data_damaged">Frames from the probe arrive damaged.</string>
+    <string name="incomplete_data_missing_status">Following goes on; the remaining time, the elapsed time and the probe\'s signal are missing.</string>
+    <string name="incomplete_data_missing_temperatures">Following goes on; the temperatures may be missing or late.</string>
+    <string name="incomplete_data_missing_setup">Following goes on; the target may be missing or late.</string>
+    <string name="incomplete_data_missing_battery">Following goes on; the battery and the probe\'s return to its charger may be missing or late.</string>
+    <string name="incomplete_data_report">Report this code to the developer:</string>
+    <string name="action_copy_code">Copy the code</string>
+    <string name="code_copied">Code copied</string>
 
 
     <!-- Actions. -->

@@ -1,7 +1,7 @@
 //! The `gateway-component` and `gateway-home-assistant` scenarios that run on the test clock: one
 //! test per scenario, fed with the recorded advertisements and frames, from synthetic device
-//! addresses. Coexistence with a Bluetooth proxy, the example's audit and the entity names are
-//! checked on the ESPHome build.
+//! addresses, and frames cut short from them. Coexistence with a Bluetooth proxy, the example's
+//! audit and the entity names are checked on the ESPHome build.
 
 #![expect(
     clippy::unwrap_used,
@@ -12,7 +12,8 @@ use rotisseur_core::AnyDriver;
 use rotisseur_core::cook_progress::{CookProgress, RemainingTime};
 use rotisseur_core::driver::{Driver, GattOperation, Session};
 use rotisseur_core::gateway::{
-    Action, DeviceAddress, Entities, Entity, Gateway, Publisher, cook_state_name, link_state_name,
+    Action, DeviceAddress, Entities, Entity, Gateway, Publisher, cook_state_name,
+    incomplete_data_name, link_state_name,
 };
 use rotisseur_core::link::{LinkState, LinkTracker};
 use rotisseur_core::model::{ChannelKind, CookState, CookStatus, Snapshot, Timestamp};
@@ -407,9 +408,10 @@ fn before_the_first_readings() {
     assert_eq!(entities.ambient_celsius, None);
     assert_eq!(entities.target_celsius, None);
     assert_eq!(entities.link_state, LinkState::Waiting);
-    // The first publication still sends the link state, so that Home Assistant reads waiting.
+    // The first publication still sends the link state, so that Home Assistant reads waiting,
+    // and incomplete data, so that it reads none.
     let (_, changed) = gateway.publish(T);
-    assert_eq!(changed.bits(), Entity::LinkState.bit());
+    assert_eq!(changed.bits(), Entity::LinkState.bit() | Entity::IncompleteData.bit());
 }
 
 fn cooking(remaining_seconds: Option<u32>) -> CookStatus {
@@ -523,4 +525,72 @@ fn state_names() {
     ]
     .map(|state| link_state_name(state).to_str().unwrap());
     assert_eq!(link, ["waiting", "connected", "silent", "lost", "docked"]);
+}
+
+// Incomplete data
+
+/// The desk session's cook status frames, cut short to the 20 bytes a link with the default MTU
+/// delivers.
+fn cut_status_frames() -> Vec<Frame> {
+    frames(PROBE, DESK, "EstimatorCookStatus")
+        .into_iter()
+        .map(|mut frame| {
+            frame.value.truncate(20);
+            frame
+        })
+        .collect()
+}
+
+/// Hands `gateway` `frame` at `at`, which it rejects.
+fn reject(gateway: &mut Gateway, frame: &Frame, at: Timestamp) {
+    let uuid = characteristic::named(&frame.characteristic).unwrap();
+    assert!(gateway.on_frame(uuid, &frame.value, at).is_err());
+}
+
+/// The incomplete data entity's value in `entities`.
+fn incomplete_data(entities: &Entities) -> &'static str {
+    incomplete_data_name(entities.frame_problem).to_str().unwrap()
+}
+
+#[test]
+fn cut_status_frames_through_the_gateway() {
+    let mut gateway = Gateway::new(DRIVER, None);
+    connect(&mut gateway, FIRST, T);
+    let mut published = Vec::new();
+    for (index, frame) in cut_status_frames().iter().take(4).enumerate() {
+        let at = T.plus_millis(1_000 * (index as u64 + 1));
+        reject(&mut gateway, frame, at);
+        let (entities, changed) = gateway.publish(at);
+        if changed.contains(Entity::IncompleteData) {
+            published.push(incomplete_data(&entities));
+        }
+    }
+    assert_eq!(published, ["none", "F1 · status"], "published once, at the third frame");
+    assert_eq!(gateway.frame_problem().unwrap().to_string(), "F1 · status · 4");
+
+    let whole = frames(PROBE, DESK, "EstimatorCookStatus").swap_remove(0);
+    receive(&mut gateway, &whole, T.plus_millis(5_000));
+    let (entities, changed) = gateway.publish(T.plus_millis(5_000));
+    assert!(changed.contains(Entity::IncompleteData));
+    assert_eq!(incomplete_data(&entities), "none");
+}
+
+#[test]
+fn frames_while_not_connected() {
+    let mut gateway = Gateway::new(DRIVER, None);
+    connect(&mut gateway, FIRST, T);
+    for frame in cut_status_frames().iter().take(3) {
+        reject(&mut gateway, frame, T);
+    }
+    gateway.on_disconnected(T.plus_millis(1_000));
+    let whole = frames(PROBE, DESK, "EstimatorCookStatus").swap_remove(0);
+    receive(&mut gateway, &whole, T.plus_millis(2_000));
+    assert_eq!(incomplete_data(&gateway.entities(T.plus_millis(2_000))), "F1 · status");
+}
+
+#[test]
+fn incomplete_data_before_any_frame() {
+    let gateway = Gateway::new(DRIVER, None);
+    assert_eq!(gateway.frame_problem(), None);
+    assert_eq!(incomplete_data(&gateway.entities(T)), "none");
 }

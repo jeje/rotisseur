@@ -7,11 +7,14 @@
 pub mod gateway;
 pub mod listing;
 
-pub use rotisseur_domain::{cook_events, cook_progress, driver, link, model, signal};
+pub use rotisseur_domain::{
+    cook_events, cook_progress, driver, frame_problems, link, model, signal,
+};
 pub use rotisseur_thermomix_sensor as thermomix_sensor;
 
 use rotisseur_domain::driver::{
-    Advertisement, Disconnection, DiscoveryFilter, Driver, FrameError, GattOperation, Session, Uuid,
+    Advertisement, Disconnection, DiscoveryFilter, Driver, FrameContent, FrameError, GattOperation,
+    Session, Uuid,
 };
 use rotisseur_domain::model::{Capabilities, Snapshot, Timestamp};
 use rotisseur_thermomix_sensor::{ThermomixSensor, ThermomixSensorSession};
@@ -64,6 +67,12 @@ impl Driver for AnyDriver {
     fn connection_script(&self) -> &'static [GattOperation] {
         match self {
             Self::ThermomixSensor(driver) => driver.connection_script(),
+        }
+    }
+
+    fn frame_content(&self, characteristic: Uuid) -> Option<FrameContent> {
+        match self {
+            Self::ThermomixSensor(driver) => driver.frame_content(characteristic),
         }
     }
 

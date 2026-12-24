@@ -10,8 +10,13 @@ import org.rotisseur.monitoring.MonitorState
 import org.rotisseur.ui.cook.CookScreenLink
 import org.rotisseur.ui.cook.CookScreenStage
 import org.rotisseur.ui.cook.CookScreenState
+import org.rotisseur.ui.cook.IncompleteData
+import org.rotisseur.ui.cook.MissingData
 import org.rotisseur.ui.cook.SignalLevel
 import org.rotisseur.ui.probes.RowCook
+import uniffi.rotisseur_uniffi.FrameContent
+import uniffi.rotisseur_uniffi.FrameProblem
+import uniffi.rotisseur_uniffi.FrameProblemKind
 import uniffi.rotisseur_uniffi.ScanSignalLevel
 
 /**
@@ -38,6 +43,7 @@ fun MonitorState.toScreen(
     elapsedMinutes = values.elapsedSeconds?.let { (it / 60).toInt() },
     phoneSignal = phoneSignal?.takeIf { bluetoothOn }?.toScreen(),
     probeSignal = probeSignal?.takeIf { bluetoothOn }?.toScreen(),
+    incompleteData = frameProblem?.toScreen(),
 )
 
 /** The list's B3 row of a monitored probe. */
@@ -67,6 +73,19 @@ private fun LinkView.toScreen(nowMillis: Long, timeOfDay: (Long) -> String): Coo
     is LinkView.Lost -> CookScreenLink.Lost(lastHeardMillis?.let(timeOfDay))
     LinkView.Busy -> CookScreenLink.Busy
 }
+
+/** The core's frame problem as the incomplete data chip and its sheet show it, its text unchanged. */
+private fun FrameProblem.toScreen(): IncompleteData = IncompleteData(
+    code = code,
+    text = text,
+    damaged = kind == FrameProblemKind.BAD_CHECKSUM,
+    missing = when (content) {
+        FrameContent.TEMPERATURES -> MissingData.Temperatures
+        FrameContent.COOK_STATUS -> MissingData.CookStatus
+        FrameContent.COOK_SETUP -> MissingData.CookSetup
+        FrameContent.BATTERY -> MissingData.Battery
+    },
+)
 
 private fun ScanSignalLevel.toScreen(): SignalLevel = when (this) {
     ScanSignalLevel.GOOD -> SignalLevel.Good

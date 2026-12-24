@@ -349,6 +349,37 @@ class CookMonitorTest {
     }
 
     @Test
+    fun `status frames cut short - the screen reads incomplete data, the log hears each frame`() {
+        val rejected = mutableListOf<RejectedFrame>()
+        CookMonitor(SENSOR, onRejected = rejected::add).use { monitoring ->
+            val lines = recording(DESK)
+            val player = Player(monitoring, lines.first().atMillis)
+            // At Android's default MTU, a status frame arrives with its first 20 bytes alone.
+            val cut = lines.filter { it.name != null }.map { line ->
+                if (line.name == "EstimatorCookStatus") Recorded(line.atMillis, line.name, line.value.copyOf(20)) else line
+            }
+            val statuses = cut.withIndex().filter { it.value.name == "EstimatorCookStatus" }.map { it.index }
+            cut.take(statuses[1] + 1).forEach(player::play)
+            assertNull(player.state().frameProblem, "two cut frames are not a problem yet")
+
+            cut.take(statuses[2] + 1).drop(statuses[1] + 1).forEach(player::play)
+            val problem = assertNotNull(player.state().frameProblem)
+            assertEquals("F1 · status · 3", problem.text)
+            assertEquals(3, rejected.size)
+            val third = rejected.last()
+            assertEquals(problem, third.problem)
+            assertEquals(
+                "Frame rejected from eebdfbf7-3125-495f-9a70-7e36799c9a65: 20 bytes, 31 expected; F1 · status · 3",
+                third.description,
+            )
+
+            val whole = lines.first { it.name == "EstimatorCookStatus" && it.atMillis > player.now }
+            player.play(whole)
+            assertNull(player.state().frameProblem, "a whole status frame clears it")
+        }
+    }
+
+    @Test
     fun `stop monitoring ends it, and nothing comes after`() {
         CookMonitor(SENSOR).use { monitoring ->
             assertEquals(NextStep.End(Ending.STOPPED), monitoring.stop())

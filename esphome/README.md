@@ -78,6 +78,7 @@ automations can rely on them across updates.
 | `remaining_time` | Remaining time | `sensor.<device>_remaining_time` | Minutes, whole, rounded up |
 | `cook_state` | Cook state | `sensor.<device>_cook_state` | `idle`, `target_set`, `cooking`, `target_reached`, `resting`, `ended`, `unrecognized` |
 | `link_state` | Link state | `sensor.<device>_link_state` | `waiting`, `connected`, `silent`, `lost`, `docked` (diagnostic) |
+| `incomplete_data` | Incomplete data | `sensor.<device>_incomplete_data` | `none`, or a frame problem's code and content, as `F1 · status` (diagnostic) |
 
 A value the core does not have reads unknown, never zero: no temperature before the first
 reading, no target before one is set. The remaining time reads 0 once the target is reached, and
@@ -86,6 +87,12 @@ unknown while there is no cook or no estimate yet.
 The link state tells a finished cook from a failure: `docked` when the probe is back in its
 charger, `lost` when it went out of reach mid-cook, `waiting` before the gateway has ever been
 connected.
+
+Incomplete data reads `none` until frames of one content keep being dropped: three in a row of the
+probe's temperatures, cook status, cook setup or battery. It then reads the problem's code and that
+content, as `F1 · status` for status frames that arrive cut short, until a frame of that content
+arrives whole; a reconnection does not clear it. [`docs/PROBLEM-CODES.md`](../docs/PROBLEM-CODES.md)
+lists the codes, the same the app shows.
 
 ## Connection budget
 

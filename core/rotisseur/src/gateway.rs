@@ -6,8 +6,8 @@
 //! driver claims, or only the configured address. It takes what the board reports (advertising
 //! packets, connection events and frames, each with the board's time) and answers what to do next:
 //! connect, run the driver's next connection step, or drop a silent connection. Between those, it
-//! gives what to show: the latest values, the link state and the remaining time, and the
-//! [`Entities`] a board publishes, with those that changed since it last published.
+//! gives what to show: the latest values, the link state, the remaining time and the frame problem,
+//! and the [`Entities`] a board publishes, with those that changed since it last published.
 //!
 //! The link is kept open: after a connection ends, for any reason, or an attempt fails, the next
 //! advertising packet of the monitored device brings a new attempt. A connection that turns silent
@@ -22,7 +22,10 @@
 use core::ffi::CStr;
 
 use rotisseur_domain::cook_progress::{CookProgress, RemainingTime};
-use rotisseur_domain::driver::{Advertisement, Driver, FrameError, GattOperation, Session, Uuid};
+use rotisseur_domain::driver::{
+    Advertisement, Driver, FrameContent, FrameError, GattOperation, Session, Uuid,
+};
+use rotisseur_domain::frame_problems::{FrameHealth, FrameProblem};
 use rotisseur_domain::link::{LinkState, LinkTracker};
 use rotisseur_domain::model::{ChannelKind, CookState, Snapshot, Timestamp};
 
@@ -96,6 +99,8 @@ pub struct Gateway {
     link: LinkTracker,
     /// The cook's remaining time, across connections.
     progress: CookProgress,
+    /// The frames rejected in a row, across connections.
+    health: FrameHealth,
     /// What the board last published.
     publisher: Publisher,
 }
@@ -115,6 +120,7 @@ impl Gateway {
             kept: Snapshot::default(),
             link: LinkTracker::new(&driver),
             progress: CookProgress::new(),
+            health: FrameHealth::new(),
             publisher: Publisher::new(),
         }
     }
@@ -186,11 +192,12 @@ impl Gateway {
     }
 
     /// Takes a frame read or notified on the open connection from `characteristic`, received at
-    /// `at`. A frame outside an open connection is ignored.
+    /// `at`. A frame outside an open connection is ignored, and counts for no frame problem.
     ///
     /// # Errors
     ///
-    /// [`FrameError`] when the frame is damaged. It is dropped, and the previous values remain.
+    /// [`FrameError`] when the frame is damaged. It is dropped, and the previous values remain;
+    /// it counts towards a frame problem ([`frame_problem`](Self::frame_problem)).
     pub fn on_frame(
         &mut self,
         characteristic: Uuid,
@@ -201,6 +208,7 @@ impl Gateway {
             return Ok(());
         }
         let result = self.session.on_frame(characteristic, value, at);
+        self.health.record(self.driver.frame_content(characteristic), &result);
         let fresh = self.session.snapshot();
         self.shown = self.kept.laid_over(fresh);
         self.link.update(fresh);
@@ -257,10 +265,17 @@ impl Gateway {
         self.progress.remaining_time(now)
     }
 
+    /// The content whose frames the driver keeps rejecting, if any, across connections.
+    #[must_use]
+    pub fn frame_problem(&self) -> Option<FrameProblem> {
+        self.health.problem()
+    }
+
     /// The entities' values at `now`.
     #[must_use]
     pub fn entities(&self, now: Timestamp) -> Entities {
         Entities::new(&self.shown, self.remaining_time(now), self.link_state(now))
+            .with_frame_problem(self.frame_problem())
     }
 
     /// The entities' values at `now`, to publish, with those that changed since the last call
@@ -291,17 +306,21 @@ pub enum Entity {
     CookState,
     /// Link state, one of the names [`link_state_name`] gives.
     LinkState,
+    /// Incomplete data: the frame problem's code and content, as [`incomplete_data_name`] gives
+    /// them, or `none`. A diagnostic entity.
+    IncompleteData,
 }
 
 impl Entity {
     /// Every entity.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::CoreTemperature,
         Self::AmbientTemperature,
         Self::TargetTemperature,
         Self::RemainingTime,
         Self::CookState,
         Self::LinkState,
+        Self::IncompleteData,
     ];
 
     /// The entity's bit in [`Changed::bits`].
@@ -314,6 +333,7 @@ impl Entity {
             Self::RemainingTime => 3,
             Self::CookState => 4,
             Self::LinkState => 5,
+            Self::IncompleteData => 6,
         }
     }
 }
@@ -366,10 +386,13 @@ pub struct Entities {
     pub cook_state: Option<CookState>,
     /// Link state.
     pub link_state: LinkState,
+    /// The frame problem, `None` without one. Its count is not published: the entity changes
+    /// when the problem appears, changes code or content, or clears.
+    pub frame_problem: Option<FrameProblem>,
 }
 
 impl Entities {
-    /// The entities that show `snapshot`, with `remaining` and `link`.
+    /// The entities that show `snapshot`, with `remaining` and `link`, and no frame problem.
     #[must_use]
     pub fn new(snapshot: &Snapshot, remaining: RemainingTime, link: LinkState) -> Self {
         let celsius = |kind| snapshot.channels.get(kind).map(|channel| channel.celsius);
@@ -380,10 +403,18 @@ impl Entities {
             remaining_minutes: remaining_minutes(remaining),
             cook_state: snapshot.cook.map(|cook| cook.state),
             link_state: link,
+            frame_problem: None,
         }
     }
 
-    /// Every entity unknown, the link waiting: what Home Assistant shows before any publication.
+    /// The same entities, with `problem` as the frame problem.
+    #[must_use]
+    pub const fn with_frame_problem(self, problem: Option<FrameProblem>) -> Self {
+        Self { frame_problem: problem, ..self }
+    }
+
+    /// Every entity unknown, the link waiting, no frame problem: what Home Assistant shows before
+    /// any publication.
     const UNKNOWN: Self = Self {
         core_celsius: None,
         ambient_celsius: None,
@@ -391,6 +422,7 @@ impl Entities {
         remaining_minutes: None,
         cook_state: None,
         link_state: LinkState::Waiting,
+        frame_problem: None,
     };
 
     /// The entities whose published value differs from `earlier`'s. A cook state that turns
@@ -414,6 +446,11 @@ impl Entities {
                 Entity::LinkState,
                 link_state_name(self.link_state) != link_state_name(earlier.link_state),
             )
+            .with_if(
+                Entity::IncompleteData,
+                incomplete_data_name(self.frame_problem)
+                    != incomplete_data_name(earlier.frame_problem),
+            )
     }
 }
 
@@ -434,11 +471,15 @@ impl Publisher {
     }
 
     /// Publishes `entities`: the ones that changed since the last call, or on the first call
-    /// every entity with a value, and the link state.
+    /// every entity with a value, the link state and incomplete data, so that Home Assistant
+    /// reads them from the start.
     pub fn publish(&mut self, entities: &Entities) -> Changed {
         let changed = match self.published {
             Some(published) => entities.changed_since(&published),
-            None => entities.changed_since(&Entities::UNKNOWN).with(Entity::LinkState),
+            None => entities
+                .changed_since(&Entities::UNKNOWN)
+                .with(Entity::LinkState)
+                .with(Entity::IncompleteData),
         };
         self.published = Some(*entities);
         changed
@@ -479,5 +520,23 @@ pub const fn link_state_name(state: LinkState) -> &'static CStr {
         LinkState::Silent { .. } => c"silent",
         LinkState::Lost => c"lost",
         LinkState::Docked => c"docked",
+    }
+}
+
+/// The frame problem's code and content as the incomplete data entity reads them, `F1 · status`,
+/// the same in every language; `none` without a problem. The count is left out, so that the
+/// entity does not change with every rejected frame.
+#[must_use]
+pub const fn incomplete_data_name(problem: Option<FrameProblem>) -> &'static CStr {
+    let Some(FrameProblem { content, error, .. }) = problem else { return c"none" };
+    match (error, content) {
+        (FrameError::WrongLength { .. }, FrameContent::Temperatures) => c"F1 · temperatures",
+        (FrameError::WrongLength { .. }, FrameContent::CookStatus) => c"F1 · status",
+        (FrameError::WrongLength { .. }, FrameContent::CookSetup) => c"F1 · setup",
+        (FrameError::WrongLength { .. }, FrameContent::Battery) => c"F1 · battery",
+        (FrameError::BadChecksum, FrameContent::Temperatures) => c"F2 · temperatures",
+        (FrameError::BadChecksum, FrameContent::CookStatus) => c"F2 · status",
+        (FrameError::BadChecksum, FrameContent::CookSetup) => c"F2 · setup",
+        (FrameError::BadChecksum, FrameContent::Battery) => c"F2 · battery",
     }
 }

@@ -51,6 +51,49 @@ pub enum FrameError {
     BadChecksum,
 }
 
+impl FrameError {
+    /// The short code a person passes on to the developer: `F1` for a frame of the wrong length,
+    /// `F2` for a damaged one. Stable: `docs/PROBLEM-CODES.md` lists them.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::WrongLength { .. } => "F1",
+            Self::BadChecksum => "F2",
+        }
+    }
+}
+
+/// What the frames of a characteristic carry, without a brand: frame problems are counted for
+/// each content apart (see [`crate::frame_problems`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum FrameContent {
+    /// The probe's temperatures.
+    Temperatures,
+    /// Where the cook stands: its state, its times, the probe's signal.
+    CookStatus,
+    /// How the cook is set: its target.
+    CookSetup,
+    /// The battery level.
+    Battery,
+}
+
+impl FrameContent {
+    /// Every content, in the order a tie between frame problems goes by.
+    pub const ALL: [Self; 4] =
+        [Self::Temperatures, Self::CookStatus, Self::CookSetup, Self::Battery];
+
+    /// Its name in a problem code: lower case, in English, the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Temperatures => "temperatures",
+            Self::CookStatus => "status",
+            Self::CookSetup => "setup",
+            Self::Battery => "battery",
+        }
+    }
+}
+
 /// How a connection ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Disconnection {
@@ -80,6 +123,11 @@ pub trait Driver {
 
     /// The operations a client performs, in order, once connected.
     fn connection_script(&self) -> &'static [GattOperation];
+
+    /// What the frames of `characteristic` carry, or `None` for a characteristic the driver does
+    /// not decode: its frames neither count towards a frame problem nor clear one. Every
+    /// characteristic the sessions decode has a content.
+    fn frame_content(&self, characteristic: Uuid) -> Option<FrameContent>;
 
     /// How long, in milliseconds, a connection may go without new readings from the probe before
     /// it counts as silent. Longer than any gap between two new readings in the recordings of the

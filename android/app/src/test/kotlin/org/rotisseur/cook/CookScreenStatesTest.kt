@@ -10,8 +10,13 @@ import org.rotisseur.monitoring.LinkView
 import org.rotisseur.monitoring.MonitorState
 import org.rotisseur.ui.cook.CookScreenLink
 import org.rotisseur.ui.cook.CookScreenStage
+import org.rotisseur.ui.cook.IncompleteData
+import org.rotisseur.ui.cook.MissingData
 import org.rotisseur.ui.cook.SignalLevel
 import uniffi.rotisseur_uniffi.CookSummary
+import uniffi.rotisseur_uniffi.FrameContent
+import uniffi.rotisseur_uniffi.FrameProblem
+import uniffi.rotisseur_uniffi.FrameProblemKind
 import uniffi.rotisseur_uniffi.ScanSignalLevel
 
 private val VALUES = CookValues(
@@ -84,5 +89,18 @@ class CookScreenStatesTest {
             assertEquals(null, screen.phoneSignal, "$view")
             assertEquals(null, screen.probeSignal, "$view")
         }
+    }
+
+    @Test
+    fun `a frame problem reads as incomplete data, its code and text unchanged`() {
+        fun incomplete(problem: FrameProblem?) = state(CookStage.NoCook).copy(frameProblem = problem)
+            .toScreen("Probe", "thermomix-sensor", 60_000, bluetoothOn = true, TIME_OF_DAY).incompleteData
+
+        val cut = FrameProblem("F1", FrameProblemKind.WRONG_LENGTH, FrameContent.COOK_STATUS, 3u, "F1 · status · 3")
+        val damaged = FrameProblem("F2", FrameProblemKind.BAD_CHECKSUM, FrameContent.TEMPERATURES, 5u, "F2 · temperatures · 5")
+
+        assertEquals(IncompleteData("F1", "F1 · status · 3", damaged = false, MissingData.CookStatus), incomplete(cut))
+        assertEquals(IncompleteData("F2", "F2 · temperatures · 5", damaged = true, MissingData.Temperatures), incomplete(damaged))
+        assertEquals(null, incomplete(null))
     }
 }

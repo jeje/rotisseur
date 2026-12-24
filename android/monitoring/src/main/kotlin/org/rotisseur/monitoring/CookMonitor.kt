@@ -1,7 +1,8 @@
 // One probe monitored, without Android: the app hands it the connection's frames, its opening and
 // end, the phone's signal strength and the time on its timer; it feeds the core's probe monitor, says
 // what to do next with the connection, and gives the cook screen's state (`cook-monitoring`,
-// docs/UX.md C1 to C7 and D5 to D8). It decides nothing about a cook: the core does.
+// docs/UX.md C1 to C7 and D5 to D8), with the frames the driver keeps rejecting (`cook-screen` ›
+// Incomplete data chip). It decides nothing about a cook: the core does.
 package org.rotisseur.monitoring
 
 import java.util.UUID
@@ -11,6 +12,7 @@ import uniffi.rotisseur_uniffi.CookState
 import uniffi.rotisseur_uniffi.CookSummary
 import uniffi.rotisseur_uniffi.Disconnection
 import uniffi.rotisseur_uniffi.FrameException
+import uniffi.rotisseur_uniffi.FrameProblem
 import uniffi.rotisseur_uniffi.LinkState
 import uniffi.rotisseur_uniffi.ProbeMonitor
 import uniffi.rotisseur_uniffi.RemainingTime
@@ -42,8 +44,15 @@ sealed interface NextStep {
  * core, started again, raises target reached once more, and the screen does not ask again.
  * [startCoreCelsius] restores the core the cook started from, which the progress bar counts from:
  * the cook the probe reports first takes it if it has already started cooking.
+ * [onRejected] hears of each frame the driver rejects, for the app's log: it is called with the
+ * monitor's lock held, and must return at once.
  */
-class CookMonitor(val driverKey: String, acknowledged: Boolean = false, startCoreCelsius: Float? = null) : AutoCloseable {
+class CookMonitor(
+    val driverKey: String,
+    acknowledged: Boolean = false,
+    startCoreCelsius: Float? = null,
+    private val onRejected: (RejectedFrame) -> Unit = {},
+) : AutoCloseable {
     private val monitored = ProbeMonitor(driverKey).also { monitor ->
         startCoreCelsius?.let(monitor::restoreStartCoreCelsius)
     }
@@ -75,14 +84,16 @@ class CookMonitor(val driverKey: String, acknowledged: Boolean = false, startCor
 
     /**
      * A frame received at [atMillis] from [characteristic]. Returns the cook events it raised; a
-     * damaged frame is dropped, and raises none.
+     * damaged frame is dropped, raises none, and goes to [onRejected]: the core counts it towards
+     * a frame problem, which [state] gives.
      */
     @Synchronized
     fun frame(characteristic: UUID, value: ByteArray, atMillis: Long): List<CookEvent> {
         if (ending != null) return emptyList()
         val events = try {
             monitored.onFrame(characteristic, value, atMillis.toULong())
-        } catch (_: FrameException) {
+        } catch (error: FrameException) {
+            onRejected(RejectedFrame(characteristic, value.size, error, monitored.frameProblem()))
             return emptyList()
         }
         observe(events, atMillis)
@@ -192,6 +203,7 @@ class CookMonitor(val driverKey: String, acknowledged: Boolean = false, startCor
             phoneSignal = signalLevel(phoneDbm).takeIf { heard },
             probeSignal = signalLevel(snapshot.signalDbm?.toInt()).takeIf { heard },
             ended = ending,
+            frameProblem = monitored.frameProblem(),
         )
     }
 
@@ -327,7 +339,35 @@ data class MonitorState(
     /** How well the charger hears the probe, while the probe is heard; null otherwise. */
     val probeSignal: ScanSignalLevel?,
     val ended: Ending?,
+    /**
+     * The frames of one content that the driver keeps rejecting, three in a row at least, across
+     * connections; null once one of them arrives whole. The screen shows it whatever the stage and
+     * the link.
+     */
+    val frameProblem: FrameProblem? = null,
 )
+
+/**
+ * A frame the driver rejected: from [characteristic], [length] bytes long, why, and the frame
+ * problem it is part of once three in a row of its content were; null before. No device address
+ * or serial: it may go to the log as it is.
+ */
+data class RejectedFrame(
+    val characteristic: UUID,
+    val length: Int,
+    val error: FrameException,
+    val problem: FrameProblem?,
+) {
+    /** One line for the log: the characteristic, why it was rejected, and the problem's text. */
+    val description: String
+        get() {
+            val why = when (error) {
+                is FrameException.WrongLength -> "$length bytes, ${error.expected} expected"
+                is FrameException.BadChecksum -> "$length bytes, checksum does not match"
+            }
+            return "Frame rejected from $characteristic: $why; ${problem?.text ?: "no frame problem yet"}"
+        }
+}
 
 /** Where the cook stands, from the core's remaining time and cook events (C1 to C7). */
 sealed interface CookStage {

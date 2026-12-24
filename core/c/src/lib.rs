@@ -32,7 +32,7 @@ use core::{ptr, slice};
 use rotisseur_core::DRIVERS;
 use rotisseur_core::driver::{AdvertisingPacket, Driver, FrameError, GattOperation, Uuid};
 use rotisseur_core::gateway::{
-    Action, DeviceAddress, Entity, Gateway, cook_state_name, link_state_name,
+    Action, DeviceAddress, Entity, Gateway, cook_state_name, incomplete_data_name, link_state_name,
 };
 use rotisseur_core::model::Timestamp;
 
@@ -152,6 +152,8 @@ pub const ROTISSEUR_CHANGED_REMAINING_TIME: u8 = 8;
 pub const ROTISSEUR_CHANGED_COOK_STATE: u8 = 16;
 /// Link state changed.
 pub const ROTISSEUR_CHANGED_LINK_STATE: u8 = 32;
+/// Incomplete data changed: a frame problem appeared, changed code or content, or cleared.
+pub const ROTISSEUR_CHANGED_INCOMPLETE_DATA: u8 = 64;
 
 /// The values to publish, with those that changed since the last publication. A number is NaN
 /// when unknown, which ESPHome publishes as unknown.
@@ -170,6 +172,9 @@ pub struct RotisseurEntities {
     pub cook_state: *const c_char,
     /// Link state, a static string.
     pub link_state: *const c_char,
+    /// Incomplete data, a static string: the frame problem's code and content, as `F1 · status`,
+    /// or `none`.
+    pub incomplete_data: *const c_char,
     /// The entities to publish, one `ROTISSEUR_CHANGED_*` bit each.
     pub changed: u8,
 }
@@ -349,7 +354,7 @@ pub unsafe extern "C" fn rotisseur_gateway_poll(
 }
 
 /// Writes into `entities` the values at `now_ms`, with the entities that changed since the last
-/// call; on the first call, every entity with a value and the link state.
+/// call; on the first call, every entity with a value, the link state and incomplete data.
 ///
 /// # Safety
 ///
@@ -375,6 +380,7 @@ pub unsafe extern "C" fn rotisseur_gateway_publish(
         remaining_minutes: values.remaining_minutes.map_or(f32::NAN, minutes),
         cook_state: values.cook_state.map_or(ptr::null(), |state| cook_state_name(state).as_ptr()),
         link_state: link_state_name(values.link_state).as_ptr(),
+        incomplete_data: incomplete_data_name(values.frame_problem).as_ptr(),
         changed: changed.bits(),
     };
     // SAFETY: the caller passes a pointer valid for writes, checked non-null above.
@@ -391,6 +397,7 @@ pub const fn changed_bit(entity: Entity) -> u8 {
         Entity::RemainingTime => ROTISSEUR_CHANGED_REMAINING_TIME,
         Entity::CookState => ROTISSEUR_CHANGED_COOK_STATE,
         Entity::LinkState => ROTISSEUR_CHANGED_LINK_STATE,
+        Entity::IncompleteData => ROTISSEUR_CHANGED_INCOMPLETE_DATA,
     }
 }
 

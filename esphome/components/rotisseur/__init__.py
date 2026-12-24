@@ -35,6 +35,7 @@ CONF_TARGET_TEMPERATURE = "target_temperature"
 CONF_REMAINING_TIME = "remaining_time"
 CONF_COOK_STATE = "cook_state"
 CONF_LINK_STATE = "link_state"
+CONF_INCOMPLETE_DATA = "incomplete_data"
 
 # The core built for the classic ESP32, which `just esphome-build` writes here.
 LIBRARY = Path(__file__).parent / "lib" / "esp32" / "librotisseur_c.a"
@@ -69,6 +70,9 @@ SENSORS = {
 TEXT_SENSORS = {
     CONF_COOK_STATE: text_sensor.text_sensor_schema(),
     CONF_LINK_STATE: text_sensor.text_sensor_schema(
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+    ),
+    CONF_INCOMPLETE_DATA: text_sensor.text_sensor_schema(
         entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
     ),
 }

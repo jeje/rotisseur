@@ -44,6 +44,18 @@
     <string name="nothing_to_monitor_message">Suivi arrêté : aucune cuisson depuis %1$s.</string>
     <string name="no_signal_message">Suivi arrêté : aucun signal depuis %1$s.</string>
     <string name="row_left">%1$s restant</string>
+    <string name="chip_incomplete_data">Données incomplètes · %1$s</string>
+    <string name="action_show_details">Voir le détail</string>
+    <string name="incomplete_data_title">Données incomplètes</string>
+    <string name="incomplete_data_cut_short">Des trames de la sonde arrivent coupées.</string>
+    <string name="incomplete_data_damaged">Des trames de la sonde arrivent abîmées.</string>
+    <string name="incomplete_data_missing_status">Le suivi continue ; il manque le temps restant, le temps écoulé et le signal de la sonde.</string>
+    <string name="incomplete_data_missing_temperatures">Le suivi continue ; les températures peuvent manquer ou arriver en retard.</string>
+    <string name="incomplete_data_missing_setup">Le suivi continue ; la cible peut manquer ou arriver en retard.</string>
+    <string name="incomplete_data_missing_battery">Le suivi continue ; la batterie et le retour de la sonde dans son chargeur peuvent manquer ou arriver en retard.</string>
+    <string name="incomplete_data_report">Signalez ce code au développeur :</string>
+    <string name="action_copy_code">Copier le code</string>
+    <string name="code_copied">Code copié</string>
 
     <string name="action_got_it">C\'est noté</string>
     <string name="action_stop_following">Arrêter le suivi</string>
