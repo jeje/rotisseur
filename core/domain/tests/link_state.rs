@@ -1,6 +1,8 @@
-//! The link state on the test clock, fed by the Thermomix Sensor driver: one test per scenario of
-//! the `link-state` spec. Recorded frames are replayed at chosen times, or whole recordings at
-//! their own; the threshold is the driver's, except in the scenario where the client gives it.
+//! The link state on the test clock, fed by real drivers: one test per scenario of the `link-state`
+//! spec. Recorded frames are replayed at chosen times, or whole recordings at their own; the
+//! threshold is the driver's, except in the scenario where the client gives it. Each scenario takes
+//! a probe whose frames show it: the Thermomix Sensor's, which has a charger to dock in, and the
+//! ThermoPro TP904's, which answers a login.
 
 #![expect(
     clippy::indexing_slicing,
@@ -13,10 +15,11 @@ use rotisseur_domain::driver::{Driver, FrameError, Session};
 use rotisseur_domain::link::{LinkState, LinkTracker};
 use rotisseur_domain::model::{Channel, ChannelKind, Snapshot, Timestamp};
 use rotisseur_testkit::{
-    Event, Frame, OUT_OF_REACH, at_seconds, frames, recording, recording_fixtures,
+    Event, Frame, OUT_OF_REACH, at_seconds, frames, hex, recording, recording_fixtures,
     recordings_within_reach,
 };
 use rotisseur_thermomix_sensor::{ThermomixSensor, ThermomixSensorSession, characteristic};
+use rotisseur_thermopro_tp904::ThermoproTp904;
 
 const PROBE: &str = "thermomix-sensor";
 const DESK: &str = "2026-12-16-desk.jsonl";
@@ -29,28 +32,53 @@ fn threshold() -> u64 {
     ThermomixSensor.silent_after_millis()
 }
 
+/// The Thermomix Sensor's recordings among `recordings`: those of other probes go through their own
+/// driver, which these tests do not open.
+fn sensor_recordings(recordings: Vec<(String, String)>) -> Vec<(String, String)> {
+    recordings.into_iter().filter(|(probe, _)| probe == PROBE).collect()
+}
+
 /// A link followed by a client: one session per connection, and the tracker fed after each frame.
 #[derive(Debug)]
-struct Link {
+struct Link<D: Driver = ThermomixSensor> {
+    driver: D,
     tracker: LinkTracker,
-    session: Option<ThermomixSensorSession>,
+    session: Option<D::Session>,
 }
 
 impl Link {
+    /// A link to a Thermomix Sensor.
     fn new() -> Self {
-        Self { tracker: LinkTracker::new(&ThermomixSensor), session: None }
+        Link::to(ThermomixSensor)
+    }
+}
+
+impl<D: Driver> Link<D> {
+    fn to(driver: D) -> Self {
+        let tracker = LinkTracker::new(&driver);
+        Self { driver, tracker, session: None }
+    }
+
+    /// How long the link may go without new readings before it counts as silent.
+    fn threshold(&self) -> u64 {
+        self.driver.silent_after_millis()
     }
 
     fn connect(&mut self, at: Timestamp) {
         assert!(self.session.is_none(), "a connection is already open");
-        self.session = Some(ThermomixSensor.open_session());
+        self.session = Some(self.driver.open_session());
         self.tracker.on_connected(at);
     }
 
     fn receive(&mut self, frame: &Frame, at: Timestamp) -> Result<(), FrameError> {
         let session = self.session.as_mut().unwrap_or_else(|| panic!("no connection open"));
-        let uuid = characteristic::named(&frame.characteristic)
+        let (_, uuid) = self
+            .driver
+            .characteristic_names()
+            .iter()
+            .find(|(name, _)| *name == frame.characteristic)
             .unwrap_or_else(|| panic!("unknown characteristic {}", frame.characteristic));
+        let uuid = *uuid;
         let result = session.on_frame(uuid, &frame.value, at);
         self.tracker.update(session.snapshot());
         result
@@ -72,7 +100,7 @@ impl Link {
 
     /// The open connection's snapshot.
     fn snapshot(&self) -> Option<&Snapshot> {
-        self.session.as_ref().map(ThermomixSensorSession::snapshot)
+        self.session.as_ref().map(Session::snapshot)
     }
 }
 
@@ -293,6 +321,60 @@ fn readings_resume() {
     assert_eq!(link.last_heard(), Some(T));
 }
 
+// Requirement "Login refused": the ThermoPro TP904 answers its login, the Thermomix Sensor has none.
+
+const TP904: &str = "thermopro-tp904";
+const POWER_CYCLE: &str = "2026-12-23-power-cycle.jsonl";
+
+/// The answer the TP904's README documents to a refused login, on its reply characteristic. No
+/// recording holds it: it came for a login of nine zero bytes, which no driver writes.
+fn login_refused() -> Frame {
+    Frame { t: 0.0, characteristic: "fff2".to_owned(), value: hex("01020f2638") }
+}
+
+/// The TP904's first recorded frame that brings temperatures.
+fn tp904_readings() -> Frame {
+    frames(TP904, POWER_CYCLE, "fff2").into_iter().find(|frame| frame.value[0] == 0x30).unwrap()
+}
+
+/// A link to a TP904 whose only connection, opened at 1 s, saw the login refused, then ended at
+/// 2 s.
+fn refused_link() -> Link<ThermoproTp904> {
+    let mut link = Link::to(ThermoproTp904);
+    link.connect(Timestamp::from_millis(1_000));
+    link.receive(&login_refused(), Timestamp::from_millis(1_500)).unwrap();
+    link.disconnect(Timestamp::from_millis(2_000));
+    link
+}
+
+#[test]
+fn login_refused_on_an_open_connection() {
+    let mut link = Link::to(ThermoproTp904);
+    link.connect(T);
+    link.receive(&login_refused(), T).unwrap();
+    for now in [T, T.plus_millis(link.threshold())] {
+        assert_eq!(link.state(now), LinkState::LoginRefused, "at {now:?}");
+    }
+}
+
+#[test]
+fn connection_that_ends_after_a_refused_login() {
+    let link = refused_link();
+    for now in [T, T.plus_millis(10 * link.threshold())] {
+        assert_eq!(link.state(now), LinkState::LoginRefused, "at {now:?}");
+    }
+    assert_eq!(link.last_heard(), None);
+}
+
+#[test]
+fn readings_after_a_refused_login() {
+    let mut link = refused_link();
+    link.connect(Timestamp::from_millis(95_000));
+    link.receive(&tp904_readings(), T).unwrap();
+    assert_eq!(link.state(T), LinkState::Connected);
+    assert_eq!(link.last_heard(), Some(T));
+}
+
 #[test]
 fn probe_docked_after_a_loss() {
     let mut link = lost_link();
@@ -320,7 +402,7 @@ fn reconnections_without_readings() {
 
 #[test]
 fn every_recorded_session_ends_docked() {
-    let recordings = recordings_within_reach();
+    let recordings = sensor_recordings(recordings_within_reach());
     assert!(!recordings.is_empty(), "no recorded frame file within reach");
     for (probe, file) in recordings {
         let (mut heard, mut docked) = (false, false);
@@ -405,7 +487,7 @@ fn disconnection_mid_cook() {
 /// state if it is ever added.
 #[test]
 fn same_answers_on_replay() {
-    let recordings = recording_fixtures();
+    let recordings = sensor_recordings(recording_fixtures());
     assert!(!recordings.is_empty(), "no recorded frame file");
     for (probe, file) in recordings {
         let answers = || {

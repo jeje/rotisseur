@@ -1,0 +1,37 @@
+{
+  "note": "Probe slots in binary-coded decimal tenths of a degree Celsius; FFFF is an empty slot. Probe 1 is the core channel, probe 2 the ambient channel (D-144).",
+  "frames": [
+    {
+      "file": "2026-12-23-login-trial.jsonl",
+      "t": 11.321,
+      "char": "fff2",
+      "hex": "300f550c0001890189ffffffffffffffffac",
+      "expect": { "core_c": 18.9, "ambient_c": 18.9 },
+      "why": "First reading of the session; the TempPro BBQ app showed 19 °C on both probes"
+    },
+    {
+      "file": "2026-12-23-login-trial.jsonl",
+      "t": 110.537,
+      "char": "fff2",
+      "hex": "300f550c0001880189ffffffffffffffffab",
+      "expect": { "core_c": 18.8, "ambient_c": 18.9 },
+      "why": "The two probes apart: tells slot 1 from slot 2"
+    },
+    {
+      "file": "2026-12-23-login-trial.jsonl",
+      "t": 239.723,
+      "char": "fff2",
+      "hex": "300f550c0001880189ffffffffffffffffab",
+      "expect": { "core_c": 18.8, "ambient_c": 18.9 },
+      "why": "Last reading before the bench closed the link"
+    },
+    {
+      "file": "2026-12-23-power-cycle.jsonl",
+      "t": 0.778,
+      "char": "fff2",
+      "hex": "300f530c0001850186ffffffffffffffffa3",
+      "expect": { "core_c": 18.5, "ambient_c": 18.6 },
+      "why": "First reading after the login alone, the TP904 switched off and on before"
+    }
+  ]
+}

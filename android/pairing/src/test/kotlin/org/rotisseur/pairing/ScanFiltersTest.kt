@@ -5,6 +5,8 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import uniffi.rotisseur_uniffi.DiscoveryCondition
 import uniffi.rotisseur_uniffi.DiscoveryFilter
 import uniffi.rotisseur_uniffi.DiscoveryRule
@@ -27,6 +29,13 @@ class ScanFiltersTest {
             listOf(ScanFilterSpec(name = null, serviceUuid = CHARGER_SERVICE)),
             scanFilters(thermomix),
         )
+    }
+
+    @Test
+    fun `the app offers only the drivers that write nothing`() {
+        val offered = appDrivers(drivers()).map { it.key }
+        assertTrue("thermomix-sensor" in offered, "the Sensor is offered: $offered")
+        assertFalse("thermopro-tp904" in offered, "the TP904 writes its login: $offered")
     }
 
     @Test

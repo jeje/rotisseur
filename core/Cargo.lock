@@ -395,6 +395,7 @@ dependencies = [
  "rotisseur-domain",
  "rotisseur-testkit",
  "rotisseur-thermomix-sensor",
+ "rotisseur-thermopro-tp904",
  "serde_json",
 ]
 
@@ -404,6 +405,7 @@ version = "0.1.0"
 dependencies = [
  "rotisseur-testkit",
  "rotisseur-thermomix-sensor",
+ "rotisseur-thermopro-tp904",
  "serde_json",
  "thiserror",
  "toml",
@@ -424,6 +426,15 @@ name = "rotisseur-thermomix-sensor"
 version = "0.1.0"
 dependencies = [
  "crc",
+ "rotisseur-domain",
+ "rotisseur-testkit",
+ "serde",
+]
+
+[[package]]
+name = "rotisseur-thermopro-tp904"
+version = "0.1.0"
+dependencies = [
  "rotisseur-domain",
  "rotisseur-testkit",
  "serde",

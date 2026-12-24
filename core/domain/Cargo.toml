@@ -17,6 +17,7 @@ uuid.workspace = true
 # `src/`: there, these crates would bring a second copy of this crate's types.
 rotisseur-testkit.workspace = true
 rotisseur-thermomix-sensor.workspace = true
+rotisseur-thermopro-tp904.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 

@@ -28,6 +28,17 @@ pub fn fixtures_dir(probe: &str) -> PathBuf {
     probes_dir().join(probe).join("fixtures")
 }
 
+/// The protocol document of `probe`: the `README.md` of its folder.
+///
+/// # Panics
+///
+/// When the folder has no readable `README.md`.
+#[must_use]
+pub fn protocol_document(probe: &str) -> String {
+    let path = probes_dir().join(probe).join("README.md");
+    fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
 /// The names of the entries of `dir` that `keep` accepts, sorted.
 fn entries(dir: &Path, keep: impl Fn(&fs::DirEntry) -> bool) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)

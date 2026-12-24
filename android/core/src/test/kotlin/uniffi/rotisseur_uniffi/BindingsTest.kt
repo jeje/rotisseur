@@ -64,6 +64,7 @@ class BindingsTest {
             when (operation) {
                 is GattOperation.Read -> operation.characteristic.characteristic
                 is GattOperation.Subscribe -> operation.characteristic.characteristic
+                is GattOperation.Write -> operation.characteristic.characteristic
             }
         }
         for ((name, uuid) in CHARACTERISTICS) {

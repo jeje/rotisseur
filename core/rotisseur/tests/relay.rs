@@ -264,6 +264,20 @@ fn waiting_before_any_connection() {
     assert_eq!(relay.link_state(after(1)), LinkState::Waiting);
 }
 
+// Login refused through the gateway
+
+#[test]
+fn gateway_login_refused() {
+    let mut relay = connected_at(T);
+    relay.on_entity(Entity::LinkState, Value::Text("login_refused"), after(1));
+    assert_eq!(relay.link_state(after(1)), LinkState::LoginRefused);
+    relay.on_stream_closed();
+    assert_eq!(relay.link_state(after(2)), LinkState::LoginRefused);
+    relay.on_stream_opened();
+    relay.on_entity(Entity::LinkState, Value::Text("connected"), after(20));
+    assert_eq!(relay.link_state(after(20)), LinkState::Connected);
+}
+
 // Docked through the gateway
 
 #[test]

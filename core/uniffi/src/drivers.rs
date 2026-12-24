@@ -10,7 +10,7 @@ use crate::DiscoveryFilter;
 pub enum Capability {
     /// Core temperature.
     Core,
-    /// Ambient temperature at the probe.
+    /// Ambient temperature, around the food.
     Ambient,
     /// Target core temperature.
     Target,
@@ -33,9 +33,10 @@ pub struct CharacteristicId {
     pub characteristic: Uuid,
 }
 
-/// One step of a connection script: reads and subscriptions only. No driver can write to a probe
-/// or request bonding, so no client is ever asked to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+/// One step of a connection script: a read, a subscription, or a write of the fixed bytes the
+/// driver carries. No driver can request bonding or write other bytes, so no client is ever asked
+/// to.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum GattOperation {
     /// Read the characteristic once.
     Read {
@@ -46,6 +47,14 @@ pub enum GattOperation {
     Subscribe {
         /// The characteristic.
         characteristic: CharacteristicId,
+    },
+    /// Write these exact bytes, with response, and wait for the write to be acknowledged before
+    /// the next step.
+    Write {
+        /// The characteristic.
+        characteristic: CharacteristicId,
+        /// The bytes, one of the frames the probe's protocol document lists.
+        value: Vec<u8>,
     },
 }
 
@@ -91,6 +100,9 @@ impl From<&driver::GattOperation> for GattOperation {
         match *value {
             driver::GattOperation::Read(id) => Self::Read { characteristic: id.into() },
             driver::GattOperation::Subscribe(id) => Self::Subscribe { characteristic: id.into() },
+            driver::GattOperation::Write(id, bytes) => {
+                Self::Write { characteristic: id.into(), value: bytes.to_vec() }
+            }
         }
     }
 }

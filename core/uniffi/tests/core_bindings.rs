@@ -10,7 +10,7 @@
 use core::fmt::Debug;
 
 use rotisseur_core::driver::{self, Driver, Session, Uuid};
-use rotisseur_core::{AnyDriver, DRIVERS, model, thermomix_sensor};
+use rotisseur_core::{AnyDriver, DRIVERS, model, thermopro_tp904};
 use rotisseur_testkit::{
     Event, Scan, advertisement_fixtures, at_seconds, frames, recording, recording_fixtures,
     with_advertisement,
@@ -53,6 +53,10 @@ fn same_operation(core: &driver::GattOperation, bound: &GattOperation) -> bool {
         | (driver::GattOperation::Subscribe(core), GattOperation::Subscribe { characteristic }) => {
             same_characteristic(*core, *characteristic)
         }
+        (
+            driver::GattOperation::Write(core, bytes),
+            GattOperation::Write { characteristic, value },
+        ) => same_characteristic(*core, *characteristic) && *bytes == value.as_slice(),
         _ => false,
     }
 }
@@ -116,12 +120,13 @@ fn every_recorded_advertisement() {
 
 // Operations a client can be asked to perform
 
-/// Whether `operation` only reads the probe. The match names every operation the bindings can
-/// express, without a wildcard: one added to `GattOperation` fails to compile here until this
-/// scenario decides whether it only reads.
-const fn reads_only(operation: &GattOperation) -> bool {
+/// Whether a client can carry `operation` out without bonding and without choosing what to write.
+/// The match names every operation the bindings can express, without a wildcard: one added to
+/// `GattOperation` fails to compile here until this scenario decides.
+const fn carried_out_as_given(operation: &GattOperation) -> bool {
     match operation {
         GattOperation::Read { .. } | GattOperation::Subscribe { .. } => true,
+        GattOperation::Write { value, .. } => !value.is_empty(),
     }
 }
 
@@ -130,7 +135,7 @@ fn operations_a_client_can_be_asked_to_perform() {
     for driver in drivers() {
         assert!(!driver.connection_script.is_empty(), "{}: no connection script", driver.key);
         assert!(
-            driver.connection_script.iter().all(reads_only),
+            driver.connection_script.iter().all(carried_out_as_given),
             "{}: {:?}",
             driver.key,
             driver.connection_script
@@ -152,15 +157,10 @@ fn same_name(core: &impl Debug, bound: &impl Debug) -> bool {
 /// The characteristic that a recording of `probe` calls `name`, from the probe's driver, as the
 /// core's tests find it.
 fn characteristic(probe: &str, name: &str) -> Uuid {
-    let uuid = match probe {
-        SENSOR => thermomix_sensor::characteristic::named(name),
-        _ => None,
-    };
-    uuid.unwrap_or_else(|| {
-        panic!(
-            "{probe}: no characteristic {name} known here; a new probe's recordings need its names"
-        )
-    })
+    core_driver(probe).characteristic_names().iter().find(|(n, _)| *n == name).map_or_else(
+        || panic!("{probe}: its driver names no characteristic {name}"),
+        |(_, uuid)| *uuid,
+    )
 }
 
 /// The core's driver of the probe whose folder is `probe`: a driver's key names its folder.
@@ -199,7 +199,8 @@ fn same_cook(core: Option<&model::CookStatus>, bound: Option<&CookStatus>) -> bo
 }
 
 fn same_snapshot(core: &model::Snapshot, bound: &Snapshot) -> bool {
-    let model::Snapshot { channels, cook, battery_percent, signal_dbm, docked } = core;
+    let model::Snapshot { channels, cook, battery_percent, signal_dbm, docked, login_refused } =
+        core;
     let channels: Vec<model::Channel> = channels.iter().collect();
     channels.len() == bound.channels.len()
         && channels.iter().zip(&bound.channels).all(|(c, b)| same_channel(c, b))
@@ -207,6 +208,7 @@ fn same_snapshot(core: &model::Snapshot, bound: &Snapshot) -> bool {
         && *battery_percent == bound.battery_percent
         && *signal_dbm == bound.signal_dbm
         && *docked == bound.docked
+        && *login_refused == bound.login_refused
 }
 
 /// What a session of the core and a session through the bindings said of one recorded event.
@@ -374,6 +376,28 @@ fn every_recorded_disconnection() {
         });
     }
     assert!(disconnections > 0, "no recorded disconnection under the probe fixtures");
+}
+
+// Refused login
+
+/// The answer `probes/thermopro-tp904/README.md` documents for a refused login. No fixture holds
+/// it: it was recorded for a login of nine zero bytes, which no driver writes.
+const REFUSED_LOGIN: [u8; 5] = [0x01, 0x02, 0x0F, 0x26, 0x38];
+
+#[test]
+fn refused_login() {
+    let probe = thermopro_tp904::ThermoproTp904.key();
+    let reply = thermopro_tp904::characteristic::REPLY;
+    let at = at_seconds(1.0);
+    let mut core = core_driver(probe).open_session();
+    let bound = ProbeSession::new(probe.to_owned()).unwrap();
+    core.on_frame(reply, &REFUSED_LOGIN, at).unwrap();
+    bound.on_frame(reply, REFUSED_LOGIN.to_vec(), at.millis()).unwrap();
+    assert!(bound.snapshot().login_refused);
+    assert!(same_snapshot(core.snapshot(), &bound.snapshot()));
+    let (core, bound) = (core.on_disconnected(at), bound.on_disconnected(at.millis()));
+    assert_eq!(core, driver::Disconnection::LoginRefused);
+    assert_eq!(bound, rotisseur_uniffi::Disconnection::LoginRefused);
 }
 
 // The probe listing

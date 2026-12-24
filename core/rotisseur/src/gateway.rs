@@ -702,6 +702,8 @@ pub const fn link_state_name(state: LinkState) -> &'static CStr {
         LinkState::Silent { .. } => c"silent",
         LinkState::Lost => c"lost",
         LinkState::Docked => c"docked",
+        // No platform of the gateway follows a probe with a login yet (stage 5).
+        LinkState::LoginRefused => c"login_refused",
     }
 }
 
@@ -716,6 +718,7 @@ pub fn link_state_from_name(name: &str, silent_since: Timestamp) -> Option<LinkS
         "silent" => LinkState::Silent { since: silent_since },
         "lost" => LinkState::Lost,
         "docked" => LinkState::Docked,
+        "login_refused" => LinkState::LoginRefused,
         _ => return None,
     })
 }
