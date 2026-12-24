@@ -404,7 +404,7 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 | Header | App icon, "Rotisseur", and the probe's name only while several cooks are followed (E9); no time | Always, drawn by Android |
 | Title | Core on its way to the target: "52 °C → 65 °C" | Always |
 | Text | One line: "13 min left · ready around 19:42" | Always |
-| Progress | Segment from the starting core to the target; on a Live Update, the app's thermometer rides it at the core and a green point marks the target at its end | Always |
+| Progress | Segment from the starting core to the target; on a Live Update, in the accent, the app's thermometer rides it at the core and a green bull's-eye ends it at the target | Always |
 | Details | "Ambient (probe) 162 °C", "Elapsed 18 min" | Expanded classic notification only; a Live Update leaves them to the cook screen |
 | Action | Stop following | Expanded only |
 
@@ -437,10 +437,14 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
   phone, and an alert dismissed on one side is dismissed on the other.
 - **Not allowed in a Live Update:** colorized notifications, custom views, a group summary. The
   notification takes the accent, aubergine, as its colour, in both forms, and is never colorized;
-  how much of it a skin gives the chip and the progress segment is Android's choice.
-- **The Live Update's bar** carries the app's thermometer, white on an aubergine disc, at the
-  core, drawn by Android as it is, and a point in the `ok` green at the target, a tenth of a
-  degree before the end of the bar, since Android drops a point at either end.
+  how much of it a skin gives the chip is Android's choice. Both read the light theme's `accent`
+  token: Android draws the notification on its own background and adapts the colour to a dark
+  one.
+- **The Live Update's bar** is one segment in the light theme's `accent`. The app's thermometer,
+  white on a disc in that accent, rides it at the core; the target's bull's-eye, white rings on
+  an `ok` green disc, ends it. Android draws both icons as they are, without a tint, so they read
+  the light theme's tokens. While the cook is estimating and its starting core is not known yet,
+  the bar runs with no end, its segment in the accent; One UI draws that bar in its own grey.
 - **Several cooks**: one notification per cook (E9), its probe's name in the header, which tells
   them apart; with one cook left, the name goes, and every notification still shown is posted
   again as the count crosses one. The cook-ended summary (E8) always names its probe. From
