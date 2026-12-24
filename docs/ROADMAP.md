@@ -129,9 +129,10 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - ✅ Live Update notification (`add-android-cook-notifications`; Android 16 and later,
   `ProgressStyle`): core against target, remaining time, progress from start to target. Classic
   ongoing notification as a fallback.
-- ✅ Live Update marks and colour (`enrich-android-live-update`): the app's thermometer rides the
-  bar at the core and a point marked the target, a bull's-eye since
-  `color-android-live-update-bar`; the notification takes the aubergine accent, never colorized.
+- ✅ Live Update marks and colour (`enrich-android-live-update`): the app's thermometer, its logo
+  since `add-android-app-logo`, rides the bar at the core and a point marked the target, a
+  bull's-eye since `color-android-live-update-bar`; the notification takes the aubergine accent,
+  never colorized.
   The classic notification, its details expanded, whenever Android may not promote the app's
   notifications, including when the person has turned live notifications off.
 - ✅ Live Update text (`refine-android-live-update-text`): the core on its way to the target,
@@ -144,6 +145,12 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   Tried by adb on a phone under One UI with a simulated cook: it draws the countdown's bar in the
   accent with both icons, and the bar with no end in its own grey.
 - ✅ Alerts (`add-android-cook-notifications`): target reached, probe lost, cook ended.
+- ✅ The app's logo (`add-android-app-logo`): a flame with a rooster inside, orange on teal, as
+  the launcher icon with its themed layer, as the small icon of every notification of a cook, on
+  the splash screen, where it lights up once in 0.8 s, and as the Live Update's tracker, in white
+  on the aubergine disc. The app leaves the splash screen once the logo is lit and its first
+  screen is ready, never holding it for the probe. Its moments inside the app, and the README's
+  logo, come in their own pull requests.
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
   "oven". Details in `docs/UX.md`.
@@ -269,7 +276,9 @@ too.
   cook, with adb, the maintainer's gestures on the probe and a paired watch.
 - [ ] **Tracker drawable on the phone**: [`enrich-android-live-update`][live-update] 2.1, "The
   tracker drawable, Lucide's thermometer in white on an aubergine disc with a white ring, its
-  provenance in `NOTICE`", verified when the drawable renders in the phone check (3.1). Open: lint
+  provenance in `NOTICE`", verified when the drawable renders in the phone check (3.1). Since
+  [`add-android-app-logo`][app-logo] the tracker is the logo, its flame white on the same disc, and
+  `NOTICE` no longer lists it. Open: lint
   passes and it renders off the phone. On 2026-12-23, `color-android-live-update-bar` saw it by
   adb ride the bar at the core in both themes, with a simulated cook from a local build never
   committed, its disc now read from the accent resource. Waits for: a real cook, the tracker
@@ -294,7 +303,7 @@ too.
   on it. Waits for: a real cook, the phone locked for part of it and a second probe for the
   header, read by adb, with the bar of the check above.
 - [ ] **Live Update bar and target during a cook**: [`color-android-live-update-bar`][color-bar]:
-  the bar in the accent, the thermometer at the core and the bull's-eye at its end, the
+  the bar in the accent, the tracker at the core and the bull's-eye at its end, the
   estimate's bar with no end, the phone locked included. Open: its phone checks (3.1) ran by adb
   on 2026-12-23 and 24, with a simulated cook from a local build never committed: the countdown's
   bar in the accent with both icons, in both themes, past an hour, approximate, with two cooks and
@@ -302,6 +311,16 @@ too.
   its own grey. ❌ Not seen: the status bar's chip, the status bar showing icons only. Waits for:
   a real cook, read by adb: the bar moving with real values, the phone locked included, and the
   chip.
+- [ ] **The logo during a cook**: [`add-android-app-logo`][app-logo], its `cook-notification`
+  scenario "Core on its way to the target" on a real cook: the logo riding the Live Update's bar
+  at the core and moving with its real values, in both themes, on the locked screen included, and
+  the logo's flame as the small icon of the ongoing notification and of each alert, in the status
+  bar too. Open: the tracker and the small icon were tested off the phone; the launcher icon, the
+  themed icon and the splash screen need no cook, and were checked by adb on an emulator under
+  Android 17, the splash screen held until the logo is lit, then faded with it. ❌ Not seen: the
+  launcher icon under One UI's mask and its themed icon, the splash screen on the phone. Waits
+  for: the phone on USB for those, by adb, and a real cook, read by adb, with the Live Update
+  checks above.
 - [ ] **Stage 3 exit check**: a complete real cook followed on a physical phone, with the
   notification and the alerts. [`add-android-release`][release] 2.2 owns it, with the released
   APK, and records the cook in `docs/research/`; [`add-android-background-following`][following]
@@ -355,6 +374,7 @@ too.
 [live-update]: ../openspec/changes/archive/2026-12-23-enrich-android-live-update/tasks.md
 [live-update-text]: ../openspec/changes/archive/2026-12-23-refine-android-live-update-text/tasks.md
 [color-bar]: ../openspec/changes/archive/2026-12-24-color-android-live-update-bar/tasks.md
+[app-logo]: ../openspec/changes/add-android-app-logo/tasks.md
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
 [link-errors]: ../openspec/changes/archive/2026-12-24-surface-link-errors/tasks.md
@@ -405,6 +425,9 @@ too.
   third-party notices.
 - CodeRabbit on request only (`@coderabbitai review`), advisory, never blocking a merge.
 - Documentation site; Google Play closed testing.
+- A search of the name and the logo in the trademark registers, INPI and TMview, before the
+  repository opens and the app reaches Google Play. A search only: what it finds goes to the
+  maintainer, who decides.
 - iOS left to a contributor with an iPhone: the core is already multiplatform, and the fixtures
   define the expected behaviour.
 

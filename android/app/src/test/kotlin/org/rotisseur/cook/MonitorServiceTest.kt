@@ -666,7 +666,7 @@ class MonitorServiceTest {
     @Test
     fun `a restarted service withdraws the ongoing notifications a killed one left`() {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val left = Notification.Builder(context, CookNotifications.CHANNEL_ONGOING).setSmallIcon(R.drawable.ic_launcher_foreground).build()
+        val left = Notification.Builder(context, CookNotifications.CHANNEL_ONGOING).setSmallIcon(R.drawable.ic_notification).build()
         manager.notify(FIRST_ONGOING + 1, left)
 
         start(first)
@@ -715,7 +715,7 @@ class MonitorServiceTest {
 
     @Test
     @Config(sdk = [RECENT_SDK])
-    fun `core on its way to the target - the thermometer rides the bar, the bull's-eye ends it`() {
+    fun `core on its way to the target - the logo rides the bar, the bull's-eye ends it`() {
         CookNotifications.canPromote = { true }
         val service = start(first)
         cooking(links.getValue(first.address))
@@ -1056,6 +1056,22 @@ class MonitorServiceTest {
         shown.forEach {
             assertTrue(it.flags and (Notification.FLAG_LOCAL_ONLY or Notification.FLAG_NO_CLEAR) == 0, "bridged, and cleared on the watch")
         }
+    }
+
+    @Test
+    fun `notifications of a cook - each carries the logo's flame as its small icon`() {
+        endDocked(first)
+        val service = start(second)
+        links.getValue(second.address).alerts += listOf(AlertChange.TargetReached(65), AlertChange.ProbeLost)
+        tick()
+
+        val shown = notifications() + ongoing(service)
+        assertEquals(
+            setOf("${first.address}/ENDED", "${second.address}/TARGET_REACHED", "${second.address}/PROBE_LOST"),
+            shown.mapNotNull { NotificationCompat.WearableExtender(it).dismissalId }.toSet(),
+            "the alerts and the summary, beside the ongoing notification",
+        )
+        shown.forEach { assertEquals(R.drawable.ic_notification, it.smallIcon.resId, it.channelId) }
     }
 
     @Test

@@ -100,7 +100,7 @@ internal class CookNotifications(private val context: Context) {
      */
     fun ongoing(probe: MonitoredProbe, state: MonitorState?, several: Boolean): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -143,7 +143,7 @@ internal class CookNotifications(private val context: Context) {
      */
     fun ended(probe: MonitoredProbe, ended: CookNotification.Ended): Notification =
         NotificationCompat.Builder(context, CHANNEL_ONGOING)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setSubText(probe.label)
             .setSilent(true)
             .setAutoCancel(true)
@@ -154,7 +154,7 @@ internal class CookNotifications(private val context: Context) {
             .build()
 
     private fun alert(probe: MonitoredProbe, notice: ProbeNotice, text: NotificationText) = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-        .setSmallIcon(R.drawable.ic_launcher_foreground)
+        .setSmallIcon(R.drawable.ic_notification)
         .extend(bridged(probe, notice))
         .setSubText(probe.label)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -193,7 +193,7 @@ internal class CookNotifications(private val context: Context) {
 
     /**
      * The Live Update's bar from the starting core to the target, one segment in the accent: the
-     * core's thermometer riding it and the target's bull's-eye at its end, both drawn untinted.
+     * app's logo riding it at the core and the target's bull's-eye at its end, both drawn untinted.
      */
     private fun liveUpdateProgress(progress: NotificationProgress) = NotificationCompat.ProgressStyle()
         .setProgressSegments(listOf(accentSegment(progress.max)))

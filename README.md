@@ -42,6 +42,7 @@ not yet followed a whole real cook on a phone: that check closes the Android sta
 | 🩺 **Problems shown, not hidden**: frames that keep arriving cut short or damaged show as "Incomplete data" with a short code to report, on screen and in Home Assistant | ✅ tested on recorded frames · on a phone and a gateway: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |
+| 🔥 **Its own logo**, a flame with a rooster inside: on the home screen, themed with the phone's colours, at the head of each notification, lighting up at launch, and riding the Live Update's bar | ✅ icon and launch checked on an emulator · on a phone, and in the notifications during a cook: not yet |
 | 📏 **Readable across the kitchen**, on a folded or unfolded phone, and with large text | ✅ folded, checked on a phone · unfolded: not yet |
 | 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one | ✅ checked on a phone: the second release over the first, its paired probe kept |
 | 📜 **Version and licences in Settings**, the Rust crates' included | ✅ |

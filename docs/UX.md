@@ -79,7 +79,8 @@ flowchart TD
 A permission the phone already grants is skipped (A2), and A6 shows only when Android reports
 the app as battery-optimised. Once the last probe is forgotten, B shows its empty state, B1, until
 the app closes; the next start, with no probe saved, opens the wizard. The cook screen's own
-states are in [Cook states](#cook-states).
+states are in [Cook states](#cook-states). Before the first screen, a cold or warm start shows
+the splash screen, the logo lighting up ([Logo](#logo)).
 
 ## First launch and pairing
 
@@ -417,10 +418,10 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 
 | Part | Content in E3 | Shown |
 | --- | --- | --- |
-| Header | App icon, "Rotisseur", and the probe's name only while several cooks are followed (E9); no time | Always, drawn by Android |
+| Header | The logo's flame as the small icon, "Rotisseur", and the probe's name only while several cooks are followed (E9); no time | Always, drawn by Android |
 | Title | Core on its way to the target: "52 °C → 65 °C" | Always |
 | Text | One line: "13 min left · ready around 19:42" | Always |
-| Progress | Segment from the starting core to the target; on a Live Update, in the accent, the app's thermometer rides it at the core and a green bull's-eye ends it at the target | Always |
+| Progress | Segment from the starting core to the target; on a Live Update, in the accent, the app's logo rides it at the core and a green bull's-eye ends it at the target | Always |
 | Details | "Ambient (probe) 162 °C", "Elapsed 18 min" | Expanded classic notification only; a Live Update leaves them to the cook screen |
 | Action | Stop following | Expanded only |
 
@@ -456,8 +457,8 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
   how much of it a skin gives the chip is Android's choice. Both read the light theme's `accent`
   token: Android draws the notification on its own background and adapts the colour to a dark
   one.
-- **The Live Update's bar** is one segment in the light theme's `accent`. The app's thermometer,
-  white on a disc in that accent, rides it at the core; the target's bull's-eye, white rings on
+- **The Live Update's bar** is one segment in the light theme's `accent`. The app's logo, its
+  flame white on a disc in that accent, rides it at the core; the target's bull's-eye, white rings on
   an `ok` green disc, ends it. Android draws both icons as they are, without a tint, so they read
   the light theme's tokens. While the cook is estimating and its starting core is not known yet,
   the bar runs with no end, its segment in the accent; One UI draws that bar in its own grey.
@@ -511,6 +512,23 @@ colour value or screenshot. The dark theme's neutral colours come from the Monit
 of [OpenCine](https://github.com/erik-sutton95/OpenCine) (Apache 2.0, see
 [`NOTICE`](../NOTICE)); the large readout above a row of value tiles and the capital labels
 follow the same family of apps.
+
+### Logo
+
+The logo is the app's own, N2: an orange flame with a rooster in its hollow. It shows wherever
+the app shows itself outside its screens (`app-identity`), each time drawn from the same outline:
+
+| Where | What it shows |
+| --- | --- |
+| Launcher icon | The flame `#F26A2E`, the rooster in cream `#FFF1DC`, its eye in ink `#0E2F33`, on plain teal `#134B4F`; an adaptive icon, inside the safe zone so that every mask shows it whole |
+| Themed icon | The flame alone, the rooster cut out of it, in the phone's colours (Android 13 on) |
+| Small icon | The same flame, white for 24 dp, which Android tints in the status bar and the notification's header |
+| Splash screen | The logo on teal, lighting up once in 0.8 s at a cold or warm start; still and whole when the phone removes animations; none when the app comes back while it still runs |
+| Live Update's tracker | The flame in white on a disc in the light theme's `accent`, with a white ring that keeps it apart from the bar |
+
+The teal is a colour of the app, not a token of the theme: the accent stays aubergine. The app
+leaves the splash screen once the logo is lit and its first screen is ready, with a short fade,
+and never holds it for anything else, such as the probe's connection.
 
 ### Colour tokens
 
