@@ -98,10 +98,13 @@ just core-test          # the core alone: format, lints, tests on every fixture,
 just android-check      # the core's Kotlin bindings, tested on a JDK; the theme, its screenshot
                         # tests and lint; the app, with the core built for Android: its build,
                         # unit tests and lint
+just esphome-check      # the gateway: the core built for every chip, its licences, the package
+                        # compiled for each chip from a release tree, the example and its cases
 just ui-references <id> # make the screenshots a CI run rendered the theme's reference images
 ```
 
-CI runs the same `just check` in two jobs: `repository` runs `just repository-check`, and
-`android` runs `just android-check`, on pull requests only when they change `core/`, `probes/`,
-`android/`, `mise.toml`, the `justfile` or the workflow. Its single required check is **CI gate**,
-which needs both.
+CI runs the same `just check` in three jobs: `repository` runs `just repository-check`, `android`
+runs `just android-check` and `esphome` runs `just esphome-check`, one leg per chip. On pull
+requests, the last two run only when they change what they build: `core/`, `probes/`, `android/`
+or `esphome/` and `scripts/`, `mise.toml`, the `justfile` or the workflow. Its single required
+check is **CI gate**, which needs all three.

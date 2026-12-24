@@ -69,7 +69,7 @@ print_stderr = "warn"
 # Every `unsafe` block says why it is sound; only the C ABI crate has any.
 undocumented_unsafe_blocks = "warn"
 
-# The firmware's library: one object for every crate, so that only the C functions stay global
+# The firmware's object: one for every crate, so that only the C functions stay global
 # (`just esphome-build`).
 [profile.firmware]
 inherits = "release"

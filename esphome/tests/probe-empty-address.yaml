@@ -1,0 +1,20 @@
+# One probe with an empty address, as the package's default gives it: no address.
+# Expect: valid
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+esp32_ble:
+  max_connections: 2
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: only_probe
+      mac_address: ""
+      core_temperature:
+        name: Core temperature

@@ -1,0 +1,9 @@
+# The package, with the probe's address from the device's own secrets.
+# Expect: valid
+# Shows: ^ +mac_address: 02(:00){4}:01$
+
+substitutions:
+  rotisseur_mac_address: !secret probe_a
+
+packages:
+  rotisseur: !include rotisseur.yaml

@@ -29,6 +29,6 @@ android/**/build/
 esphome/secrets.yaml
 esphome/.esphome/
 
-# The Rust core built for the ESP32, copied into the ESPHome component by `just esphome-build`
+# The Rust core built for each chip by `just esphome-build`; only release tags carry it
 esphome/components/rotisseur/lib/
 esphome/components/rotisseur/__pycache__/

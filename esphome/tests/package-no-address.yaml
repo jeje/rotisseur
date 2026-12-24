@@ -1,0 +1,6 @@
+# The package, without an address: the probe follows the first device a driver claims.
+# Expect: valid
+# Lacks: ^ +mac_address:
+
+packages:
+  rotisseur: !include rotisseur.yaml

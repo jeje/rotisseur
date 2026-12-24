@@ -1,7 +1,8 @@
-# Rotisseur on an existing ESPHome device: the blocks to ADD to its configuration.
+# Rotisseur on an existing ESPHome device, from a clone: the blocks to ADD to its configuration.
+# A device that imports the package from a release tag needs none of them (esphome/README.md).
 #
 # This is not a configuration on its own. The device keeps its own `esphome:` name, its board
-# (a classic ESP32, with the ESP-IDF framework), its `wifi:`, `api:`, `ota:` and `logger:`, and
+# (a chip esphome/README.md lists, with ESP-IDF), its `wifi:`, `api:`, `ota:` and `logger:`, and
 # whatever else it runs, such as a Bluetooth proxy or presence sensing. The blocks below go into
 # its configuration, which takes every credential from its own `secrets.yaml`.
 #

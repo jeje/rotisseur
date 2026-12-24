@@ -12,6 +12,7 @@ on:
       - "mise.toml"
       - "justfile"
       - "scripts/check-apk-licences.sh"
+      - "scripts/check-crate-licences.sh"
       - ".github/workflows/release.yml"
   workflow_dispatch:
 

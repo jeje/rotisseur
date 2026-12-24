@@ -1,0 +1,10 @@
+# An existing device with a Bluetooth proxy that imports the package: scripts/check-esphome.sh
+# compiles it for each chip, from a release tree, with the package's source set to that tree's
+# component. Besides its `!include`, the import is the one esphome/README.md shows.
+
+packages:
+  rotisseur: !include rotisseur.yaml
+
+bluetooth_proxy:
+  active: true
+  connection_slots: 3

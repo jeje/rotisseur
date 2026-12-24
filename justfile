@@ -27,8 +27,8 @@ setup:
     @echo "Hooks enabled. See docs/commit-hygiene.md to add your private denylist."
 
 # CI runs it in three jobs: `repository` runs `repository-check`, `android` runs `android-check`
-# and `esphome` runs `esphome-check`, the last two on pull requests only when they change their
-# inputs (.github/workflows/ci.yml).
+# and `esphome` runs `esphome-check` once per chip, the last two on pull requests only when they
+# change their inputs (.github/workflows/ci.yml).
 # Repository quality gate: every check.
 check: repository-check android-check esphome-check
 
@@ -101,49 +101,47 @@ core-test:
 c-header:
     cbindgen --quiet --config c/cbindgen.toml --crate rotisseur-c --output ../esphome/components/rotisseur/rotisseur.h c
 
-# The Rust for the ESP32's Xtensa cores, which espup installs as the `esp` toolchain.
+# The Rust for the Xtensa chips (ESP32, ESP32-S3), which espup installs as the `esp` toolchain.
 esp_toolchain := "1.100.0.0"
 
-# Install the Rust for the ESP32's Xtensa cores, unless it is there.
+# The Rust targets the ESPHome component links, one per chip family (esphome/components/rotisseur).
+esphome_targets := "xtensa-esp32-none-elf xtensa-esp32s3-none-elf riscv32imc-unknown-none-elf"
+
+# Install the Rust for the Xtensa chips, unless it is there. One toolchain covers every Xtensa
+# target; espup's `--targets esp32` only picks the GCC it installs, which the core's build never runs.
 esp-toolchain:
     @rustc +esp -V 2>/dev/null | grep -qF '({{ esp_toolchain }})' && [[ -f "$HOME/export-esp.sh" ]] || espup install --targets esp32 --toolchain-version {{ esp_toolchain }}
 
-# Build the core for the ESP32 into the ESPHome component, where its configuration links it.
+# Build the core for the given Rust targets (default: all of them) into the ESPHome component,
+# where its configuration links them: one audited object per target (scripts/build-core-c.sh).
 [working-directory('core')]
-esphome-build: esp-toolchain
-    source "$HOME/export-esp.sh" && CARGO_PREFIX=+esp CARGO_EXTRA=-Zbuild-std=core ../scripts/build-core-c.sh xtensa-esp32-none-elf ../esphome/components/rotisseur/lib/esp32/librotisseur_c.a
-
-# Compile the example's blocks (esphome/example.yaml) added to a stand-in for an existing device
-# (esphome/tests/device.yaml), with placeholder secrets, in esphome/.esphome/check, which keeps
-# ESPHome's build between runs. Then validate each esphome/tests/probe*.yaml case on that device:
-# its `# Expect:` line says `valid`, or the error ESPHome must give.
-esphome-check: esphome-build
+esphome-build *targets:
     #!/usr/bin/env bash
     set -euo pipefail
-    work=esphome/.esphome/check
-    mkdir -p "$work"
-    cat esphome/tests/device.yaml esphome/example.yaml > "$work/example.yaml"
-    ln -sfn ../../components "$work/components"
-    # ESPHome wants a 32-byte key in base64, and refuses one of zeros. The probes' addresses are
-    # locally administered ones, written by format so that no address sits in the repository.
-    key=$(printf 'placeholder-key-for-example-only' | base64)
-    {
-        printf '%s\n' 'wifi_ssid: "example"' 'wifi_password: "placeholder"' "api_encryption_key: \"$key\""
-        printf 'probe_%s: "02:00:00:00:00:%02x"\n' a 1 b 2
-    } > "$work/secrets.yaml"
-    esphome compile "$work/example.yaml"
-    for case in esphome/tests/probe*.yaml; do
-        cat esphome/tests/device.yaml "$case" > "$work/case.yaml"
-        expect=$(sed -n 's/^# Expect: //p' "$case")
-        if esphome config "$work/case.yaml" > "$work/case.log" 2>&1; then
-            [[ $expect == valid ]] || { echo "$case: valid, but expected: $expect" >&2; exit 1; }
-        elif [[ $expect == valid ]] || ! grep -qF -- "$expect" "$work/case.log"; then
-            cat "$work/case.log" >&2
-            echo "$case: expected: $expect" >&2
-            exit 1
-        fi
-        echo "$case: $expect"
+    targets=({{ if targets == "" { esphome_targets } else { targets } }})
+    for target in "${targets[@]}"; do
+        output=../esphome/components/rotisseur/lib/$target/rotisseur_c.o
+        case $target in
+            xtensa-*)
+                "{{ just_executable() }}" --justfile ../justfile esp-toolchain
+                (source "$HOME/export-esp.sh" && CARGO_PREFIX=+esp CARGO_EXTRA=-Zbuild-std=core ../scripts/build-core-c.sh "$target" "$output") ;;
+            *) ../scripts/build-core-c.sh "$target" "$output" ;;
+        esac
     done
+
+# The licence texts of the crates the core's builds link, next to the builds, checked against
+# what `cargo tree` lists for every target (decision 0003).
+[working-directory('core')]
+esphome-licences:
+    cargo fetch --locked
+    cargo about generate --frozen --fail --config ../esphome/core-licences/about.toml --manifest-path c/Cargo.toml --output-file ../esphome/components/rotisseur/lib/Rust-crates.txt ../esphome/core-licences/about.hbs
+    NOTICE_NAME=esphome/components/rotisseur/lib/Rust-crates.txt ../scripts/check-crate-licences.sh ../esphome/components/rotisseur/lib/Rust-crates.txt rotisseur-c all
+
+# Check the gateway for the given chips (default: esp32 esp32s3 esp32c3 esp32c6): the package
+# compiled from a release tree for each chip; on the ESP32, the example compiled and the
+# configuration cases validated (scripts/check-esphome.sh).
+esphome-check *chips: esphome-build esphome-licences
+    scripts/check-esphome.sh {{ chips }}
 
 # Android build: the core's Kotlin bindings, generated from the host library and tested on a JDK
 # against the probe fixtures (docs/decisions/0004-core-bindings.md); the pairing and monitoring
