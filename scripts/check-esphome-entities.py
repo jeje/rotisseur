@@ -2,11 +2,11 @@
 """Check that the gateway's entities are the ones its README promises.
 
 The README's entity table must list exactly the keys the component's schema accepts, under the
-names the example configuration gives them, with the Home Assistant entity identifiers those names
-produce after the `<device>` placeholder, which stands for the name of the device the example's
-blocks are added to; and no entity name may mention an oven, since the probe's ambient is not the
-oven's temperature (docs/PROTOCOL.md § 4.8). Standard library only: the example's few lines are
-read by indentation, as ESPHome's own tags make a plain YAML loader refuse such files.
+names the example configuration and the package give them, with the Home Assistant entity
+identifiers those names produce after the `<device>` placeholder, which stands for the name of the
+device the blocks are added to; and no entity name may mention an oven, since the probe's ambient
+is not the oven's temperature (docs/PROTOCOL.md § 4.8). Standard library only: the files' few lines
+are read by indentation, as ESPHome's own tags make a plain YAML loader refuse such files.
 """
 
 import ast
@@ -17,7 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENT = ROOT / "esphome/components/rotisseur/__init__.py"
 README = ROOT / "esphome/README.md"
-EXAMPLE = ROOT / "esphome/example.yaml"
+# The example's blocks, and the package that carries the same blocks for an import.
+CONFIGURATIONS = [ROOT / "esphome/example.yaml", ROOT / "esphome/rotisseur.yaml"]
 
 
 def schema_keys():
@@ -62,12 +63,12 @@ def readme_rows():
     return rows
 
 
-def example_names():
-    """Key -> name under the example's thermomix_sensor."""
+def configuration_names(path):
+    """Key -> name under a configuration's thermomix_sensor."""
     names = {}
     in_probe = False
     key = None
-    for line in EXAMPLE.read_text().splitlines():
+    for line in path.read_text().splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
@@ -82,7 +83,7 @@ def example_names():
         elif indent == 8 and stripped.startswith("name:") and key:
             names[key] = stripped.partition(":")[2].strip()
     if not names:
-        sys.exit(f"{EXAMPLE}: no named Rotisseur entity")
+        sys.exit(f"{path}: no named Rotisseur entity")
     return names
 
 
@@ -95,21 +96,24 @@ def main():
     errors = []
     keys = schema_keys()
     rows = readme_rows()
-    names = example_names()
 
     if set(rows) != keys:
         errors.append(f"README keys {sorted(rows)} differ from the schema's {sorted(keys)}")
-    if set(names) != keys:
-        errors.append(f"example keys {sorted(names)} differ from the schema's {sorted(keys)}")
     for key, (name, entity_id) in sorted(rows.items()):
-        if key in names and names[key] != name:
-            errors.append(f"{key}: README names it {name!r}, the example {names[key]!r}")
         expected = f"sensor.<device>_{object_id(name)}"
         if entity_id != expected:
             errors.append(f"{key}: README gives {entity_id}, Home Assistant makes {expected}")
-    for key, name in sorted(names.items()):
-        if "oven" in name.lower():
-            errors.append(f"{key}: {name!r} mentions an oven")
+    for path in CONFIGURATIONS:
+        names = configuration_names(path)
+        where = path.relative_to(ROOT)
+        if set(names) != keys:
+            errors.append(f"{where} keys {sorted(names)} differ from the schema's {sorted(keys)}")
+        for key, (name, _) in sorted(rows.items()):
+            if key in names and names[key] != name:
+                errors.append(f"{key}: README names it {name!r}, {where} {names[key]!r}")
+        for key, name in sorted(names.items()):
+            if "oven" in name.lower():
+                errors.append(f"{key}: {where} names it {name!r}, which mentions an oven")
 
     for error in errors:
         print(f"esphome entities: {error}", file=sys.stderr)

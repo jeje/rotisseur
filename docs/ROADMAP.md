@@ -186,9 +186,9 @@ entity names. It ships in five steps, each its own OpenSpec change and pull requ
   driver claims, since a home has a single Thermomix Sensor and possibly a probe of another
   type next to it; an optional `mac_address` pins one, and several probes of one type need one
   each. Each probe monitored takes one connection from the board's budget.
-- The component links the Rust core as a C static library (decision 0002): decoding, link state
-  and cook progress stay in Rust, tested against the same fixtures as the app, and the C++ side
-  only relays between ESPHome and the core.
+- The component links the Rust core through its C interface (decision 0002), one prebuilt object
+  per chip: decoding, link state and cook progress stay in Rust, tested against the same fixtures
+  as the app, and the C++ side only relays between ESPHome and the core.
 - Builds with the ESP-IDF framework.
 - Coexistence with `bluetooth_proxy` on the same board, a common setup: `esp32_ble.max_connections`
   is shared between proxy slots and the probe client, so the docs give the budget; the device's
@@ -209,11 +209,16 @@ entity names. It ships in five steps, each its own OpenSpec change and pull requ
 
 ### 4b — Package (`add-esphome-package`)
 
-- A package that an existing device configuration imports with `packages:` next to
-  `external_components:`. Remote packages cannot look up secrets, so the package takes
-  substitutions that the local configuration sets from its own `secrets.yaml`.
-- Libraries prebuilt per chip at a tag, the RISC-V chips, and the licence texts of the crates the
-  firmware links (decision 0003).
+- ✅ A package that an existing device configuration imports with `packages:` from a release
+  tag. Remote packages cannot look up secrets, so the package takes substitutions that the local
+  configuration sets from its own `secrets.yaml`.
+- ✅ The core prebuilt per chip at each tag `esphome-N`, made by the **Release ESPHome** workflow
+  after each merge that changes the gateway ([`RELEASE.md`](RELEASE.md#the-esphome-gateway)): the
+  ESP32 and ESP32-S3, and the RISC-V ESP32-C3 and C6, each compiled in CI. The licence texts of
+  the crates the firmware links come with the builds (decision 0003).
+- Exit check: one of the maintainer's Bluetooth proxies imports the package from the first
+  release tag, updated over the air, and shows the probe's entities in Home Assistant
+  ([Pending checks](#pending-checks)).
 
 ### 4c — MQTT (`add-esphome-mqtt`)
 
@@ -334,6 +339,16 @@ too.
   each with the probe's values read in Home Assistant. Waits for: a real cook, grouped with the
   Android app's, and the maintainer's go-ahead for the update over the air.
 
+- [ ] **Step 4b exit check**: [`add-esphome-package`][package], its `gateway-package` scenarios
+  on a board. Once the change merges and the **Release ESPHome** workflow has made the first tag
+  `esphome-N`, one of the maintainer's Bluetooth proxies, an ESP32, imports the package from that
+  tag, as `esphome/README.md` shows, is updated over the air, keeps its proxy, and shows the
+  probe's seven entities in Home Assistant; then its own configuration is flashed back. A RISC-V
+  board, an ESP32-C3 or C6, the same way when one is at hand. Seen so far: the package compiled
+  for the ESP32, ESP32-S3, ESP32-C3 and ESP32-C6 from a release tree made locally. Waits for: the
+  first release tag and the maintainer's go-ahead for the update over the air; the probe out of
+  its charger for the entities' values.
+
 [release]: ../openspec/changes/archive/2026-12-23-add-android-release/tasks.md
 [following]: ../openspec/changes/archive/2026-12-22-add-android-background-following/tasks.md
 [notifications]: ../openspec/changes/archive/2026-12-23-add-android-cook-notifications/tasks.md
@@ -343,6 +358,7 @@ too.
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
 [link-errors]: ../openspec/changes/archive/2026-12-24-surface-link-errors/tasks.md
+[package]: ../openspec/changes/archive/2026-12-24-add-esphome-package/proposal.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
 [pr-24]: https://github.com/jeje/rotisseur/pull/24
 [pr-29]: https://github.com/jeje/rotisseur/pull/29

@@ -1,7 +1,10 @@
 # Release
 
-How Rotisseur's Android app reaches a phone: a signed APK, installed by hand, outside Google Play.
-The decisions behind it are in `openspec/changes/archive/2026-12-23-add-android-release/design.md`.
+How Rotisseur reaches a device: the Android app as a signed APK, installed by hand, outside Google
+Play, and the ESPHome gateway as a tag that a device's configuration imports
+([The ESPHome gateway](#the-esphome-gateway)). The decisions behind them are in
+`openspec/changes/archive/2026-12-23-add-android-release/design.md` and
+`openspec/changes/archive/2026-12-24-add-esphome-package/design.md`.
 
 ## What happens on each merge
 
@@ -33,8 +36,9 @@ flowchart LR
    marked as the latest release.
 
 Merging into `main` is a human gate ([`WORKFLOW.md`](WORKFLOW.md#human-gates)): merging a pull
-request that changes the app is the decision to publish its APK. Nothing else creates a tag or a
-release.
+request that changes the app is the decision to publish its APK. Nothing else creates an
+`android-v` tag or an APK release; the gateway's releases follow the same gate
+([The ESPHome gateway](#the-esphome-gateway)).
 
 Releases run one at a time, and a release once started is never cancelled. GitHub keeps one
 waiting run only: when a third merge lands while a release runs and another waits, the waiting one
@@ -227,3 +231,109 @@ Settings lists it as "Rust crates", after the theme's licences, and opens its te
 `scripts/check-apk-licences.sh` checks an APK against `cargo tree`, independently of cargo-about:
 every crate the core links must appear under a licence text. `just android-check` runs it on the
 debug APK, and `just android-release` on the release APK.
+
+## The ESPHome gateway
+
+A device gets the gateway by importing `esphome/rotisseur.yaml` from a release tag `esphome-N`
+([`esphome/README.md`](../esphome/README.md#importing-the-package)). The tag carries the
+component, the package and the core built for each supported chip, so that the device builds its
+firmware with ESPHome alone, without Rust.
+
+```mermaid
+flowchart LR
+  merge["Squash merge into main<br/>that changes the gateway"] --> build
+  subgraph build["Job build: no secret"]
+    objects["just esphome-build<br/>one object per target, audited"] --> licences["just esphome-licences<br/>Rust-crates.txt"]
+    licences --> sums["SHA256SUMS"]
+  end
+  subgraph publish["Job publish: contents write"]
+    check["Checksums checked"] --> tree["Release commit:<br/>the merge, lib/ and the tag's source"]
+    tree --> tag["Tag esphome-N pushed alone"]
+    tag --> release["GitHub release esphome-N<br/>never the latest"]
+  end
+  sums --> check
+```
+
+1. A pull request is squash-merged into `main`, and it changes what the package brings: `core/`,
+   `esphome/components/`, `esphome/core-licences/`, `esphome/rotisseur.yaml`, `mise.toml`, the
+   `justfile`, the scripts that build, audit and release the core, or the workflow. The
+   **Release ESPHome** workflow starts. It can also be started by hand from the Actions tab, on
+   `main` only. A change to the gateway's docs or tests alone starts nothing.
+2. A first job, `build`, which receives no secret, runs `just esphome-build`, then
+   `just esphome-licences`: the core for the Xtensa ESP32 and ESP32-S3 and for the RISC-V
+   ESP32-C3 and ESP32-C6, three targets, each object audited so that it exports only the core's
+   C functions and defines none of the helpers ESP-IDF provides, then the licence texts of the
+   crates they link, checked against `cargo tree`. It lists their checksums in `SHA256SUMS`.
+3. A second job, `publish`, with the right to write the repository's contents, checks the builds
+   against those checksums, then makes the release commit with `scripts/esphome-release-tree.sh`:
+   the merge, with the builds under `esphome/components/rotisseur/lib/` and the package's
+   `rotisseur_component_source` set to `github://jeje/rotisseur@esphome-N`. The script refuses
+   any other difference from the merge. The job tags that commit `esphome-N`, pushes the tag alone,
+   and creates the GitHub release "Rotisseur gateway N", with the builds, `SHA256SUMS` and
+   `Rust-crates.txt` attached. It is never marked as the latest release: the phone looks for the
+   APK there ([Installing](#installing)).
+
+Merging into `main` is the decision to publish, as for the APK. Releases run one at a time, the
+same way: a release once started is never cancelled, and of two merges waiting, the later one's
+release carries both.
+
+### Tags and the release commit
+
+- **Tags**: `esphome-N`, where `N` is the workflow's run number, which only grows. A device pins
+  one tag, in its package import and in `rotisseur_component_source` when it sets that, and moves
+  to a later tag by changing both. A tag is never moved. Runs that fail leave gaps, which do no
+  harm.
+- **The release commit** sits on top of the merge it was made from, outside any branch: only its
+  tag reaches it. It is the one commit of the repository that is not signed, made by
+  `github-actions[bot]`, since the workflow holds no signing key. What it adds can be checked
+  against the merge, which its message names:
+
+  ```bash
+  git fetch origin tag esphome-N
+  git diff --stat esphome-N~1 esphome-N   # the package's source line and lib/, nothing else
+  dir=$(mktemp -d)
+  git archive esphome-N esphome/components/rotisseur/lib | tar -x -C "$dir"
+  gh release download esphome-N --pattern SHA256SUMS --output - |
+    (cd "$dir/esphome/components/rotisseur/lib" && shasum -a 256 --check)
+  ```
+
+  The release's `SHA256SUMS` lists each build and `Rust-crates.txt` under its path in `lib/`, so
+  the last two commands check that the tag holds the files the build job made.
+- **Licences**: `Rust-crates.txt`, at the tag in `lib/` and attached to the release, carries the
+  licence text of each crate the core links into the firmware, under the crates it covers
+  ([decision 0003](decisions/0003-rust-dependencies.md)). The firmware itself carries no text: a
+  device built from the tag has them in the tree it was built from.
+
+### Withdrawing a release (maintainer only)
+
+A release that must not be used, a broken build for one chip for instance, is withdrawn by the
+maintainer, after the pull request that fixes it has made a later tag:
+
+```bash
+gh release delete esphome-N --cleanup-tag
+```
+
+deletes the release and its tag. A device still importing that tag keeps its last firmware, and
+its next build fails until its configuration names the later tag. Deleting a tag is a human gate
+([`WORKFLOW.md`](WORKFLOW.md#human-gates)); no workflow deletes one.
+
+If the `publish` job failed, nothing was tagged or the tag has no release yet: start the release
+again on `main`, from the Actions tab or with `gh workflow run release-esphome.yml --ref main`,
+which makes a new tag. A tag left without its release is deleted the same way, with
+`git push origin --delete esphome-N`.
+
+### Building locally
+
+```bash
+just esphome-build      # the three targets, or the ones named
+just esphome-licences   # lib/Rust-crates.txt
+just esphome-check      # each chip, or the ones named: esp32 esp32s3 esp32c3 esp32c6
+```
+
+`just esphome-build` writes `esphome/components/rotisseur/lib/<target>/rotisseur_c.o`, ignored by
+git: the Xtensa targets through Espressif's Rust, which `just esp-toolchain` installs with espup
+at the version the `justfile` names, the RISC-V one through the toolchain `core/` pins.
+`just esphome-check` makes a release tree on a scratch copy of the checkout, then compiles the
+package from it for each chip, on a stand-in device with a Bluetooth proxy; on the ESP32, it also
+compiles the example and runs the configuration cases of `esphome/tests/`. CI runs it once per
+chip.

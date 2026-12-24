@@ -1,0 +1,49 @@
+# Rotisseur's gateway as an ESPHome package: what an existing device imports to follow one probe.
+#
+# Import it from a release tag (`esphome-<number>`), which also carries the component and the core
+# built for each supported chip; esphome/README.md shows the import, with the token a private
+# repository needs. The device keeps its own blocks: its board, its `wifi:`, `api:` and `ota:`,
+# and its Bluetooth proxy, whose slots it adds to `max_connections` below.
+#
+# Settings, as substitutions the device sets in its own `substitutions:`:
+#   rotisseur_mac_address       the probe's address, from the device's `secrets.yaml`; empty, the
+#                               probe follows the first device a driver claims
+#   rotisseur_component_source  where the component comes from: the package's own release tag,
+#                               or a source with credentials while the repository is private
+
+substitutions:
+  rotisseur_mac_address: ""
+  rotisseur_component_source: github://jeje/rotisseur
+
+esphome:
+  min_version: 2026.12.0
+
+external_components:
+  - source: ${rotisseur_component_source}
+    components: [rotisseur]
+
+# Four connections: the probe's, and the three slots of a Bluetooth proxy at its default size. A
+# device whose proxy has more slots sets its own `max_connections`, which wins over the package's.
+esp32_ble:
+  max_connections: 4
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: thermomix_sensor
+      mac_address: ${rotisseur_mac_address}
+      core_temperature:
+        name: Core temperature
+      ambient_temperature:
+        name: Ambient temperature
+      target_temperature:
+        name: Target temperature
+      remaining_time:
+        name: Remaining time
+      cook_state:
+        name: Cook state
+      link_state:
+        name: Link state
+      incomplete_data:
+        name: Incomplete data

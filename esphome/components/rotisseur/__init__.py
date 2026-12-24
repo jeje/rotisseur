@@ -1,7 +1,8 @@
 """Rotisseur: cooking probes monitored from ESPHome, read-only, with the logic in Rotisseur's core.
 
-The component is a thin binding: the core, linked as a static library built by `just
-esphome-build`, decides when to connect, what to read and what each entity reads.
+The component is a thin binding: the core, linked as one prebuilt object per chip, decides when to
+connect, what to read and what each entity reads. Release tags carry the objects; in a clone,
+`just esphome-build` writes them.
 """
 
 from pathlib import Path
@@ -9,7 +10,13 @@ from pathlib import Path
 import esphome.codegen as cg
 from esphome.components import esp32, esp32_ble, esp32_ble_client, esp32_ble_tracker
 from esphome.components import sensor, text_sensor
-from esphome.components.esp32.const import VARIANT_ESP32
+from esphome.components.esp32.const import (
+    VARIANT_ESP32,
+    VARIANT_ESP32C3,
+    VARIANT_ESP32C6,
+    VARIANT_ESP32S3,
+    VARIANT_FRIENDLY,
+)
 from esphome.components.esp32_ble import BTLoggers
 import esphome.config_validation as cv
 from esphome.const import (
@@ -37,8 +44,21 @@ CONF_COOK_STATE = "cook_state"
 CONF_LINK_STATE = "link_state"
 CONF_INCOMPLETE_DATA = "incomplete_data"
 
-# The core built for the classic ESP32, which `just esphome-build` writes here.
-LIBRARY = Path(__file__).parent / "lib" / "esp32" / "librotisseur_c.a"
+# The Rust target the core is built for, per supported chip. The C6 adds atomics to the C3's
+# instruction set, which the core does not use: one RISC-V build serves both.
+RUST_TARGETS = {
+    VARIANT_ESP32: "xtensa-esp32-none-elf",
+    VARIANT_ESP32S3: "xtensa-esp32s3-none-elf",
+    VARIANT_ESP32C3: "riscv32imc-unknown-none-elf",
+    VARIANT_ESP32C6: "riscv32imc-unknown-none-elf",
+}
+# Release tags carry the builds here; in a clone, `just esphome-build` writes them.
+BUILDS = Path(__file__).parent / "lib"
+
+
+def core_build(variant):
+    return BUILDS / RUST_TARGETS[variant] / "rotisseur_c.o"
+
 
 rotisseur_ns = cg.esphome_ns.namespace("rotisseur")
 ThermomixSensor = rotisseur_ns.class_(
@@ -77,7 +97,20 @@ TEXT_SENSORS = {
     ),
 }
 
+
+def _empty_address_as_none(probe):
+    # The package passes its address through a substitution whose default is empty: an empty
+    # address is no address, here and in the rule for several probes.
+    if isinstance(probe, dict) and CONF_MAC_ADDRESS in probe:
+        address = probe[CONF_MAC_ADDRESS]
+        if address is None or (isinstance(address, str) and not address.strip()):
+            probe = probe.copy()
+            del probe[CONF_MAC_ADDRESS]
+    return probe
+
+
 THERMOMIX_SENSOR_SCHEMA = cv.All(
+    _empty_address_as_none,
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(ThermomixSensor),
@@ -117,22 +150,29 @@ CONFIG_SCHEMA = cv.Schema(
 def _final_validate(config):
     if not CORE.using_toolchain_esp_idf:
         raise cv.Invalid("Rotisseur builds with ESP-IDF only: set `framework: type: esp-idf`")
-    esp32.only_on_variant(
-        supported=[VARIANT_ESP32], msg_prefix="Rotisseur"
-    )(config)
-    if not LIBRARY.is_file():
+    variant = esp32.get_esp32_variant()
+    if variant not in RUST_TARGETS:
+        chips = [VARIANT_FRIENDLY[supported] for supported in RUST_TARGETS]
         raise cv.Invalid(
-            f"Rotisseur's core is missing at {LIBRARY}: run `just esphome-build` first"
+            f"Rotisseur runs on the {', '.join(chips[:-1])} and {chips[-1]}, "
+            f"not on the {VARIANT_FRIENDLY.get(variant, variant)}"
+        )
+    build = core_build(variant)
+    if not build.is_file():
+        raise cv.Invalid(
+            f"Rotisseur's core for the {VARIANT_FRIENDLY[variant]} is missing at {build}: "
+            "only release tags (`esphome-<number>`) carry the builds, not `main` or a branch. "
+            "Import the package from a release tag, or run `just esphome-build` in a clone"
         )
     return config
 
 
 FINAL_VALIDATE_SCHEMA = _final_validate
 
-# The library is declared to ESP-IDF's CMake directly: its build drops `-L` and `-l` flags.
+# The object joins the sources of ESPHome's component library, which the chip's own toolchain
+# archives: CMake takes an object as a source it does not compile.
 LINK_CMAKE = """
-add_prebuilt_library(rotisseur_c "{library}")
-target_link_libraries(${{COMPONENT_LIB}} PRIVATE rotisseur_c)
+target_sources(${{COMPONENT_LIB}} PRIVATE "{object}")
 """
 
 
@@ -142,7 +182,8 @@ async def to_code(config):
         return
     esp32_ble.register_bt_logger(BTLoggers.GATT)
     cg.add_define("USE_ESP32_BLE_UUID")
-    esp32.add_src_cmake(LINK_CMAKE.format(library=LIBRARY.resolve().as_posix()))
+    build = core_build(esp32.get_esp32_variant())
+    esp32.add_src_cmake(LINK_CMAKE.format(object=build.resolve().as_posix()))
 
     for probe in probes:
         var = cg.new_Pvariable(probe[CONF_ID])

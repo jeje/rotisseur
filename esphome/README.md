@@ -5,33 +5,114 @@ Assistant, through ESPHome's native API. The board can run ESPHome's Bluetooth p
 time. The component only reads the probe and never bonds; the Thermomix keeps driving the cook.
 
 The component is a thin binding: the decoding, the link rules and the cook progress come from
-Rotisseur's Rust core, the one the Android app links, built as a static library for the ESP32
+Rotisseur's Rust core, the one the Android app links, prebuilt for each supported chip
 ([decision 0002](../docs/decisions/0002-core-technology.md),
 [decision 0004](../docs/decisions/0004-core-bindings.md)).
 
 ## Requirements
 
-- An ESPHome device of your own on a classic ESP32, with the ESP-IDF framework, already adopted
-  in Home Assistant. The reference board is the M5Stack Atom Lite. The ESP32-S3, C3 and C6 come
-  later.
+- An ESPHome device of your own, with the ESP-IDF framework, already adopted in Home Assistant,
+  on one of the chips below.
 - ESPHome 2026.12.0 or later; tested with 2026.12.0 and 2026.12.2.
-- A checkout of this repository, with the tools from `just setup`: the library is built locally.
 
-## Adding Rotisseur to an existing device
+| Chip | Core build (Rust target) | Board the checks compile for |
+| --- | --- | --- |
+| ESP32 | `xtensa-esp32-none-elf` | M5Stack Atom Lite (`m5stack-atom`), the reference board |
+| ESP32-S3 | `xtensa-esp32s3-none-elf` | `esp32-s3-devkitc-1` |
+| ESP32-C3 | `riscv32imc-unknown-none-elf` | `esp32-c3-devkitm-1` |
+| ESP32-C6 | `riscv32imc-unknown-none-elf` | `esp32-c6-devkitc-1` |
+
+The C6 adds atomics to the C3's instruction set, which the core does not use: one RISC-V build
+serves both. Other chips are refused when the configuration is checked: the ESP32-S2 has no
+Bluetooth, and the C2 is left out for now. Only the classic ESP32 has run the gateway on a board
+so far; the others compile, link the core and pass the same checks.
+
+## Importing the package
 
 The gateway is not a device of its own: it adds to an ESPHome device you already run, such as a
-Bluetooth proxy, which keeps doing what it did. [`example.yaml`](example.yaml) is the list of
-blocks to add to that device's configuration, not a configuration on its own.
+Bluetooth proxy, which keeps doing what it did. [`rotisseur.yaml`](rotisseur.yaml) is a package
+that the device's configuration imports from a release tag, `esphome-<number>`: the tag carries
+the package, the component and the core built for each chip, so the device needs no clone and no
+Rust toolchain. [Releases](https://github.com/jeje/rotisseur/releases) list the tags; take the
+highest number.
 
-1. `just esphome-build` builds the core for the ESP32 into `esphome/components/rotisseur/lib/`,
+```yaml
+substitutions:
+  rotisseur_mac_address: !secret probe_mac # optional with one probe
+
+packages:
+  rotisseur:
+    url: https://github.com/jeje/rotisseur
+    ref: esphome-<number>
+    files: [esphome/rotisseur.yaml]
+```
+
+Add these blocks to the device's configuration and install it as usual, over the air. The device
+keeps its own name, board, `wifi:`, `api:`, `ota:` and `logger:`: Rotisseur adds no credential and
+changes none. A key the device already sets, such as `esp32_ble`, merges with the package's, and
+the device's value wins.
+
+`main` and branches carry no build: a device that imports them is refused when its configuration
+is checked, with the missing build named. To update, change `ref:` to the new tag; the package
+then takes the component from that same tag.
+
+### Settings
+
+The package reads two substitutions, which the device sets in its own `substitutions:`. ESPHome
+does not read secrets inside a remote package, so a secret goes through a substitution.
+
+| Substitution | Default | Sets |
+| --- | --- | --- |
+| `rotisseur_mac_address` | empty | The probe's address, from the device's `secrets.yaml`. Empty, the gateway monitors the first charger it hears |
+| `rotisseur_component_source` | the package's own tag | Where the component comes from; only a private repository sets it |
+
+The package monitors one probe and takes 4 Bluetooth connections, the probe's and the three slots
+of a Bluetooth proxy at its default size ([Connection budget](#connection-budget)). A device whose
+proxy has more slots sets its own `esp32_ble: max_connections`, which wins. A device that needs
+several probes, or other entity names, uses the blocks of [From a clone](#from-a-clone) instead.
+
+### From a private repository
+
+While the repository is private, both fetches need a token: the package's, and the component's,
+which the package makes from `rotisseur_component_source`. A fine-grained personal access token
+with read access to this repository's contents is enough; `username` is the GitHub account that
+owns the token.
+
+```yaml
+substitutions:
+  rotisseur_mac_address: !secret probe_mac
+  rotisseur_component_source:
+    type: git
+    url: https://github.com/jeje/rotisseur
+    ref: esphome-<number> # the package's tag
+    username: !secret github_username
+    password: !secret github_token
+
+packages:
+  rotisseur:
+    url: https://github.com/jeje/rotisseur
+    ref: esphome-<number>
+    username: !secret github_username
+    password: !secret github_token
+    files: [esphome/rotisseur.yaml]
+```
+
+The tag then appears twice: an update changes both.
+
+## From a clone
+
+A device can also take the component from a checkout of this repository, with the tools from
+`just setup`: to follow several probes, choose the entities, or try a branch.
+[`example.yaml`](example.yaml) is the list of blocks to add to that device's configuration, not a
+configuration on its own.
+
+1. `just esphome-build` builds the core for each chip into `esphome/components/rotisseur/lib/`,
    ignored by git. The first run installs Espressif's Rust toolchain through espup.
 2. Add the example's blocks to the device's configuration, and `min_version: 2026.12.0` under its
    `esphome:`. Point `path:` under `external_components` at this checkout's `esphome/components`.
 3. Install the configuration on the device as usual, over the air.
 
-The device keeps its own name, board, `wifi:`, `api:`, `ota:` and `logger:`: Rotisseur adds no
-credential and changes none. Rebuild the library after each update of the checkout. A package
-that a device includes in one line comes in a later step.
+Rebuild the core after each update of the checkout.
 
 ### Blocks the device may already have
 
@@ -66,9 +147,9 @@ sensor options.
 
 ## Entities
 
-Names below are the example's. Home Assistant prefixes each identifier with the device's own name:
-`<device>` stands for it, `my_proxy` for a device named `My proxy`. Dashboards and
-automations can rely on them across updates.
+Names below are the package's and the example's. Home Assistant prefixes each identifier with
+the device's own name: `<device>` stands for it, `my_proxy` for a device named `My proxy`.
+Dashboards and automations can rely on them across updates.
 
 | Key | Name | Home Assistant entity | Reads |
 | --- | --- | --- | --- |
@@ -97,9 +178,9 @@ lists the codes, the same the app shows.
 ## Connection budget
 
 The board has one budget of Bluetooth connections, `esp32_ble.max_connections`, shared by the
-proxy's slots and the probes: each `thermomix_sensor` takes one. The example sets 4: the proxy's
-three default slots and one for the probe. ESPHome checks the sum when it compiles. A device
-without a proxy sets one per probe.
+proxy's slots and the probes: each `thermomix_sensor` takes one. The package and the example set
+4: the proxy's three default slots and one for the probe. ESPHome checks the sum when it compiles,
+and takes at most 9 on every supported chip. A device without a proxy sets one per probe.
 
 ## The charger's two clients
 

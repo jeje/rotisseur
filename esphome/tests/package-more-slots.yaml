@@ -1,0 +1,14 @@
+# A device whose Bluetooth proxy has more slots than the package counts: its own
+# `max_connections` wins over the package's.
+# Expect: valid
+# Shows: ^ +max_connections: 6$
+
+packages:
+  rotisseur: !include rotisseur.yaml
+
+esp32_ble:
+  max_connections: 6
+
+bluetooth_proxy:
+  active: true
+  connection_slots: 5

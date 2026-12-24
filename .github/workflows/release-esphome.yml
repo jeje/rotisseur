@@ -1,0 +1,127 @@
+name: Release ESPHome
+
+# The ESPHome gateway with its core built for each chip, at a tag esphome-N, after each merge into
+# main that changes what the package imports. The process: docs/RELEASE.md#the-esphome-gateway.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "core/**"
+      - "esphome/components/**"
+      - "esphome/core-licences/**"
+      - "esphome/rotisseur.yaml"
+      - "mise.toml"
+      - "justfile"
+      - "scripts/build-core-c.sh"
+      - "scripts/check-crate-licences.sh"
+      - "scripts/esphome-release-tree.sh"
+      - ".github/workflows/release-esphome.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, never cancelled once started, so that each tag's number is above the
+# previous one's, as for the APK (release.yml).
+concurrency:
+  group: release-esphome
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Core per chip
+    # Never on a pull request or a fork's branch: only main is released.
+    if: github.ref == 'refs/heads/main' && github.repository_owner == 'jeje'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # the Xtensa Rust that espup downloads, the core built for three targets
+    permissions:
+      contents: read
+    env:
+      # espup reads its toolchain's release from GitHub's API, whose anonymous limit runners share;
+      # this job's read-only token lifts it.
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.2
+      - name: Builds and their licences, audited
+        run: |
+          just esphome-build
+          just esphome-licences
+      - name: Checksums
+        # Paths as the tag holds them under esphome/components/rotisseur/lib/.
+        working-directory: esphome/components/rotisseur/lib
+        run: find . -type f \( -name '*.o' -o -name Rust-crates.txt \) | sed 's|^\./||' | sort | xargs sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esphome-builds
+          path: esphome/components/rotisseur/lib/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Release tag
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # pushes the tag and creates the release
+    steps:
+      # No credentials in the checkout: the token reaches git only in the step that pushes the tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: esphome-builds
+          path: ${{ runner.temp }}/builds
+      - name: The builds are the ones the build job made
+        working-directory: ${{ runner.temp }}/builds
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Release commit
+        env:
+          TAG: esphome-${{ github.run_number }}
+        # On top of the merge, outside any branch: the builds, and the package's source set to the
+        # tag. The script refuses any other difference from the merge.
+        run: |
+          scripts/esphome-release-tree.sh "$TAG" "$RUNNER_TEMP/builds"
+          (cd esphome/components/rotisseur/lib && sha256sum --check --strict "$RUNNER_TEMP/builds/SHA256SUMS")
+          subject=$(git log -1 --format=%s)
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            -c core.hooksPath=/dev/null \
+            commit --quiet --no-gpg-sign \
+            --message "chore(release): $TAG, the gateway with its core built per chip" \
+            --message "The builds of $GITHUB_SHA ($subject). Reachable from its tag only."
+          git tag "$TAG"
+      - name: Push the tag
+        env:
+          TAG: esphome-${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 --wrap=0)
+          echo "::add-mask::$basic"
+          git -c core.hooksPath=/dev/null \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" \
+            push origin "refs/tags/$TAG"
+      - name: GitHub release
+        env:
+          TAG: esphome-${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
+        # Never the latest release: the phone looks for the APK there (docs/RELEASE.md).
+        run: |
+          assets=("$RUNNER_TEMP/builds/SHA256SUMS" "$RUNNER_TEMP/builds/Rust-crates.txt")
+          for object in "$RUNNER_TEMP"/builds/*/rotisseur_c.o; do
+            target=$(basename "$(dirname "$object")")
+            cp "$object" "$RUNNER_TEMP/rotisseur_c-$target.o"
+            assets+=("$RUNNER_TEMP/rotisseur_c-$target.o")
+          done
+          gh release create "$TAG" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --latest=false \
+            --title "Rotisseur gateway ${TAG#esphome-}" \
+            --notes "The ESPHome gateway of $GITHUB_SHA, its core built for the ESP32, ESP32-S3, ESP32-C3 and ESP32-C6. Import it as esphome/README.md shows, with \`ref: $TAG\`. SHA256SUMS lists the builds under esphome/components/rotisseur/lib/ of the tag."

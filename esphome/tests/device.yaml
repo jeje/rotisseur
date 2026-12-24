@@ -1,6 +1,6 @@
 # A stand-in for the existing ESPHome device that Rotisseur's blocks are added to: what such a
-# device already has, with placeholder secrets. `just esphome-check` puts the example after it and
-# compiles the whole, then checks each probes-*.yaml case after it.
+# device already has, with placeholder secrets. scripts/check-esphome.sh puts the example or a
+# case after it, and sets its board for each chip with `esphome -s board <board>`.
 
 esphome:
   name: existing-device
@@ -8,7 +8,7 @@ esphome:
   min_version: 2026.12.0
 
 esp32:
-  board: m5stack-atom
+  board: ${board}
   framework:
     type: esp-idf
 

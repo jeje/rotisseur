@@ -1,0 +1,13 @@
+Licences of the Rust crates in Rotisseur's core
+
+The builds of Rotisseur's ESPHome component link the crates below into the firmware. Each licence
+text follows the list of the crates it covers.
+{{#each licenses}}
+
+{{name}} ({{id}}), used by:
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

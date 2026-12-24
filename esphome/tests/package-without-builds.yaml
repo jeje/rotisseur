@@ -1,0 +1,6 @@
+# The package from a branch, whose component has no core builds.
+# Without builds
+# Expect: Rotisseur's core for the ESP32 is missing
+
+packages:
+  rotisseur: !include rotisseur.yaml

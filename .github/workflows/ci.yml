@@ -37,7 +37,7 @@ jobs:
           tools='^(\.github/workflows/ci\.yml|mise\.toml|justfile)$'
           for job in android esphome; do
             case "$job" in
-              android) paths='^(core|probes|android)/|^scripts/check-apk-licences\.sh$' ;;
+              android) paths='^(core|probes|android)/|^scripts/check-(apk|crate)-licences\.sh$' ;;
               esphome) paths='^(core|probes|esphome|scripts)/' ;;
             esac
             if grep --quiet --extended-regexp "$paths|$tools" <<< "$changed"; then
@@ -115,12 +115,18 @@ jobs:
           retention-days: 14
 
   esphome:
-    name: ESPHome build
+    name: ESPHome build (${{ matrix.chip }})
     needs: changes
     # On pull requests, only when they change what the job builds; on main and manual runs, always.
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.esphome == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40 # the first run downloads the Xtensa Rust and ESPHome's ESP-IDF
+    strategy:
+      # One leg per chip the component supports (esphome/components/rotisseur), each building the
+      # core for every target, since the release tree it compiles from carries them all.
+      fail-fast: false
+      matrix:
+        chip: [esp32, esp32s3, esp32c3, esp32c6]
     env:
       # espup reads its toolchain's release from GitHub's API, whose anonymous limit CI runners
       # share; this job's own read-only token lifts it.
@@ -135,24 +141,24 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           # The Xtensa Rust that espup installs, and the ESP-IDF and compilers that ESPHome
-          # downloads, renewed when their versions change.
+          # downloads for the leg's chip, renewed when their versions change.
           path: |
             ~/.rustup/toolchains/esp
             ~/export-esp.sh
             ~/.cache/esphome
-          key: esphome-tools-${{ runner.os }}-${{ hashFiles('mise.toml', 'justfile') }}
-          restore-keys: esphome-tools-${{ runner.os }}-
+          key: esphome-tools-${{ runner.os }}-${{ matrix.chip }}-${{ hashFiles('mise.toml', 'justfile') }}
+          restore-keys: esphome-tools-${{ runner.os }}-${{ matrix.chip }}-
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          # The core's dependencies, fetched and built for the ESP32, renewed when the lock file
-          # or the toolchains change.
+          # The core's dependencies, fetched and built for each target, shared by the legs and
+          # renewed when the lock file or the toolchains change.
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             core/target
           key: cargo-esphome-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml', 'justfile') }}
           restore-keys: cargo-esphome-${{ runner.os }}-
-      - run: just esphome-check
+      - run: just esphome-check ${{ matrix.chip }}
 
   gate:
     name: CI gate
