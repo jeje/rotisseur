@@ -1,4 +1,20 @@
-# Rotisseur
+<h1 align="center"><img src="docs/logo.svg" width="112" alt="Rotisseur logo"><br>Rotisseur</h1>
+
+<div align="center">
+
+[![CI][ci-badge]][ci]
+[![Android APK][apk-badge]][apk]
+[![ESPHome gateway][esphome-badge]](esphome/README.md#importing-the-package)
+[![Licence: Apache-2.0][licence-badge]](LICENSE)
+
+</div>
+
+[ci-badge]: https://img.shields.io/github/actions/workflow/status/jeje/rotisseur/ci.yml?branch=main&event=push&label=CI
+[ci]: https://github.com/jeje/rotisseur/actions/workflows/ci.yml?query=branch%3Amain
+[apk-badge]: https://img.shields.io/github/v/release/jeje/rotisseur?filter=android-v*&label=Android%20APK
+[apk]: https://github.com/jeje/rotisseur/releases/latest
+[esphome-badge]: https://img.shields.io/github/v/release/jeje/rotisseur?filter=esphome-*&label=ESPHome%20gateway
+[licence-badge]: https://img.shields.io/github/license/jeje/rotisseur
 
 **Your roast, at a glance: follow a Thermomix® Sensor from your phone.**
 
