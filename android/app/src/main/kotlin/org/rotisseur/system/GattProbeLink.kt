@@ -236,6 +236,8 @@ class GattProbeLink(
             is GattOperation.Read -> characteristic(connection, operation.characteristic.service, operation.characteristic.characteristic)
                 ?.let(connection::readCharacteristic) ?: false
             is GattOperation.Subscribe -> subscribe(connection, operation.characteristic.service, operation.characteristic.characteristic)
+            // The app writes nothing yet: no driver it offers asks for a write (`appDrivers`).
+            is GattOperation.Write -> false
         }
         // An operation that cannot start ends the connection: the script runs whole or not at all.
         if (!started) connection.disconnect()

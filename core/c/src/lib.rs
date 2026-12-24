@@ -182,7 +182,7 @@ pub struct RotisseurEntities {
 /// Sets up `gateway` to monitor a device of the driver whose key is `driver_key`, such as
 /// `"thermomix-sensor"`: the one at `address` only when `has_address`, or else the first one whose
 /// advertising packet the driver claims. Returns false, and leaves `gateway` as it was, when no
-/// driver has this key.
+/// driver has this key, or when its driver writes to its probe: the firmware writes nothing yet.
 ///
 /// # Safety
 ///
@@ -204,6 +204,12 @@ pub unsafe extern "C" fn rotisseur_gateway_init(
     else {
         return false;
     };
+    // The firmware carries out no write yet: a driver whose connection writes, such as the
+    // ThermoPro TP904's login, waits for the gateway's TP90x platform (stage 5).
+    let writes = |operation: &GattOperation| matches!(operation, GattOperation::Write(..));
+    if driver.connection_script().iter().any(writes) {
+        return false;
+    }
     let configured = has_address.then(|| DeviceAddress::new(address));
     // SAFETY: the caller passes storage valid for writes, checked non-null above; `placed` gives an
     // address aligned for a `Gateway`, and the constant assertions above check that one fits the
@@ -276,6 +282,8 @@ pub unsafe extern "C" fn rotisseur_gateway_next_step(
     let (kind, id) = match operation {
         GattOperation::Read(id) => (RotisseurStepKind::Read, id),
         GattOperation::Subscribe(id) => (RotisseurStepKind::Subscribe, id),
+        // Unreachable: `rotisseur_gateway_init` refuses a driver that writes.
+        GattOperation::Write(..) => return false,
     };
     let next = RotisseurStep {
         kind,

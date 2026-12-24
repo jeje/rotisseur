@@ -1,9 +1,8 @@
 //! The contract every probe driver fulfils: how its probe is recognised, how a client connects to
-//! it read-only, and how its frames become the brand-free model.
+//! it, and how its frames become the brand-free model.
 //!
-//! The contract has no way to write to a probe or to request bonding: no driver can do either. A
-//! probe that requires a write brings it into the contract, with the section of its protocol
-//! document that describes it.
+//! The contract has no way to request bonding, and its only write is of fixed bytes: a driver
+//! writes nothing but the frames its probe's protocol document lists, with how they were learned.
 
 mod discovery;
 
@@ -26,13 +25,17 @@ pub struct CharacteristicId {
     pub characteristic: Uuid,
 }
 
-/// One step of a connection script: reads and subscriptions only.
+/// One step of a connection script: a read, a subscription, or a write of fixed bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GattOperation {
     /// Read the characteristic once.
     Read(CharacteristicId),
     /// Subscribe to its notifications.
     Subscribe(CharacteristicId),
+    /// Write these exact bytes to the characteristic, with response, and wait for the write to be
+    /// acknowledged before the next step. The bytes are one of the frames the probe's protocol
+    /// document lists.
+    Write(CharacteristicId, &'static [u8]),
 }
 
 /// Why a frame was dropped. The previous values remain.
@@ -101,6 +104,9 @@ pub enum Disconnection {
     ProbeDocked,
     /// The link was lost.
     Lost,
+    /// The device refused the driver's login, and the connection ended: a failure that
+    /// reconnecting with the same login does not mend.
+    LoginRefused,
 }
 
 /// A probe type: how it is recognised, how to connect to it, and the sessions that decode it.

@@ -7,10 +7,9 @@ use rotisseur_core::model;
 pub enum ChannelKind {
     /// Inside the food, at the probe's internal sensor.
     Core,
-    /// Around the probe's ceramic end. Lags far behind the oven: never the oven temperature.
+    /// Around the food: the probe's ceramic end on the Thermomix Sensor, which lags far behind
+    /// the oven, or a second probe beside the food. Never the oven temperature.
     Ambient,
-    /// A food probe that is not the core sensor.
-    Food,
     /// The oven air, measured by a device in the oven.
     OvenAir,
 }
@@ -78,6 +77,9 @@ pub struct Snapshot {
     pub signal_dbm: Option<i8>,
     /// Whether the probe is back in its charger, once the charger has said.
     pub docked: Option<bool>,
+    /// Whether the device refused the login its driver wrote on this connection: no reading
+    /// will come on it. Always false for a driver that writes no login.
+    pub login_refused: bool,
 }
 
 impl From<model::ChannelKind> for ChannelKind {
@@ -85,7 +87,6 @@ impl From<model::ChannelKind> for ChannelKind {
         match value {
             model::ChannelKind::Core => Self::Core,
             model::ChannelKind::Ambient => Self::Ambient,
-            model::ChannelKind::Food => Self::Food,
             model::ChannelKind::OvenAir => Self::OvenAir,
         }
     }
@@ -127,13 +128,15 @@ impl From<model::CookStatus> for CookStatus {
 
 impl From<&model::Snapshot> for Snapshot {
     fn from(value: &model::Snapshot) -> Self {
-        let model::Snapshot { channels, cook, battery_percent, signal_dbm, docked } = *value;
+        let model::Snapshot { channels, cook, battery_percent, signal_dbm, docked, login_refused } =
+            *value;
         Self {
             channels: channels.iter().map(Channel::from).collect(),
             cook: cook.map(CookStatus::from),
             battery_percent,
             signal_dbm,
             docked,
+            login_refused,
         }
     }
 }

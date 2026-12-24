@@ -33,6 +33,7 @@ import org.rotisseur.cook.MonitoredProbe
 import org.rotisseur.pairing.FirstScreen
 import org.rotisseur.pairing.SavedProbeStore
 import org.rotisseur.pairing.WizardOrigin
+import org.rotisseur.pairing.appDrivers
 import org.rotisseur.pairing.firstScreenAtStart
 import org.rotisseur.system.CompanionAssociations
 import org.rotisseur.system.MonitorAutomatically
@@ -75,7 +76,7 @@ class MainActivity : ComponentActivity() {
         // Not again once recreated: the screen shown since was kept.
         if (savedInstanceState == null) openedCook = intent.cookAddress()
         enableEdgeToEdge()
-        val drivers = drivers()
+        val drivers = appDrivers(drivers())
         val manager = getSystemService(CompanionDeviceManager::class.java)
         val bluetooth = checkNotNull(getSystemService(BluetoothManager::class.java).adapter) {
             "The manifest requires Bluetooth LE"

@@ -159,6 +159,11 @@ per screen, with the main button at the bottom.
   settings, never Android's direct request, which the Play policy keeps for few apps. Back from
   them, the wizard ends once the app is no longer battery-optimised, and stays on A6 otherwise;
   "Not now" ends the wizard.
+- **TP904 probe 2.** When the TP904 enters the app's scan (`add-thermopro-tp904-driver` › 5.5),
+  A5 warns that its probe 2 is the ambient channel (D-144): "Probe 2 shows as the ambient
+  temperature. You can stick it into food, but it will still show as ambient." / « La sonde 2
+  s'affiche comme température ambiante. Vous pouvez la piquer dans un aliment, mais elle restera
+  affichée comme ambiante. » Its exact place on A5 is settled by that change.
 
 ## Your probes
 
@@ -375,6 +380,7 @@ concern; full screens are kept for states that block everything.
 | D10 | The list's scan refused by Android twice in a row | Search interrupted / Android stopped the search for your probes. Rotisseur tries again on its own. | Recherche interrompue / Android a arrêté la recherche de vos sondes. Rotisseur réessaie de lui-même. | Try again, as an icon |
 | D11 | Following ended after 30 min with nothing to follow | Row: Following stopped: no cook for 30 min, or no signal for 30 min when the probe was unheard, until the probe is followed again or forgotten. Snackbar, once, with the same words. | Ligne : Suivi arrêté : aucune cuisson depuis 30 min, ou aucun signal depuis 30 min quand la sonde n'était plus entendue, jusqu'à ce que la sonde soit de nouveau suivie ou oubliée. Message, une fois, avec les mêmes mots. | Open the probe to follow it again |
 | D12 | The core reports a frame problem: three frames of one content in a row rejected | Chip: Incomplete data · F1. Sheet: Incomplete data / Frames from the probe arrive cut short. (F2: damaged.) / Following goes on; the remaining time, the elapsed time and the probe's signal are missing. / Report this code to the developer: / F1 · status · 122 / Copy the code | Chip : Données incomplètes · F1. Feuille : Données incomplètes / Des trames de la sonde arrivent coupées. (F2 : abîmées.) / Le suivi continue ; il manque le temps restant, le temps écoulé et le signal de la sonde. / Signalez ce code au développeur : / F1 · status · 122 / Copier le code | Copy the code, then report it |
+| D13 | Login refused by the probe (`link-state` › Login refused) | Connection refused / The TP904 refused Rotisseur's login. Rotisseur cannot read it yet. | Connexion refusée / La TP904 a refusé la connexion de Rotisseur. Rotisseur ne peut pas encore la lire. | None: no Try again |
 
 - **D1** on the cook screen takes the place of D5, D6 and D8 and dims the values as they do;
   both links show no bars.
@@ -402,6 +408,10 @@ concern; full screens are kept for states that block everything.
   internal word; the person reads "places". Besides "Try again", following tries again on its own
   when the charger appears again or the person opens the probe from the list (`cook-monitoring` ›
   Automatic reconnection).
+- **D13** names the probe: the TP904 is the only one with a login so far. It offers no Try
+  again, by the maintainer's choice: the same login would be refused again
+  (`thermopro-tp904-driver` › Login refused). The screen waits for the TP904 to enter the app's
+  scan (`add-thermopro-tp904-driver` › 5.5).
 
 ## Notifications and alerts
 

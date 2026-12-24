@@ -14,10 +14,11 @@ use rotisseur_core::driver::{
 };
 use rotisseur_core::model::{Snapshot, Timestamp};
 use rotisseur_core::thermomix_sensor::characteristic;
+use rotisseur_core::thermopro_tp904;
 use rotisseur_core::{DRIVERS, claimant};
 use rotisseur_testkit::{
-    Event, Scan, advertisement_fixtures, frames, probe_folders, recording, recordings_within_reach,
-    with_advertisement,
+    Event, Frame, Scan, advertisement_fixtures, frames, probe_folders, protocol_document,
+    recording, recordings_within_reach, with_advertisement,
 };
 
 /// The synthetic advertisements of devices that are no probe, as their folder and their file. No
@@ -27,7 +28,7 @@ const UNRELATED: [(&str, &str); 1] = [("thermomix-sensor", "advertisement-unrela
 
 /// Every driver key ever registered, never removed, so that a saved probe finds its driver again
 /// and no other driver takes its key: a new driver's key is added here on purpose.
-const KEYS: [&str; 1] = ["thermomix-sensor"];
+const KEYS: [&str; 2] = ["thermomix-sensor", "thermopro-tp904"];
 
 /// The keys of [`KEYS`] whose driver was removed. None is registered again.
 const RETIRED: [&str; 0] = [];
@@ -102,28 +103,25 @@ fn unrelated_device_ignored() {
     }
 }
 
+/// Every recorded probe has a driver now: a probe without one is each recorded probe as the other
+/// drivers see it. The recorded probes that still have none are checked against every driver.
 #[test]
 fn probe_without_a_driver_ignored() {
-    let without_a_driver: Vec<(String, String)> = advertisement_fixtures()
-        .into_iter()
-        .filter(|(probe, _)| DRIVERS.iter().all(|driver| driver.key() != probe))
-        .collect();
-    assert!(
-        !without_a_driver.is_empty(),
-        "every recorded probe has a driver now: this scenario needs a probe without one"
-    );
-    for (probe, file) in &without_a_driver {
+    let mut checked = 0;
+    for (probe, file) in advertisement_fixtures() {
+        if UNRELATED.iter().any(|&(folder, name)| folder == probe && name == file) {
+            continue;
+        }
         for scan in Scan::ALL {
-            with_advertisement(probe, file, scan, |advertisement| {
-                assert_eq!(
-                    claiming(advertisement),
-                    [] as [&str; 0],
-                    "{probe}/{file}, {scan:?} scan"
-                );
-                assert!(claimant(advertisement).is_none());
+            with_advertisement(&probe, &file, scan, |advertisement| {
+                let others: Vec<_> =
+                    claiming(advertisement).into_iter().filter(|key| *key != probe).collect();
+                assert_eq!(others, [] as [&str; 0], "{probe}/{file}, {scan:?} scan");
             });
+            checked += 1;
         }
     }
+    assert!(checked > 0, "no recorded probe advertisement");
 }
 
 #[test]
@@ -214,20 +212,50 @@ fn keys_are_frozen() {
     }
 }
 
-// Read-only connection
+// Documented writes only
+
+/// `bytes` as a protocol document writes a frame: uppercase hexadecimal bytes, one space apart,
+/// in a code span.
+fn documented_frame(bytes: &[u8]) -> String {
+    let hex: Vec<String> = bytes.iter().map(|byte| format!("{byte:02X}")).collect();
+    format!("`{}`", hex.join(" "))
+}
 
 #[test]
 fn connection_script_audit() {
     for driver in DRIVERS {
         let script = driver.connection_script();
         assert_ne!(script.len(), 0, "{}", driver.name());
+        let document = protocol_document(driver.key());
         for operation in script {
-            assert!(
-                matches!(operation, GattOperation::Read(_) | GattOperation::Subscribe(_)),
-                "{}: {operation:?}",
-                driver.name()
-            );
+            if let GattOperation::Write(id, bytes) = operation {
+                let frame = documented_frame(bytes);
+                assert!(
+                    !bytes.is_empty() && document.contains(&frame),
+                    "{}: {frame} is not a frame of probes/{}/README.md",
+                    driver.name(),
+                    driver.key()
+                );
+                assert!(
+                    document.contains(&id.characteristic.to_string()),
+                    "{}: {} is not named in probes/{}/README.md",
+                    driver.name(),
+                    id.characteristic,
+                    driver.key()
+                );
+            }
         }
+    }
+}
+
+#[test]
+fn read_only_probe() {
+    let sensor = DRIVERS.iter().find(|driver| driver.key() == "thermomix-sensor").unwrap();
+    for operation in sensor.connection_script() {
+        assert!(
+            matches!(operation, GattOperation::Read(_) | GattOperation::Subscribe(_)),
+            "{operation:?}"
+        );
     }
 }
 
@@ -252,19 +280,28 @@ fn session_from_the_scan() {
 
 // Damaged frames rejected
 
+/// Two successive frames of `key`'s probe from its recordings, and their characteristic.
+fn successive_frames(key: &str) -> (Uuid, Frame, Frame) {
+    let (file, name, at) = match key {
+        "thermomix-sensor" => ("2026-12-16-tm7-cook.jsonl", "EstimatorCookStatus", 200),
+        "thermopro-tp904" => ("2026-12-23-power-cycle.jsonl", "fff2", 1),
+        _ => panic!("{key}: no recorded frames chosen here; a new probe needs two"),
+    };
+    let recorded = frames(key, file, name);
+    (named_characteristic(key, name), recorded[at].clone(), recorded[at + 1].clone())
+}
+
 #[test]
 fn corrupted_frame() {
-    let statuses = frames("thermomix-sensor", "2026-12-16-tm7-cook.jsonl", "EstimatorCookStatus");
-    let (valid, next) = (&statuses[200], &statuses[201]);
     for driver in DRIVERS {
+        let (uuid, valid, next) = successive_frames(driver.key());
         let mut session = driver.open_session();
-        let uuid = characteristic::ESTIMATOR_COOK_STATUS;
         session.on_frame(uuid, &valid.value, valid.at()).unwrap();
         let before = *session.snapshot();
         let mut damaged = next.value.clone();
         damaged[3] ^= 0x10;
-        assert!(session.on_frame(uuid, &damaged, next.at()).is_err());
-        assert_eq!(*session.snapshot(), before);
+        assert!(session.on_frame(uuid, &damaged, next.at()).is_err(), "{}", driver.key());
+        assert_eq!(*session.snapshot(), before, "{}", driver.key());
     }
 }
 
@@ -274,6 +311,7 @@ fn corrupted_frame() {
 fn named_characteristic(probe: &str, name: &str) -> Uuid {
     let uuid = match probe {
         "thermomix-sensor" => characteristic::named(name),
+        "thermopro-tp904" => thermopro_tp904::characteristic::named(name),
         _ => None,
     };
     uuid.unwrap_or_else(|| {

@@ -520,6 +520,8 @@ pub const fn link_state_name(state: LinkState) -> &'static CStr {
         LinkState::Silent { .. } => c"silent",
         LinkState::Lost => c"lost",
         LinkState::Docked => c"docked",
+        // No platform of the gateway follows a probe with a login yet (stage 5).
+        LinkState::LoginRefused => c"login_refused",
     }
 }
 

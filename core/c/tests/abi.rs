@@ -179,6 +179,7 @@ fn step(operation: GattOperation) -> RotisseurStep {
     let (kind, id) = match operation {
         GattOperation::Read(id) => (RotisseurStepKind::Read, id),
         GattOperation::Subscribe(id) => (RotisseurStepKind::Subscribe, id),
+        GattOperation::Write(..) => unreachable!("the gateway refuses a driver that writes"),
     };
     RotisseurStep {
         kind,
@@ -208,7 +209,9 @@ fn assert_published(published: &RotisseurEntities, expected: (Entities, u8), con
 #[test]
 fn fixture_suite_through_the_c_functions() {
     let packet = charger().advertising_bytes();
-    for (probe, file) in recording_fixtures() {
+    // The other probes' recordings go through their own driver, which the gateway refuses.
+    let own = |(probe, _): &(String, String)| probe.as_bytes() == PROBE.to_bytes();
+    for (probe, file) in recording_fixtures().into_iter().filter(own) {
         let mut firmware = Firmware::monitoring_any();
         let mut gateway = Gateway::new(DRIVER, None);
         let mut open = false;
@@ -258,6 +261,11 @@ fn unknown_driver_key_is_refused() {
     assert!(Firmware::new(c"no-such-probe", None).is_none());
     assert!(Firmware::new(c"", None).is_none());
     assert!(Firmware::new(PROBE, None).is_some());
+}
+
+#[test]
+fn driver_that_writes_is_refused() {
+    assert!(Firmware::new(c"thermopro-tp904", None).is_none());
 }
 
 #[test]
@@ -318,6 +326,7 @@ fn steps_carry_uuids_as_esp_idf_stores_them() {
     for (step, operation) in steps.iter().zip(script) {
         let id = match operation {
             GattOperation::Read(id) | GattOperation::Subscribe(id) => id,
+            GattOperation::Write(..) => unreachable!("the gateway refuses a driver that writes"),
         };
         let text = id.characteristic.hyphenated().to_string();
         let last = u8::from_str_radix(&text[text.len() - 2..], 16).unwrap();

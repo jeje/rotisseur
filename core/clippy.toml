@@ -1,1 +1,1 @@
-doc-valid-idents = ["ESPHome", "UniFFI", "..", "ProbeTemp"]
+doc-valid-idents = ["ESPHome", "UniFFI", "..", "ProbeTemp", "ThermoPro"]

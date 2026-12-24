@@ -9,7 +9,7 @@
     reason = "test code: a failure stops the test, which is how a test fails"
 )]
 
-use rotisseur_domain::driver::{Driver, FrameError, Session};
+use rotisseur_domain::driver::{Disconnection, Driver, FrameError, Session};
 use rotisseur_domain::link::{LinkState, LinkTracker};
 use rotisseur_domain::model::{Snapshot, Timestamp};
 use rotisseur_testkit::{
@@ -27,6 +27,12 @@ const T: Timestamp = Timestamp::from_millis(100_000);
 
 fn threshold() -> u64 {
     ThermomixSensor.silent_after_millis()
+}
+
+/// The Thermomix Sensor's recordings among `recordings`: those of other probes go through their own
+/// driver, which these tests do not open.
+fn sensor_recordings(recordings: Vec<(String, String)>) -> Vec<(String, String)> {
+    recordings.into_iter().filter(|(probe, _)| probe == PROBE).collect()
 }
 
 /// A link followed by a client: one session per connection, and the tracker fed after each frame.
@@ -293,6 +299,51 @@ fn readings_resume() {
     assert_eq!(link.last_heard(), Some(T));
 }
 
+// Requirement "Login refused". The Thermomix Sensor writes no login: its tracker is fed the
+// snapshot a driver returns after a refused login, and the disconnection it then reports.
+
+/// The snapshot of a session whose device refused the login, before any reading.
+fn refused() -> Snapshot {
+    Snapshot { login_refused: true, ..Snapshot::default() }
+}
+
+/// A link whose only connection, opened at 1 s, saw the login refused, then ended at 2 s.
+fn refused_link() -> Link {
+    let mut link = Link::new();
+    link.tracker.on_connected(Timestamp::from_millis(1_000));
+    link.tracker.update(&refused());
+    link.tracker.on_disconnected(Disconnection::LoginRefused);
+    link
+}
+
+#[test]
+fn login_refused_on_an_open_connection() {
+    let mut link = Link::new();
+    link.tracker.on_connected(T);
+    link.tracker.update(&refused());
+    for now in [T, T.plus_millis(threshold())] {
+        assert_eq!(link.state(now), LinkState::LoginRefused, "at {now:?}");
+    }
+}
+
+#[test]
+fn connection_that_ends_after_a_refused_login() {
+    let link = refused_link();
+    for now in [T, T.plus_millis(10 * threshold())] {
+        assert_eq!(link.state(now), LinkState::LoginRefused, "at {now:?}");
+    }
+    assert_eq!(link.last_heard(), None);
+}
+
+#[test]
+fn readings_after_a_refused_login() {
+    let mut link = refused_link();
+    link.connect(Timestamp::from_millis(95_000));
+    link.receive(&readings(), T).unwrap();
+    assert_eq!(link.state(T), LinkState::Connected);
+    assert_eq!(link.last_heard(), Some(T));
+}
+
 #[test]
 fn probe_docked_after_a_loss() {
     let mut link = lost_link();
@@ -320,7 +371,7 @@ fn reconnections_without_readings() {
 
 #[test]
 fn every_recorded_session_ends_docked() {
-    let recordings = recordings_within_reach();
+    let recordings = sensor_recordings(recordings_within_reach());
     assert!(!recordings.is_empty(), "no recorded frame file within reach");
     for (probe, file) in recordings {
         let (mut heard, mut docked) = (false, false);
@@ -405,7 +456,7 @@ fn disconnection_mid_cook() {
 /// state if it is ever added.
 #[test]
 fn same_answers_on_replay() {
-    let recordings = recording_fixtures();
+    let recordings = sensor_recordings(recording_fixtures());
     assert!(!recordings.is_empty(), "no recorded frame file");
     for (probe, file) in recordings {
         let answers = || {
