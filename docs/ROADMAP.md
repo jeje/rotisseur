@@ -147,7 +147,9 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - ✅ A type scale that holds on a foldable phone (`reduce-android-type-scale`): "Stop following"
   pinned at the bottom of the cook screen, and the signal of both links, phone to charger and
   charger to probe, in its top bar; folded, a probe's name on one line; unfolded, the cook screen's
-  tiles whole during a countdown. The system's font size is still followed, up to 200 %.
+  tiles whole during a countdown. The system's font size is still followed, up to 200 %. Checked
+  on a folded phone; the phone unfolded and the readout read from about 1.8 m wait for the
+  maintainer ([Pending checks](#pending-checks)).
 - ✅ Ambient hint (`add-ambient-tile-hint`): for the Thermomix Sensor, a line under the ambient
   value says the probe never reports it below the core, so an ambient equal to the core out of
   the charger reads as the probe's rule rather than a fault.
@@ -222,9 +224,10 @@ field check, such as a real cook or a gesture on the probe months later, is neve
 tasks: it is listed here straight away, with a link to the change it checks, and does not hold back
 that change's archive. Some changes below were archived before that rule with tasks still open; they
 stay archived, and those tasks are gathered here too. Each check says what it waits for: adb with
-the phone on USB, a gesture of the maintainer's on the probe, or a real cook. Once a check passes,
-its evidence is recorded, its task, when it has one, is ticked in the archived `tasks.md`, and the
-check leaves this list. A fix that changes no spec lists its phone check here too.
+the phone on USB, a gesture of the maintainer's on the probe or the phone, or a real cook. Once a
+check passes, its evidence is recorded, its task, when it has one, is ticked in the archived
+`tasks.md`, and the check leaves this list. A fix that changes no spec lists its phone check here
+too.
 
 - [ ] **Probe taken out of its charger, app closed**:
   [`add-android-background-following`][following] 2.5, monitoring started when a probe is taken
@@ -265,8 +268,9 @@ check leaves this list. A fix that changes no spec lists its phone check here to
   text, by adb on 2026-12-23 with a simulated cook. On a phone, the time left behind that text, the
   chip and "About 15 min left" reaches the app only since the MTU fix
   ([#34](https://github.com/jeje/rotisseur/pull/34), "Status frames read whole on a phone" below):
-  before it, the status frame arrived cut to 20 bytes and was dropped. Its phone check needs a build
-  with that fix. Waits for: a real cook, the phone locked for part of it and a second probe for the
+  before it, the status frame arrived cut to 20 bytes and was dropped. The release 0.1.0 (5),
+  tagged `android-v0.1.0-5`, carries that fix and this text ([#33][pr-33]), so the check can run
+  on it. Waits for: a real cook, the phone locked for part of it and a second probe for the
   header, read by adb, with the bar of the check above.
 - [ ] **Stage 3 exit check**: a complete real cook followed on a physical phone, with the
   notification and the alerts. [`add-android-release`][release] 2.2 owns it, with the released
@@ -284,6 +288,14 @@ check leaves this list. A fix that changes no spec lists its phone check here to
   a value that only a whole 31-byte status frame carries; the values that move only during a cook
   were not seen. Waits for: the real cook, read by adb: the state, the target, the time left and
   elapsed, and the out-of-reach mark when the probe leaves the charger's reach.
+- [ ] **Type scale unfolded and from across the kitchen**:
+  [`reduce-android-type-scale`][type-scale], once its task 3.2, the person's gestures on a
+  foldable phone: the cook screen with the phone unfolded, and the readout read from about 1.8 m.
+  Seen so far: the list, the cook screen and Settings on the folded phone's outer screen, by adb
+  in [#29][pr-29]; the renders cover the unfolded screen meanwhile, C5 and D3 at 707 × 823 dp. A
+  simulated cook is enough: no real cook is needed. Waits for: the maintainer at the phone,
+  unfolding it and reading the readout from about 1.8 m, with adb on USB and the cook screen fed
+  a simulated cook.
 - [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
   monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
   with its free memory measured before and during the cook, then its own configuration flashed
@@ -297,8 +309,11 @@ check leaves this list. A fix that changes no spec lists its phone check here to
 [live-update]: ../openspec/changes/archive/2026-12-23-enrich-android-live-update/tasks.md
 [live-update-text]: ../openspec/changes/archive/2026-12-23-refine-android-live-update-text/tasks.md
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
+[type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
 [pr-24]: https://github.com/jeje/rotisseur/pull/24
+[pr-29]: https://github.com/jeje/rotisseur/pull/29
+[pr-33]: https://github.com/jeje/rotisseur/pull/33
 
 ## Stage 5 — Second probe
 

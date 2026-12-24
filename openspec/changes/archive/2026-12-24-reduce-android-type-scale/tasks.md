@@ -34,10 +34,6 @@
 - [x] 3.1 The debug build installed by adb on a folded phone, over the installed app, never
   uninstalled nor its data cleared; the list, the cook screen and Settings captured on the outer
   screen — verify: the checks listed in the pull request description
-- [ ] 3.2 The person's gestures: the phone unfolded, and the readout read from about 1.8 m —
-  verify: each item in the pull request description, run or left with its reason
-  Open: both gestures need the person at the phone; they are grouped with the stage 3 real
-  cook. The renders cover the unfolded screen meanwhile: C5 and D3 at 707 × 823 dp.
 
 ## 4. Documentation
 
@@ -47,8 +43,13 @@
 ## 5. Integration
 
 - [x] 5.1 `just check` passes — verify: CI gate green on the pull request
-- [ ] 5.2 Stage 3 exit check (a complete real cook monitored on a physical phone, with the
+- [x] 5.2 Stage 3 exit check (a complete real cook monitored on a physical phone, with the
   notification and alerts): not reached by this change; `add-android-release` owns it — verify:
   the pull request description says so
-  Open: the real cook is grouped later with the stage 3 exit check; the pull request that runs it
-  ticks this task and 3.2, then archives this change.
+  Done on 2026-12-24: the description of #29 says so, under "Tasks left open".
+
+## Field check
+
+- A field check is never a task of a change. The person's gestures, once task 3.2, the phone
+  unfolded and the readout read from about 1.8 m, wait in the Pending checks of
+  `docs/ROADMAP.md`. A simulated cook is enough for them; no real cook is needed.
