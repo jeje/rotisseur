@@ -161,6 +161,13 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   dropped it, so a phone never had the time left, the elapsed time, the charger-to-probe signal or
   the out-of-reach mark (`docs/PROTOCOL.md` § 3). Checked on a phone with the probe docked; the
   values that move only during a cook wait for it ([Pending checks](#pending-checks)).
+- ✅ Incomplete data (`surface-link-errors`): frames of one content that the driver rejects three
+  times in a row, cut short or damaged, show as "Incomplete data · F1" under the cook screen's
+  state, with a sheet that says what may be missing and a short code to copy; the gateway
+  publishes the same text as its `incomplete_data` entity, and the app logs each rejected frame.
+  The counts and the threshold live in the core. Codes in [`PROBLEM-CODES.md`](PROBLEM-CODES.md).
+  Tested on recorded frames; on a phone and on the gateway it waits for the maintainer
+  ([Pending checks](#pending-checks)).
 - ✅ Release (`add-android-release`): signed sideload APK attached to a GitHub release after each
   merge that changes the app, with the licence texts of the Rust crates the core links (decision
   0003); Settings shows the version, `0.1.0 (N)`, and the crates' licences. Checked on a phone:
@@ -195,6 +202,8 @@ entity names. It ships in five steps, each its own OpenSpec change and pull requ
   M5Stack Atom Lite as reference board.
 - ✅ Output through the ESPHome native API to Home Assistant.
 - ✅ One example: the blocks to add to an existing device, next to its Bluetooth proxy.
+- ✅ A seventh entity, `incomplete_data`, the same problem code as the app's (stage 3,
+  `surface-link-errors`).
 - Exit check: a real cook monitored in Home Assistant, with the board's free memory measured
   ([Pending checks](#pending-checks)).
 
@@ -312,6 +321,12 @@ too.
   simulated cook is enough: no real cook is needed. Waits for: the maintainer at the phone,
   unfolding it and reading the readout from about 1.8 m, with adb on USB and the cook screen fed
   a simulated cook.
+- [ ] **Incomplete data on a phone and on the gateway**: [`surface-link-errors`][link-errors],
+  whose `cook-screen` and `gateway-home-assistant` scenarios are tested on recorded frames only.
+  Open: the phone was unplugged and the gateway not flashed while it was written. Waits for: adb
+  with the phone on USB, `adb logcat -s GattProbeLink` showing no rejected frame and the cook
+  screen no chip at the MTU granted; then the gateway, after the maintainer's go-ahead for the
+  update over the air, its `incomplete_data` entity reading `none` in Home Assistant.
 - [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
   monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
   with its free memory measured before and during the cook, then its own configuration flashed
@@ -327,6 +342,7 @@ too.
 [color-bar]: ../openspec/changes/archive/2026-12-24-color-android-live-update-bar/tasks.md
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
+[link-errors]: ../openspec/changes/archive/2026-12-24-surface-link-errors/tasks.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
 [pr-24]: https://github.com/jeje/rotisseur/pull/24
 [pr-29]: https://github.com/jeje/rotisseur/pull/29
@@ -359,6 +375,11 @@ too.
   `GattOperation::RequestMtu` step before the subscriptions, so that every client asks for it
   (`docs/PROTOCOL.md` § 3). Until then the Android app asks for it on its own. Needs an OpenSpec
   change, since the script is part of the driver contract.
+- Before the Mac app: a Diagnostic screen in the Android app, with "Copy the report", never an
+  address or a serial number. It completes the "Incomplete data" chip of `surface-link-errors`,
+  whose short code is all a user copies until then, and brings the codes for link failures: a
+  failed read (L1), a failed subscription (L2), a refused MTU (M1), a probe forgotten for want of
+  a driver (P1). Needs an OpenSpec change.
 - Menu bar app with a widget, client of the gateway (values only, no decoding).
 - Exit check: a real cook monitored from a Mac out of Bluetooth range.
 

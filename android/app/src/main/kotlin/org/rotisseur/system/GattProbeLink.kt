@@ -16,6 +16,7 @@ import android.bluetooth.le.ScanFilter
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,9 @@ private val CLIENT_CHARACTERISTIC_CONFIGURATION: UUID = UUID.fromString("0000290
 
 /** How long the charger is listened to, after a failed connection, to tell D8 from out of reach. */
 private const val ADVERTISING_LISTEN_MILLIS = 10_000L
+
+/** The log's tag: `adb logcat -s GattProbeLink` shows the frames the driver rejects. */
+private const val TAG = "GattProbeLink"
 
 /** How often the connection's signal is read once the script has run. */
 private const val SIGNAL_MILLIS = 5_000L
@@ -77,7 +81,10 @@ class GattProbeLink(
     acknowledged: Boolean = false,
     startCoreCelsius: Float? = null,
 ) : ProbeLink {
-    private val monitoring = CookMonitor(probe.driverKey, acknowledged, startCoreCelsius)
+    private val monitoring = CookMonitor(probe.driverKey, acknowledged, startCoreCelsius) { rejected ->
+        // For adb: the screen shows a problem once three frames of one content are rejected.
+        Log.w(TAG, rejected.description)
+    }
     private val script: List<GattOperation> =
         drivers().firstOrNull { it.key == probe.driverKey }?.connectionScript.orEmpty()
     private val adapter = checkNotNull(context.getSystemService(BluetoothManager::class.java).adapter) {

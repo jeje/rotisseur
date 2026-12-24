@@ -1,6 +1,7 @@
 //! The `core-bindings` scenario "Recorded cook through the bindings": a probe monitor gives what
 //! the core's session, link, cook progress and cook events give, fed in the order the core asks
-//! for, on every recording, with the client's timer called every second.
+//! for, on every recording, with the client's timer called every second. Then the scenarios of
+//! "Frame problem through the probe monitor".
 
 #![expect(
     clippy::panic,
@@ -13,14 +14,19 @@ use core::fmt::Debug;
 use rotisseur_core::cook_events::{self, CookEvents};
 use rotisseur_core::cook_progress::{self, CookProgress};
 use rotisseur_core::driver::{Driver, Session, Uuid};
+use rotisseur_core::frame_problems::FrameHealth;
 use rotisseur_core::link::{self, LinkTracker};
 use rotisseur_core::model::{Snapshot, Timestamp};
 use rotisseur_core::{AnyDriver, AnySession, DRIVERS, thermomix_sensor};
-use rotisseur_testkit::{Event, at_seconds, recording, recording_fixtures};
-use rotisseur_uniffi::{BindingError, CookEvent, LinkState, ProbeMonitor, RemainingTime};
+use rotisseur_testkit::{Event, at_seconds, frames, recording, recording_fixtures};
+use rotisseur_uniffi::{
+    BindingError, CookEvent, FrameContent, FrameError, FrameProblem, FrameProblemKind, LinkState,
+    ProbeMonitor, RemainingTime,
+};
 
 const SENSOR: &str = "thermomix-sensor";
 const COOK: &str = "2026-12-16-tm7-cook.jsonl";
+const STATUS: &str = "EstimatorCookStatus";
 
 /// Whether a value of the core and its mirror print alike: both name their variants alike.
 fn same_name(core: &impl Debug, bound: &impl Debug) -> bool {
@@ -97,8 +103,9 @@ fn core_driver(probe: &str) -> &'static AnyDriver {
         .unwrap_or_else(|| panic!("{probe}: a recording of a probe without a driver"))
 }
 
-/// The core's pieces, fed as the core's documentation asks: a session per connection, the link
-/// after each frame, the cook progress with each status, the cook events last.
+/// The core's pieces, fed as the core's documentation asks: a session per connection, the frame
+/// health with each result, the link after each frame, the cook progress with each status, the
+/// cook events last.
 struct Core {
     driver: AnyDriver,
     session: Option<AnySession>,
@@ -106,6 +113,7 @@ struct Core {
     link: LinkTracker,
     progress: CookProgress,
     events: CookEvents,
+    health: FrameHealth,
 }
 
 impl Core {
@@ -117,6 +125,7 @@ impl Core {
             link: LinkTracker::new(&driver),
             progress: CookProgress::new(),
             events: CookEvents::new(),
+            health: FrameHealth::new(),
         }
     }
 
@@ -130,7 +139,9 @@ impl Core {
             self.link.on_connected(now);
             self.driver.open_session()
         });
-        session.on_frame(uuid, value, now).ok()?;
+        let result = session.on_frame(uuid, value, now);
+        self.health.record(self.driver.frame_content(uuid), &result);
+        result.ok()?;
         self.snapshot = *session.snapshot();
         self.link.update(&self.snapshot);
         if let Some(status) = &self.snapshot.cook {
@@ -211,6 +222,11 @@ fn check(
         core.events.start_core_celsius().map(f32::to_bits),
         "{line}"
     );
+    assert_eq!(
+        bound.frame_problem().map(|problem| problem.text),
+        core.health.problem().map(|problem| problem.to_string()),
+        "{line}"
+    );
 }
 
 #[test]
@@ -269,4 +285,41 @@ fn disconnected_without_a_connection() {
     let monitor = ProbeMonitor::new(SENSOR.to_owned()).unwrap();
     assert_eq!(monitor.on_disconnected(1000), None);
     assert_eq!(monitor.link_state(1000), LinkState::Waiting);
+}
+
+#[test]
+fn cut_frames_through_the_bindings() {
+    let monitor = ProbeMonitor::new(SENSOR.to_owned()).unwrap();
+    let uuid = characteristic(SENSOR, STATUS);
+    for (i, frame) in frames(SENSOR, COOK, STATUS).iter().take(3).enumerate() {
+        assert_eq!(monitor.frame_problem(), None, "before cut frame {}", i + 1);
+        let cut = frame.value.get(..20).unwrap().to_vec();
+        let error = monitor.on_frame(uuid, cut, frame.at().millis()).unwrap_err();
+        assert_eq!(error, FrameError::WrongLength { expected: 31, actual: 20 });
+    }
+    assert_eq!(
+        monitor.frame_problem(),
+        Some(FrameProblem {
+            code: "F1".to_owned(),
+            kind: FrameProblemKind::WrongLength,
+            content: FrameContent::CookStatus,
+            rejected_in_a_row: 3,
+            text: "F1 · status · 3".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn no_problem_through_the_bindings() {
+    for (probe, file) in &recording_fixtures() {
+        let monitor = ProbeMonitor::new(probe.clone()).unwrap();
+        for event in recording(probe, file) {
+            if let Event::Frame(frame) = event {
+                let uuid = characteristic(probe, &frame.characteristic);
+                let (at, t) = (frame.at().millis(), frame.t);
+                let _ = monitor.on_frame(uuid, frame.value, at);
+                assert_eq!(monitor.frame_problem(), None, "{probe}/{file} at {t}");
+            }
+        }
+    }
 }

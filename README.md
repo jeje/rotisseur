@@ -36,9 +36,10 @@ not yet followed a whole real cook on a phone: that check closes the Android sta
 | 📲 **Pairing in a few taps**: a first-run wizard, then Android's dialog. No location permission. Saved probes in a list, nearby or not | ✅ checked on a phone |
 | 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ checked on a phone · a whole cook with the phone locked: not yet |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
-| 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as six entities | ✅ built and tested · 🚧 real cook |
+| 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as seven entities | ✅ built and tested · 🚧 real cook |
 | 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later: the core on its way to the target, and when the cook will be ready | ✅ ongoing notification checked on a phone · Live Update: promoted on a phone, its text, bar and target checked on a phone without a cook, during a cook not yet |
 | ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone: not yet |
+| 🩺 **Problems shown, not hidden**: frames that keep arriving cut short or damaged show as "Incomplete data" with a short code to report, on screen and in Home Assistant | ✅ tested on recorded frames · on a phone and a gateway: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |
 | 📏 **Readable across the kitchen**, on a folded or unfolded phone, and with large text | ✅ folded, checked on a phone · unfolded: not yet |
@@ -98,6 +99,7 @@ behaviour goes through an OpenSpec change, under [`openspec/`](openspec/).
 | Know why a technical choice was made | [`docs/decisions/`](docs/decisions/) |
 | Contribute, as a person or a coding agent | [`AGENTS.md`](AGENTS.md), [`docs/WORKFLOW.md`](docs/WORKFLOW.md) |
 | Check what a word means | [`CONTEXT.md`](CONTEXT.md) |
+| Read a problem code, such as F1 | [`docs/PROBLEM-CODES.md`](docs/PROBLEM-CODES.md) |
 
 `just setup` installs the tools, then `just check` runs every check that CI runs.
 

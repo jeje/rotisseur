@@ -1,6 +1,12 @@
 package org.rotisseur.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Before
 import org.junit.Test
@@ -13,6 +19,9 @@ import org.rotisseur.ui.cook.CookScreen
 import org.rotisseur.ui.cook.CookScreenLink
 import org.rotisseur.ui.cook.CookScreenStage
 import org.rotisseur.ui.cook.CookScreenState
+import org.rotisseur.ui.cook.IncompleteData
+import org.rotisseur.ui.cook.IncompleteDataSheet
+import org.rotisseur.ui.cook.MissingData
 import org.rotisseur.ui.cook.SignalLevel
 import org.rotisseur.ui.probes.ProbeListRow
 import org.rotisseur.ui.probes.ProbePresence
@@ -42,11 +51,14 @@ internal val COOK_UNDER_WAY = CookScreenState(
     probeSignal = SignalLevel.Fair,
 )
 
+/** Status frames cut short, 122 in a row, as before the larger MTU. */
+private val CUT_STATUS = IncompleteData("F1", "F1 · status · 122", damaged = false, MissingData.CookStatus)
+
 /**
- * The cook screen (docs/UX.md C1 to C7, D1, D3, D5, D6 and D8) and the list while a probe is monitored
- * (B3, D7), in the light and the dark theme, in English and in French; the ambient tile's hint,
- * with the ambient equal to the core and for a probe without it. References are recorded on CI
- * only, as for [ScreenshotTest].
+ * The cook screen (docs/UX.md C1 to C7, D1, D3, D5, D6 and D8), with incomplete data, its sheet
+ * and "Code copied", and the list while a probe is monitored (B3, D7), in the light and the dark
+ * theme, in English and in French; the ambient tile's hint, with the ambient equal to the core and
+ * for a probe without it. References are recorded on CI only, as for [ScreenshotTest].
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -124,6 +136,43 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
     @Test
     fun notificationsOff() = capture("following-d3") {
         CookScreen(COOK_UNDER_WAY, onBack = {}, onGotIt = {}, onDone = {}, onStop = {}, onRetry = {}, onTurnOnBluetooth = {}, notificationsOff = true)
+    }
+
+    /** The amber chip under the state chip, as the probe's status frames arrive cut short. */
+    @Test
+    fun incompleteData() = cook("following-incomplete-data") { copy(incompleteData = CUT_STATUS) }
+
+    @Test
+    fun incompleteDataSheet() = capture("following-incomplete-data-sheet") {
+        // The sheet over the dimmed screen, as the app's modal bottom sheet shows it.
+        Box(Modifier.fillMaxSize()) {
+            CookScreen(
+                COOK_UNDER_WAY.copy(incompleteData = CUT_STATUS),
+                onBack = {},
+                onGotIt = {},
+                onDone = {},
+                onStop = {},
+                onRetry = {},
+                onTurnOnBluetooth = {},
+            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+            IncompleteDataSheet(CUT_STATUS, onCopy = {}, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+
+    /** "Code copied" over "Stop following", as Android 12L and earlier show it after the copy. */
+    @Test
+    fun codeCopied() = capture("following-code-copied") {
+        CookScreen(
+            COOK_UNDER_WAY.copy(incompleteData = CUT_STATUS),
+            onBack = {},
+            onGotIt = {},
+            onDone = {},
+            onStop = {},
+            onRetry = {},
+            onTurnOnBluetooth = {},
+            codeCopied = true,
+        )
     }
 
     @Test

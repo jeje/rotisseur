@@ -44,6 +44,7 @@ class ThermomixSensor : public esp32_ble_client::BLEClientBase {
   void set_remaining_time_sensor(sensor::Sensor *entity) { this->remaining_time_ = entity; }
   void set_cook_state_text_sensor(text_sensor::TextSensor *entity) { this->cook_state_ = entity; }
   void set_link_state_text_sensor(text_sensor::TextSensor *entity) { this->link_state_ = entity; }
+  void set_incomplete_data_text_sensor(text_sensor::TextSensor *entity) { this->incomplete_data_ = entity; }
 
  protected:
   /// The most characteristics a driver reads or subscribes to over one connection.
@@ -81,6 +82,7 @@ class ThermomixSensor : public esp32_ble_client::BLEClientBase {
   sensor::Sensor *remaining_time_{nullptr};
   text_sensor::TextSensor *cook_state_{nullptr};
   text_sensor::TextSensor *link_state_{nullptr};
+  text_sensor::TextSensor *incomplete_data_{nullptr};
 };
 
 }  // namespace esphome::rotisseur

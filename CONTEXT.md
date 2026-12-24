@@ -29,9 +29,12 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Estimating | What clients show while cooking before the first estimate: never a number |
 | Fixture | Recorded frames, cleaned of identifiers, with expected values for key frames, in `probes/<probe>/fixtures/` |
 | Frame | One value of one characteristic, notified or read |
+| Frame content | What a decoded characteristic's frames carry: temperatures, status, setup or battery. Each driver names the content of the characteristics it decodes. `FrameContent` in the core |
+| Frame problem | Three frames in a row of one content that a driver rejected, until it accepts one of that content again; a new connection does not clear it. Read as a code, the content and the count, "F1 · status · 3" (`docs/PROBLEM-CODES.md`). `FrameProblem` in the core |
 | Gateway | An ESP32 running ESPHome with the Rotisseur component. It is the charger's client and shares values with everyone |
 | Gateway mode | The app receives values from a gateway and decodes nothing |
 | Heard | The probe is heard when a frame brings new readings from it: a channel measured by the probe, received again, even at the same value. A damaged frame, or one from the charger alone, does not count. The time it was last heard spans connections |
+| Incomplete data | What the person reads of a frame problem: the cook screen's chip and sheet, and the gateway's `incomplete_data` entity |
 | Last seen | The time a client last heard a saved probe, from its scan or its readings. Kept with the saved probe on the wall clock, since it outlives the app's process |
 | Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost or docked. Computed in the core from the times the client gives. `LinkState` in the core |
 | Lost | The link state once a connection has ended without the probe reported docked, until the probe is heard again, is reported docked, or a new connection turns silent |

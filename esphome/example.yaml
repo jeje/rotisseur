@@ -53,6 +53,8 @@ rotisseur:
         name: Cook state
       link_state:
         name: Link state
+      incomplete_data:
+        name: Incomplete data
 
 # MERGE, both blocks. Free memory, read before and during a cook: `debug:` once, and the `debug`
 # platform as one more item of the device's `sensor:` list.

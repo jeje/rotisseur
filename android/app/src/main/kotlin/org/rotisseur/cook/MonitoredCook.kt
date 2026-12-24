@@ -4,19 +4,30 @@
 package org.rotisseur.cook
 
 import android.bluetooth.BluetoothAdapter
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
@@ -27,12 +38,19 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.rotisseur.system.bluetoothOn
 import org.rotisseur.ui.cook.CookScreen
+import org.rotisseur.ui.cook.IncompleteData
+import org.rotisseur.ui.cook.IncompleteDataSheet
 
 /** How long the screen waits for the service's first state before it gives way to the list. */
 private const val FIRST_STATE_MILLIS = 5_000L
+
+/** How long "Code copied" shows, as a short snackbar. */
+private const val CODE_COPIED_MILLIS = 4_000L
 
 /**
  * The cook screen of the probe at [address], while it is monitored. Once monitoring ends, "Done",
@@ -64,10 +82,23 @@ fun MonitoredCook(address: String, bluetooth: BluetoothAdapter, onLeave: () -> U
     // D3: the person may turn notifications off in the system settings, and back on, at any time.
     var notificationsOn by remember { mutableStateOf(notificationsEnabled(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { notificationsOn = notificationsEnabled(context) }
+    // Whether the incomplete data sheet shows, kept across a configuration change.
+    var showingIncompleteData by rememberSaveable(address) { mutableStateOf(false) }
+    // Android 13 and later confirm a copy themselves; before, "Code copied" shows a few seconds.
+    var codeCopied by remember(address) { mutableStateOf(false) }
+    LaunchedEffect(codeCopied) {
+        if (codeCopied) {
+            delay(CODE_COPIED_MILLIS)
+            codeCopied = false
+        }
+    }
+    // Out of the sheet's block, which leaves as the sheet closes.
+    val scope = rememberCoroutineScope()
     if (monitored == null) return
     val timeOfDay = rememberTimeOfDay()
+    val state = monitored.state.toScreen(monitored.probe.label, monitored.probe.driverKey, monitored.atMillis, bluetoothOn, timeOfDay)
     CookScreen(
-        state = monitored.state.toScreen(monitored.probe.label, monitored.probe.driverKey, monitored.atMillis, bluetoothOn, timeOfDay),
+        state = state,
         onBack = onLeave,
         onGotIt = { MonitorService.acknowledge(context, address) },
         onDone = { MonitorService.done(context, address) },
@@ -76,7 +107,64 @@ fun MonitoredCook(address: String, bluetooth: BluetoothAdapter, onLeave: () -> U
         onTurnOnBluetooth = { enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
         notificationsOff = !notificationsOn,
         onTurnOnNotifications = { context.startActivity(notificationSettings(context)) },
+        onIncompleteData = { showingIncompleteData = true },
+        codeCopied = codeCopied,
     )
+    // The sheet closes by itself once the frames arrive whole again: the problem is gone, and a
+    // later one shows only its chip until it is tapped.
+    val incompleteData = state.incompleteData
+    LaunchedEffect(incompleteData == null) { if (incompleteData == null) showingIncompleteData = false }
+    if (showingIncompleteData && incompleteData != null) {
+        IncompleteDataDetails(
+            incompleteData,
+            scope,
+            onCopied = { if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) codeCopied = true },
+            onClose = { showingIncompleteData = false },
+        )
+    }
+}
+
+/**
+ * The incomplete data sheet, over the cook screen: "Copy the code" puts the core's text on the
+ * clipboard, alone, tells [onCopied], then closes the sheet. The code is copied even when `hide()`
+ * does not finish.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IncompleteDataDetails(data: IncompleteData, scope: CoroutineScope, onCopied: () -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val sheet = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheet,
+        containerColor = Color.Transparent,
+        dragHandle = null,
+        contentWindowInsets = { WindowInsets(0) },
+    ) {
+        IncompleteDataSheet(
+            data,
+            onCopy = {
+                copyCode(context, data.text)
+                onCopied()
+                scope.launch {
+                    try {
+                        sheet.hide()
+                    } finally {
+                        onClose()
+                    }
+                }
+            },
+        )
+    }
+}
+
+/** Puts [code], and nothing else, on the clipboard. */
+private fun copyCode(context: Context, code: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    clipboard.setPrimaryClip(ClipData.newPlainText(code, code))
 }
 
 private fun notificationsEnabled(context: Context): Boolean =

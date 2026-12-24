@@ -34,6 +34,9 @@
 // Link state changed.
 #define ROTISSEUR_CHANGED_LINK_STATE 32
 
+// Incomplete data changed: a frame problem appeared, changed code or content, or cleared.
+#define ROTISSEUR_CHANGED_INCOMPLETE_DATA 64
+
 // What the firmware does next with its Bluetooth stack.
 typedef enum RotisseurActionKind {
   // Nothing.
@@ -104,6 +107,9 @@ typedef struct RotisseurEntities {
   const char *cook_state;
   // Link state, a static string.
   const char *link_state;
+  // Incomplete data, a static string: the frame problem's code and content, as `F1 · status`,
+  // or `none`.
+  const char *incomplete_data;
   // The entities to publish, one `ROTISSEUR_CHANGED_*` bit each.
   uint8_t changed;
 } RotisseurEntities;
@@ -182,7 +188,7 @@ void rotisseur_gateway_on_disconnected(struct RotisseurGateway *gateway, uint64_
 struct RotisseurAction rotisseur_gateway_poll(struct RotisseurGateway *gateway, uint64_t now_ms);
 
 // Writes into `entities` the values at `now_ms`, with the entities that changed since the last
-// call; on the first call, every entity with a value and the link state.
+// call; on the first call, every entity with a value, the link state and incomplete data.
 //
 // # Safety
 //

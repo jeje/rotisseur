@@ -5,7 +5,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rotisseur_core::cook_events::{self, CookEvents};
 use rotisseur_core::cook_progress::{self, CookProgress};
-use rotisseur_core::driver::{Driver, Session, Uuid};
+use rotisseur_core::driver::{self, Driver, Session, Uuid};
+use rotisseur_core::frame_problems::{self, FrameHealth};
 use rotisseur_core::link::{self, LinkTracker};
 use rotisseur_core::model::{self, Timestamp};
 use rotisseur_core::{AnyDriver, AnySession, DRIVERS};
@@ -43,6 +44,72 @@ impl From<link::LinkState> for LinkState {
             link::LinkState::Silent { since } => Self::Silent { since_millis: since.millis() },
             link::LinkState::Lost => Self::Lost,
             link::LinkState::Docked => Self::Docked,
+        }
+    }
+}
+
+/// What the frames of a characteristic carry, which the core counts rejected frames by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum FrameContent {
+    /// The temperatures alone.
+    Temperatures,
+    /// The cook status, with its temperatures and remaining time.
+    CookStatus,
+    /// The cook setup, with its target.
+    CookSetup,
+    /// The battery, and whether the probe is in its charger.
+    Battery,
+}
+
+impl From<driver::FrameContent> for FrameContent {
+    fn from(value: driver::FrameContent) -> Self {
+        match value {
+            driver::FrameContent::Temperatures => Self::Temperatures,
+            driver::FrameContent::CookStatus => Self::CookStatus,
+            driver::FrameContent::CookSetup => Self::CookSetup,
+            driver::FrameContent::Battery => Self::Battery,
+        }
+    }
+}
+
+/// Why the frames of a frame problem were rejected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum FrameProblemKind {
+    /// The frames do not have the length their characteristic defines, as when they arrive cut
+    /// short: code F1.
+    WrongLength,
+    /// The frames' checksum does not match their content, as when they arrive damaged: code F2.
+    BadChecksum,
+}
+
+/// Frames of one content that the driver keeps rejecting, which a client shows as incomplete data
+/// with its text, until a frame of that content is accepted.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
+pub struct FrameProblem {
+    /// The short code, F1 or F2, that never changes meaning.
+    pub code: String,
+    /// Why the latest frame was rejected.
+    pub kind: FrameProblemKind,
+    /// What the rejected frames carry.
+    pub content: FrameContent,
+    /// How many frames of that content were rejected in a row, three at least.
+    pub rejected_in_a_row: u32,
+    /// The code, the content and the count, as "F1 · status · 3": the same in every language,
+    /// with no device address, serial or name, for a user to copy and report.
+    pub text: String,
+}
+
+impl From<frame_problems::FrameProblem> for FrameProblem {
+    fn from(value: frame_problems::FrameProblem) -> Self {
+        Self {
+            code: value.code().to_owned(),
+            kind: match value.error {
+                driver::FrameError::WrongLength { .. } => FrameProblemKind::WrongLength,
+                driver::FrameError::BadChecksum => FrameProblemKind::BadChecksum,
+            },
+            content: value.content.into(),
+            rejected_in_a_row: value.rejected_in_a_row,
+            text: value.to_string(),
         }
     }
 }
@@ -166,6 +233,8 @@ struct Monitored {
     link: LinkTracker,
     progress: CookProgress,
     events: CookEvents,
+    /// The frames rejected in a row, by content, across connections.
+    health: FrameHealth,
 }
 
 impl Monitored {
@@ -219,6 +288,7 @@ impl ProbeMonitor {
                 link: LinkTracker::new(driver),
                 progress: CookProgress::new(),
                 events: CookEvents::new(),
+                health: FrameHealth::new(),
             }),
         })
     }
@@ -236,8 +306,8 @@ impl ProbeMonitor {
     ///
     /// # Errors
     ///
-    /// [`FrameError`] when the frame is damaged: it is dropped and changes nothing, and the timer
-    /// brings the time it came at.
+    /// [`FrameError`] when the frame is damaged: it is dropped and changes nothing but the count
+    /// of [`frame_problem`](Self::frame_problem), and the timer brings the time it came at.
     #[expect(clippy::needless_pass_by_value, reason = "UniFFI hands the bytes to Rust by value")]
     pub fn on_frame(
         &self,
@@ -252,8 +322,12 @@ impl ProbeMonitor {
             Some(session) => session,
             None => monitored.open(now),
         };
-        session.on_frame(characteristic, &value, now)?;
-        monitored.snapshot = *session.snapshot();
+        let result = session.on_frame(characteristic, &value, now);
+        let decoded = *session.snapshot();
+        // Recorded before a rejected frame returns, so that it counts towards a frame problem.
+        monitored.health.record(monitored.driver.frame_content(characteristic), &result);
+        result?;
+        monitored.snapshot = decoded;
         let snapshot = &monitored.snapshot;
         monitored.link.update(snapshot);
         if let Some(status) = &snapshot.cook {
@@ -297,6 +371,14 @@ impl ProbeMonitor {
     #[must_use]
     pub fn last_heard_millis(&self) -> Option<u64> {
         self.monitored().link.last_heard().map(Timestamp::millis)
+    }
+
+    /// The frames of one content that the driver keeps rejecting, three in a row at least, across
+    /// connections; `None` once a frame of that content is accepted. The longest run when several
+    /// contents are rejected.
+    #[must_use]
+    pub fn frame_problem(&self) -> Option<FrameProblem> {
+        self.monitored().health.problem().map(Into::into)
     }
 
     /// What to show for the remaining time at `now_millis`.

@@ -226,6 +226,7 @@ The cook screen, top to bottom, as C5 shows it:
 | --- | --- | --- |
 | Top bar | Back, the probe's name, and on the right the signal of both links: the charger's icon with its bars, then the probe's with its bars | Top bar, `text`; the charger and the probe in `text2`, the bars in `text`, 20 dp |
 | State chip | A dot and "Cooking" | Caption, `text2` on `surface`; the dot in `accent` |
+| Incomplete data chip | Only with a frame problem (D12): a warning sign and "Incomplete data · F1", under the state chip | Caption, `warn` on `warn`'s state background; the sign in `warn`, 16 dp |
 | Readout | The core, "52 °C", and on the right the TARGET label over "65 °C" | Readout; Label and Title |
 | Progress | A bar from the starting core to the target, "6 °C" and "Target 65 °C" under it | `accent` on a `tile` track; Caption, `muted` |
 | Remaining card | REMAINING, "12:34", "Ready around 19:42" | Label; Countdown; Body, `text2` |
@@ -334,6 +335,8 @@ the link's state.
 | Signal | Good / Fair / Weak / None | Bon / Moyen / Faible / Aucun |
 | Signal, read by TalkBack | Signal from the phone to the charger: Good. From the charger to the probe: Fair. | Signal du téléphone au chargeur : Bon. Du chargeur à la sonde : Moyen. |
 | Button | Stop following | Arrêter le suivi |
+| D12 chip | Incomplete data · F1 | Données incomplètes · F1 |
+| D12 copy, on Android 12L and earlier | Code copied | Code copié |
 
 - **C6** stays "done" through resting and the states that follow, until the cook is idle
   (`cook-progress` › Target reached). "Got it" acknowledges the alert; it does not end
@@ -370,6 +373,7 @@ concern; full screens are kept for states that block everything.
 | D9 | Nothing found in 30 s | No probe found / Check these, then try again: • The probe is out of its charger. • The charger is within a few metres. • Bluetooth is on. | Aucune sonde trouvée / Vérifiez ces points, puis réessayez : • La sonde est hors de son chargeur. • Le chargeur est à quelques mètres. • Le Bluetooth est activé. | Try again, as an icon / Cancel |
 | D10 | The list's scan refused by Android twice in a row | Search interrupted / Android stopped the search for your probes. Rotisseur tries again on its own. | Recherche interrompue / Android a arrêté la recherche de vos sondes. Rotisseur réessaie de lui-même. | Try again, as an icon |
 | D11 | Following ended after 30 min with nothing to follow | Row: Following stopped: no cook for 30 min, or no signal for 30 min when the probe was unheard, until the probe is followed again or forgotten. Snackbar, once, with the same words. | Ligne : Suivi arrêté : aucune cuisson depuis 30 min, ou aucun signal depuis 30 min quand la sonde n'était plus entendue, jusqu'à ce que la sonde soit de nouveau suivie ou oubliée. Message, une fois, avec les mêmes mots. | Open the probe to follow it again |
+| D12 | The core reports a frame problem: three frames of one content in a row rejected | Chip: Incomplete data · F1. Sheet: Incomplete data / Frames from the probe arrive cut short. (F2: damaged.) / Following goes on; the remaining time, the elapsed time and the probe's signal are missing. / Report this code to the developer: / F1 · status · 122 / Copy the code | Chip : Données incomplètes · F1. Feuille : Données incomplètes / Des trames de la sonde arrivent coupées. (F2 : abîmées.) / Le suivi continue ; il manque le temps restant, le temps écoulé et le signal de la sonde. / Signalez ce code au développeur : / F1 · status · 122 / Copier le code | Copy the code, then report it |
 
 - **D1** on the cook screen takes the place of D5, D6 and D8 and dims the values as they do;
   both links show no bars.
@@ -381,6 +385,18 @@ concern; full screens are kept for states that block everything.
 - **D7** never raises the probe-lost alert and withdraws one that is out (`cook-events` › Probe
   docked, Probe docked after the loss), and removes the notification (`cook-monitoring` › Docking
   ends following).
+- **D12** shows over any cook stage and link state, under the state chip, while the core reports
+  a frame problem (`frame-problems`): frames of one content rejected three times in a row, across
+  connections, until one arrives whole. The chip is a button; it opens a sheet that says how the
+  frames arrive (cut short for F1, damaged for F2), what the screen misses, and the problem's
+  text, "F1 · status · 122", with "Copy the code". The copy holds that text alone, never an
+  address, serial or name; it closes the sheet. On Android 12L and earlier, whose system confirms
+  no copy, a snackbar "Code copied" then shows a few seconds over "Stop following"; Android 13
+  and later confirm it themselves, and the app adds nothing. What the screen misses follows the
+  content: the remaining time, the elapsed time and the probe's signal for status frames; the
+  temperatures, the target, or the battery and the probe's return to its charger for the other
+  contents, which "may be missing or late". The codes are listed in
+  [`PROBLEM-CODES.md`](PROBLEM-CODES.md); the gateway publishes the same text.
 - **D8** is the slot explanation of `cook-monitoring` › Charger slots explained. "Slot" stays an
   internal word; the person reads "places". Besides "Try again", following tries again on its own
   when the charger appears again or the person opens the probe from the list (`cook-monitoring` ›

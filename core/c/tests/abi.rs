@@ -20,7 +20,8 @@ use rotisseur_c::{
 use rotisseur_core::AnyDriver;
 use rotisseur_core::driver::{Driver, FrameError, GattOperation, Uuid};
 use rotisseur_core::gateway::{
-    Action, DeviceAddress, Entities, Entity, Gateway, cook_state_name, link_state_name,
+    Action, DeviceAddress, Entities, Entity, Gateway, cook_state_name, incomplete_data_name,
+    link_state_name,
 };
 use rotisseur_core::model::Timestamp;
 use rotisseur_core::thermomix_sensor::{ThermomixSensor, characteristic};
@@ -129,6 +130,7 @@ impl Firmware {
             remaining_minutes: 0.0,
             cook_state: ptr::null(),
             link_state: ptr::null(),
+            incomplete_data: ptr::null(),
             changed: 0,
         };
         // SAFETY: the gateway was set up; the entities are valid for writes.
@@ -198,6 +200,8 @@ fn assert_published(published: &RotisseurEntities, expected: (Entities, u8), con
     assert_eq!(text(published.cook_state), cook, "{context}");
     let link = link_state_name(values.link_state).to_str().unwrap();
     assert_eq!(text(published.link_state), Some(link), "{context}");
+    let incomplete = incomplete_data_name(values.frame_problem).to_str().unwrap();
+    assert_eq!(text(published.incomplete_data), Some(incomplete), "{context}");
     assert_eq!(published.changed, changed, "{context}");
 }
 
@@ -337,7 +341,11 @@ fn nothing_published_is_known_before_the_first_frame() {
     }
     assert!(published.cook_state.is_null());
     assert_eq!(text(published.link_state), Some("waiting"));
-    assert_eq!(published.changed, changed_bit(Entity::LinkState));
+    assert_eq!(text(published.incomplete_data), Some("none"));
+    assert_eq!(
+        published.changed,
+        changed_bit(Entity::LinkState) | changed_bit(Entity::IncompleteData)
+    );
     let again = firmware.publish(Timestamp::from_millis(2_000));
     assert_eq!(again.changed, 0, "nothing changed since");
 }
@@ -369,6 +377,31 @@ fn frame_errors_cross_the_boundary() {
     *corrupted.last_mut().unwrap() ^= 0xff;
     assert_eq!(firmware.frame(status_uuid, &corrupted, at), RotisseurFrameStatus::BadChecksum);
     assert_eq!(firmware.frame(status_uuid, &frame.value, at), RotisseurFrameStatus::Ok);
+}
+
+#[test]
+fn incomplete_data_crosses_the_boundary() {
+    let status_uuid = characteristic::named("EstimatorCookStatus").unwrap();
+    let mut firmware = Firmware::monitoring_any();
+    firmware.advertise(FIRST, &charger().advertising_bytes());
+    firmware.connected(Timestamp::from_millis(1_000));
+    firmware.publish(Timestamp::from_millis(1_000));
+    let frame = rotisseur_testkit::frames(
+        "thermomix-sensor",
+        "2026-12-16-desk.jsonl",
+        "EstimatorCookStatus",
+    )
+    .into_iter()
+    .next()
+    .unwrap();
+    let cut = frame.value.get(..20).unwrap();
+    for millis in [2_000, 3_000, 4_000] {
+        let at = Timestamp::from_millis(millis);
+        assert_eq!(firmware.frame(status_uuid, cut, at), RotisseurFrameStatus::WrongLength);
+    }
+    let published = firmware.publish(Timestamp::from_millis(4_000));
+    assert_eq!(text(published.incomplete_data), Some("F1 · status"));
+    assert_ne!(published.changed & changed_bit(Entity::IncompleteData), 0);
 }
 
 #[test]

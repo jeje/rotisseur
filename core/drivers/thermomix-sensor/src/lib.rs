@@ -8,7 +8,7 @@
 use crc::{CRC_16_XMODEM, Crc, NoTable};
 use rotisseur_domain::driver::{
     CharacteristicId, Disconnection, DiscoveryCondition, DiscoveryFilter, DiscoveryRule, Driver,
-    FrameError, GattOperation, Session, Uuid, uuid,
+    FrameContent, FrameError, GattOperation, Session, Uuid, uuid,
 };
 use rotisseur_domain::model::{
     Capabilities, Capability, Channel, ChannelKind, CookState, CookStatus, Snapshot, Timestamp,
@@ -113,6 +113,17 @@ impl Driver for ThermomixSensor {
 
     fn connection_script(&self) -> &'static [GattOperation] {
         &CONNECTION_SCRIPT
+    }
+
+    fn frame_content(&self, characteristic: Uuid) -> Option<FrameContent> {
+        match characteristic {
+            characteristic::PROBE_TEMP => Some(FrameContent::Temperatures),
+            characteristic::ESTIMATOR_COOK_STATUS => Some(FrameContent::CookStatus),
+            characteristic::ESTIMATOR_COOK_SETUP => Some(FrameContent::CookSetup),
+            // The charger's battery, and whether the probe is docked (§ 4.4, § 4.5).
+            characteristic::CHARGER_BATTERY => Some(FrameContent::Battery),
+            _ => None,
+        }
     }
 
     fn silent_after_millis(&self) -> u64 {

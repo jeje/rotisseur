@@ -47,6 +47,7 @@ void ThermomixSensor::dump_config() {
   LOG_SENSOR("  ", "Remaining time", this->remaining_time_);
   LOG_TEXT_SENSOR("  ", "Cook state", this->cook_state_);
   LOG_TEXT_SENSOR("  ", "Link state", this->link_state_);
+  LOG_TEXT_SENSOR("  ", "Incomplete data", this->incomplete_data_);
 }
 
 bool ThermomixSensor::parse_device(const espbt::ESPBTDevice &device) {
@@ -207,6 +208,12 @@ void ThermomixSensor::publish_(const RotisseurEntities &entities) {
     this->cook_state_->publish_state(entities.cook_state != nullptr ? entities.cook_state : "unknown");
   if ((changed & ROTISSEUR_CHANGED_LINK_STATE) && this->link_state_ != nullptr)
     this->link_state_->publish_state(entities.link_state);
+  // Changes when frames of one content keep being dropped, and when they arrive whole again.
+  if (changed & ROTISSEUR_CHANGED_INCOMPLETE_DATA) {
+    ESP_LOGI(TAG, "Incomplete data: %s", entities.incomplete_data);
+    if (this->incomplete_data_ != nullptr)
+      this->incomplete_data_->publish_state(entities.incomplete_data);
+  }
 }
 
 }  // namespace esphome::rotisseur
