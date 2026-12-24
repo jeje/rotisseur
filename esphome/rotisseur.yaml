@@ -13,7 +13,7 @@
 
 substitutions:
   rotisseur_mac_address: ""
-  rotisseur_component_source: github://jeje/rotisseur
+  rotisseur_component_source: github://jeje/rotisseur@esphome-1
 
 esphome:
   min_version: 2026.12.0
