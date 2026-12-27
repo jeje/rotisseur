@@ -451,7 +451,9 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 - **One line on a Live Update.** Its text is the time left and nothing else: the ambient and the
   elapsed time stay on the cook screen, and the classic notification keeps them when expanded.
 - **On a paired watch**, Android bridges E6 to E8; "Got it" on the watch silences E6 on the
-  phone, and an alert dismissed on one side is dismissed on the other.
+  phone, and an alert dismissed on one side is dismissed on the other. While following goes on,
+  E8 takes the ongoing notification's place, which is not bridged: on the first real cook, E8 did
+  not reach the watch ([log](research/2026-12-27-brioche-cook.md#watch)).
 - **Not allowed in a Live Update:** colorized notifications, custom views, a group summary. The
   notification takes the accent, aubergine, as its colour, in both forms, and is never colorized;
   how much of it a skin gives the chip is Android's choice. Both read the light theme's `accent`

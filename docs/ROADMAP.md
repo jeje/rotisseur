@@ -262,11 +262,17 @@ too.
   with the app closed was grouped with the real cook. Waits for: the maintainer closing the app,
   then taking the probe out of its charger; adb reads the companion-device appearance, the service
   in the foreground and the connection.
+  - [x] 2026-12-27, real cook ([log][brioche-cook]): with the app closed, following started on
+    its own 27 s after the link came up, the probe out of its charger, and held the link for
+    1 h 42 min.
+  - [ ] Not seen on 2026-12-27: that taking the probe out started it. Bluetooth restarted about
+    15 s before the link came up, for the HCI log, and the order of the gestures was not noted.
 - [ ] **Phone locked during a cook**: [`add-android-background-following`][following] 2.2,
   "Foreground service of type `connectedDevice`, the Bluetooth connection with `autoConnect` and
   its background start", whose `cook-monitoring` scenario "Phone locked during a cook" is left to
   run on a physical phone. Open: it needs a cook in progress. Waits for: a real cook, the phone
   locked for 30 minutes, then read by adb.
+  - [ ] Not seen on 2026-12-27: the phone's automatic lock was off for the whole cook.
 - [ ] **Phone checks of the cook notifications**:
   [`add-android-cook-notifications`][notifications] 3.3, "Phone checks of this change, by adb with
   the phone on USB, with the probe and watch gestures they need", for the items of the list in
@@ -276,6 +282,15 @@ too.
   come only during a cook, and the test phone shows no per-app switch for live notifications; 1,
   4, 10 and the taps on the ongoing notification passed by adb on 2026-12-23. Waits for: a real
   cook, with adb, the maintainer's gestures on the probe and a paired watch.
+  - [x] 2026-12-27, real cook ([log][brioche-cook]): 2 the ongoing notification's text; 5 E6 rang
+    at the target; 6 E6 withdrawn at the end of the cook, 18 s after the target, the dish still in
+    the oven; E8 in place of the ongoing notification; on the watch, E6 shown 5 s after the phone
+    and withdrawn from both within 0.1 s.
+  - [ ] Not seen on 2026-12-27: 2 the promotion to a Live Update and its bar, 3 the refused
+    promotion, 7 E7, 8 the taps on E6, E7 and E8, 9 the restart after "Got it", the probe gestures
+    2 to 5, "Got it" on the watch, the Live Update's text on the watch, which the maintainer did
+    not report. E8 did not reach the watch: it replaces the ongoing notification, which is not
+    bridged.
 - [ ] **Tracker drawable on the phone**: [`enrich-android-live-update`][live-update] 2.1, "The
   tracker drawable, Lucide's thermometer in white on an aubergine disc with a white ring, its
   provenance in `NOTICE`", verified when the drawable renders in the phone check (3.1). Since
@@ -285,6 +300,7 @@ too.
   adb ride the bar at the core in both themes, with a simulated cook from a local build never
   committed, its disc now read from the accent resource. Waits for: a real cook, the tracker
   moving with the core's real values, the phone locked included.
+  - [ ] Not seen on 2026-12-27: the tracker during the real cook.
 - [ ] **Live Update during a cook**: [`enrich-android-live-update`][live-update] 3.1, the phone
   check by adb of the Live Update promoted with its tracker, its target icon and the accent, in
   the light and dark themes, with a screenshot. Open: the promotion and the accent passed by adb
@@ -292,6 +308,7 @@ too.
   committed, `color-android-live-update-bar` saw by adb the bar in the accent, the tracker at the
   core and the target's bull's-eye at the bar's end, in both themes, with screenshots. Waits for:
   a real cook, the bar moving with real values, the phone locked included.
+  - [ ] Not seen on 2026-12-27: the promotion, the tracker and the bar during the real cook.
 - [ ] **Live Update text during a cook**: [`refine-android-live-update-text`][live-update-text], its
   `cook-notification` scenarios "Countdown shown as an end time", "Chip with the minutes left" and
   "A second cook" on a real cook. The minutes left and the end time move on the card and its chip
@@ -304,6 +321,10 @@ too.
   tagged `android-v0.1.0-5`, carries that fix and this text ([#33][pr-33]), so the check can run
   on it. Waits for: a real cook, the phone locked for part of it and a second probe for the
   header, read by adb, with the bar of the check above.
+  - [x] 2026-12-27, real cook ([log][brioche-cook]): the text moved with the real values, from
+    "Estimating · cooking for 6 min" to "About 1 h 25 left", then "31 min left · ready around …"
+    down to the target.
+  - [ ] Not seen on 2026-12-27: the screen locked, the chip, the header with two cooks.
 - [ ] **Live Update bar and target during a cook**: [`color-android-live-update-bar`][color-bar]:
   the bar in the accent, the tracker at the core and the bull's-eye at its end, the
   estimate's bar with no end, the phone locked included. Open: its phone checks (3.1) ran by adb
@@ -313,6 +334,7 @@ too.
   its own grey. ❌ Not seen: the status bar's chip, the status bar showing icons only. Waits for:
   a real cook, read by adb: the bar moving with real values, the phone locked included, and the
   chip.
+  - [ ] Not seen on 2026-12-27: the bar and the chip during the real cook.
 - [ ] **The logo during a cook**: [`add-android-app-logo`][app-logo], its `cook-notification`
   scenario "Core on its way to the target" on a real cook: the logo riding the Live Update's bar
   at the core and moving with its real values, in both themes, on the locked screen included, and
@@ -325,6 +347,7 @@ too.
     in its place. Waits for: a real cook, its ongoing notification and alerts read by adb.
   - [ ] Not seen on 2026-12-27, phone check (3.1): the themed icon, the monochrome layer, with the
     launcher's themed icons setting on. Waits for: adb, with that setting turned on.
+  - [ ] Not seen at the real cook of 2026-12-27: the logo on the bar and as the small icon.
 - [ ] **Stage 3 exit check**: a complete real cook followed on a physical phone, with the
   notification and the alerts. [`add-android-release`][release] 2.2 owns it, with the released
   APK, and records the cook in `docs/research/`; [`add-android-background-following`][following]
@@ -335,12 +358,25 @@ too.
   countdown until `refine-android-live-update-text`, whose check above joins this cook), "Got
   it" on the watch silencing E6 on the phone, an alert dismissed on one side gone from the other.
   Open: it needs a real cook. Waits for: a real cook, with a physical phone and a paired watch.
+  - [x] 2026-12-27, real cook ([log][brioche-cook]): a brioche followed from the probe leaving
+    its charger to the end of following, 1 h 42 min with no break, on release 0.1.0 (9),
+    `android-v0.1.0-9`: the Live Update's text, E6 and E8; on the watch, E6, withdrawn with the
+    phone's. Ticked from it: `add-android-release` 2.2, `add-android-background-following` 3.2
+    and `enrich-android-live-update` 3.3; `add-android-cook-notifications` 3.2 waits for the
+    watch.
+  - [ ] Not seen on 2026-12-27: the Live Update's text on the watch, the same as the phone's
+    ([`UX.md`](UX.md#ongoing-notification)), which the maintainer did not report; "Got it" on the
+    watch, E7, and E8 on the watch, which is not bridged while following goes on. The Live Update
+    is an ongoing notification too, which the watch bridge may skip as it skipped E8.
 - [ ] **Status frames read whole on a phone**: the MTU fix, which has no OpenSpec change. Open:
   on 2026-12-23, with the probe docked in its open charger, adb read the MTU granted (517 asked,
   247 given), the subscriptions made after it, and the charger-to-probe bar filled for 30 seconds,
   a value that only a whole 31-byte status frame carries; the values that move only during a cook
   were not seen. Waits for: the real cook, read by adb: the state, the target, the time left and
   elapsed, and the out-of-reach mark when the probe leaves the charger's reach.
+  - [x] 2026-12-27, real cook ([log][brioche-cook]): 517 asked, no frame rejected in 1 h 42 min;
+    the state, the target, the time left and the elapsed time all reached the app.
+  - [ ] Not seen on 2026-12-27: the out-of-reach mark; the MTU granted was not noted.
 - [ ] **Type scale unfolded and from across the kitchen**:
   [`reduce-android-type-scale`][type-scale], once its task 3.2, the person's gestures on a
   foldable phone: the cook screen with the phone unfolded, and the readout read from about 1.8 m.
@@ -355,12 +391,17 @@ too.
   with the phone on USB, `adb logcat -s GattProbeLink` showing no rejected frame and the cook
   screen no chip at the MTU granted; then the gateway, after the maintainer's go-ahead for the
   update over the air, its `incomplete_data` entity reading `none` in Home Assistant.
+  - [x] 2026-12-27, real cook ([log][brioche-cook]): `GattProbeLink` logged no rejected frame
+    during the whole cook, 517 asked.
+  - [ ] Not seen on 2026-12-27: the cook screen read for the chip, and the gateway, not part of
+    the cook.
 - [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
   monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
   with its free memory measured before and during the cook, then its own configuration flashed
   back. Open: it needs a real cook; two over-the-air trials without one passed on 2026-12-23,
   each with the probe's values read in Home Assistant. Waits for: a real cook, grouped with the
   Android app's, and the maintainer's go-ahead for the update over the air.
+  - [ ] Not seen on 2026-12-27: the gateway was not part of the phone's real cook.
 
 - [ ] **Step 4b exit check**: [`add-esphome-package`][package], its `gateway-package` scenarios
   on a board. Once the change merges and the **Release ESPHome** workflow has made the first tag
@@ -383,6 +424,7 @@ too.
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
 [link-errors]: ../openspec/changes/archive/2026-12-24-surface-link-errors/tasks.md
 [package]: ../openspec/changes/archive/2026-12-24-add-esphome-package/proposal.md
+[brioche-cook]: research/2026-12-27-brioche-cook.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
 [pr-24]: https://github.com/jeje/rotisseur/pull/24
 [pr-29]: https://github.com/jeje/rotisseur/pull/29
@@ -457,16 +499,31 @@ it comes free with stage 3, from what Wear OS bridges from the phone.
 
 - **Free with stage 3.** The alerts (target reached, probe lost, cook ended) are ordinary
   notifications, which Wear OS bridges to the watch. The ongoing cook notification is not
-  bridged. From Wear OS 7 a Live Update may be, if the watch maker allows it; it then shows the
-  card's text, the minutes left and the end time, refreshed as the phone posts it again, about
-  once a minute.
+  bridged, and while following goes on, "cook ended" takes its place: on the first real cook
+  ([log][brioche-cook]), the watch showed "target reached" but not "cook ended". From Wear OS 7
+  a Live Update may be, if the watch maker allows it; it then shows the card's text, the minutes
+  left and the end time, refreshed as the phone posts it again, about once a minute.
 - **What a Wear OS app adds**: an ongoing activity (an icon on the watch face), a tile, a
   complication and a cook screen, with core, target and remaining time. The phone sends them
   through the Wear OS Data Layer, in direct and gateway mode alike, as values its core already
   computed. The watch never opens its own Bluetooth link: the charger takes two clients, and a
   TM7 holds one.
-- **Order.** During stage 3's real cook, note what a watch shows. Then, only if the bridged Live
-  Update falls short, an OpenSpec change for the app, a module under `android/`.
+- **Order.** During stage 3's real cook, note what a watch shows. The first, on 2026-12-27,
+  showed the alerts above; what it showed of the Live Update was not reported. Then, only if the
+  bridged Live Update falls short, an OpenSpec change for the app, a module under `android/`.
+
+## Later — Following the cool-down
+
+An idea from the first real cook followed on a phone ([log][brioche-cook]), its design left open.
+In the maintainer's words: "It will switch itself off after a while, so there is no way to watch
+it cool down. We should make this possible from the app, even if it is optional."
+
+- Today the app closes its link 30 minutes after the cook's summary, by design
+  (`cook-monitoring` › The summary ends monitoring), and the charger's advertisement carries no
+  measurement ([`PROTOCOL.md`](PROTOCOL.md) § 2): once the link closes, the cool-down is lost.
+- An optional following of the cool-down needs an OpenSpec change. Open questions: what ends it,
+  what the notification shows meanwhile, and what the charger sends once the TM7 switches off
+  ([`PROTOCOL.md`](PROTOCOL.md) § 6, question 12).
 
 ## Later — Probes brought by other people
 
@@ -495,4 +552,27 @@ everything needed to write its driver, without sending personal data.
   question 9), on the bench.
 - Whether a target raised once `06` shows sends the cook back to `02` (`docs/PROTOCOL.md` § 6,
   question 10), on the bench.
+- Where the TM7's early estimate comes from: on the brioche cook it showed 50 min left, close to
+  the truth, 10 minutes before the charger's field held one, while a guided recipe ran
+  (`docs/PROTOCOL.md` § 6, question 11).
+- What sends the charger from `06` back to `00`: about 18 s after the target on the brioche cook,
+  the dish still in the oven, against 2.5 min on the fish (`docs/PROTOCOL.md` § 4.7, § 6
+  question 8). Not known: the maintainer does not remember whether the TM7 was touched then.
+  Next cook: whether anything is done on the TM7 at the target, then when it switches off.
+- What the charger sends once the TM7 switches off, and whether a client still connected keeps
+  receiving the core as it cools (`docs/PROTOCOL.md` § 6, question 12).
+- The remaining-time field recorded during a real cook: on the brioche, the charger's estimate
+  ended at least 8 min early, the app's smoothing adding 2 min at most ([log][brioche-cook],
+  "Seen and supposed"); needs one of the captures that log proposes.
 - Cooking Center APK, only if a question cannot be answered by captures.
+
+## App follow-ups from the first real cook
+
+Each needs a decision before any OpenSpec change ([log][brioche-cook], "App consequences").
+
+- E6 is withdrawn when the cook ends, on the idea that the dish is out by then (`docs/UX.md`, E6).
+  On the brioche, the cook ended 18 s after the target, the dish still in the oven. To confirm on
+  another cook before deciding anything.
+- E8 does not reach a watch while following goes on: it replaces the ongoing notification, which
+  is not bridged.
+- An optional following of the cool-down, see [above](#later--following-the-cool-down).

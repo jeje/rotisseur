@@ -36,9 +36,9 @@ Starts once `add-android-cook-notifications` is merged.
   - [x] 2.1.1 On the whole stage 3 chain, stacked on `add-android-cook-notifications` — verify:
     `just check` and `openspec validate --all --strict` pass locally
   - [x] 2.1.2 CI gate green on the pull request
-- [ ] 2.2 Stage 3 exit check: a complete real cook followed on a physical phone with the released
+- [x] 2.2 Stage 3 exit check: a complete real cook followed on a physical phone with the released
   APK, with the notification and the alerts — verify: the cook recorded in `docs/research/`, and
   the pull request description says so
-  Open: it needs the phone and a real cook; it is grouped in one session with the real cook of
-  the earlier stage 3 changes, after this change is archived; the pull request description says
-  so.
+  Done: seen at the cook of 2026-12-27, on 0.1.0 (9), recorded in
+  `docs/research/2026-12-27-brioche-cook.md`, as the description of
+  [#41](https://github.com/jeje/rotisseur/pull/41) says.

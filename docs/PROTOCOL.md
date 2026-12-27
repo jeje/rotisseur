@@ -1,16 +1,18 @@
 # Thermomix® Sensor BLE protocol
 
-> **Version 0.4, 2026-12-18.** Everything was observed **read-only** (no characteristic write)
-> from a Mac with `bleak`, and the advertising also from ESPHome Bluetooth proxies. Hardware:
-> TSNP probe, firmware "1.3.17_5"; TSNC charger, firmware "03|00.01.05.02", hardware "01|00";
-> Thermomix TM7 as the other central.
+> **Version 0.5, 2026-12-27.** Everything was observed **read-only** (no characteristic write)
+> from a Mac with `bleak`, the advertising also from ESPHome Bluetooth proxies, and one real cook
+> through what the Android app decoded and showed. Hardware: TSNP probe, firmware "1.3.17_5";
+> TSNC charger, firmware "03|00.01.05.02", hardware "01|00"; Thermomix TM7 as the other central.
 > Evidence: [`research/2026-12-16-first-analysis.md`](research/2026-12-16-first-analysis.md)
 > (desk session), [`research/2026-12-16-tm7-cook.md`](research/2026-12-16-tm7-cook.md)
 > (real oven cook driven by the TM7),
 > [`research/2026-12-17-advertising.md`](research/2026-12-17-advertising.md) (advertising from
-> passive and active scans) and
+> passive and active scans),
 > [`research/2026-12-18-out-of-reach.md`](research/2026-12-18-out-of-reach.md) (probe out of its
-> charger's reach).
+> charger's reach) and
+> [`research/2026-12-27-brioche-cook.md`](research/2026-12-27-brioche-cook.md) (real oven cook
+> driven by the TM7, followed by the Android app; no frame recorded).
 >
 > Each line says whether it is **established** (measured and cross-checked) or a **hypothesis**.
 
@@ -24,6 +26,7 @@
 | When the probe goes back into the charger, the charger reports it, then drops the link **≈ 5.5 s** later | established | first analysis and TM7 cook, both times |
 | **The charger accepts 2 centrals at once**: a TM7 driving a Sensor cook and a second client, both receiving notifications | **established** | TM7 cook: Mac connected while the TM7 was connected, 28 min without a drop |
 | The charger still advertises while one central (the TM7) is connected | established | the Mac found and connected to it during the TM7 cook |
+| After a cook, once the phone closed its link, the charger only advertised, and the advertisement carries no measurement (§ 2): following a cooling dish needs the link kept open. The Android app closes it 30 minutes after the cook's summary, by design (`cook-monitoring` › The summary ends monitoring) | established | brioche cook: the same advertisement heard for 6 min after the app let go |
 | Link through a closed oven door, charger < 1 m from the oven | established: −88 to −51 dBm on the probe → charger link, no drop in 28 min | TM7 cook |
 | **Out of its reach, the charger keeps the client connected** and goes on sending status frames: the last temperatures repeated for about 6 s, then marked by byte 0 = `01` (§ 4.2) until the probe returns | established | two out-of-reach tests |
 | **The probe advertises on its own while its charger has lost it**: company ID 0x037B (Apption Labs), service 0x180A, no name. When it stops after its return is not settled | established | two out-of-reach tests: heard best by another proxy than the charger, only around the losses |
@@ -86,6 +89,8 @@ at most the MTU less 3 bytes: at the default MTU of 23, the 31-byte `EstimatorCo
 (§ 4.2) arrives cut to 20 bytes, and a decoder must drop it. An Android phone that never asked
 received every status frame at 20 bytes, while the 12-byte `ProbeTemp` frames came whole. macOS
 and ESPHome's BLE client ask on their own; Android does only when the app calls `requestMtu`.
+Asking for 517, the app decoded every status frame of a 1 h 42 min cook, none rejected (brioche
+cook).
 
 ### Device Information (0x180A)
 
@@ -167,16 +172,30 @@ their pace of about one per second, and byte 28 keeps changing while no probe is
 return, `03` brings fresh temperatures, `05` comes with `StatusCmd` back to `00`, and `00` follows
 within about 2 s.
 
-**The remaining-time estimate is computed by the charger, not by the TM7.** The TM7 displays it:
-its "no time estimate" matched the `0xFFFFFFFF` value, and its 45, 40 and 16 min matched the
-field (2,671, 2,382 and 960 s) rounded to the nearest or upper minute; three readings cannot tell
-which. Behaviour seen during the TM7 cook:
+**The remaining-time estimate is computed by the charger, and the TM7 displays it, though not
+only it.** In the fish cook, the TM7's "no time estimate" matched the `0xFFFFFFFF` value, and its
+45, 40 and 16 min matched the field (2,671, 2,382 and 960 s) rounded to the nearest or upper
+minute; three readings cannot tell which. In the brioche cook, the TM7 showed 50 min left, an end
+within a minute of the real one, 10 minutes before the field held an estimate. A guided recipe
+ran on the TM7, as the maintainer reported. The TM7 then had an estimate the field did not give:
+its own estimator's, the guided recipe's or one from a source not identified, which one cook does
+not tell apart (hypothesis: the field was not recorded, but the app showed "Estimating" in state
+`02`, which it does only while the field holds none, and rejected no frame; § 6, question 11).
+Behaviour of the field:
 
-- **First estimate** 7 min after state 02 began, with the core at 13 °C.
-- **Recomputed every 32 s** (median; between 32 and 58 s), not counted down in between.
-- **Pessimistic at first, then converging**: the predicted end time was 25 min late at the first
-  estimate, 4 min late with 17 min to go, under 1 min off in the last 9 min, and 7 s early in
-  the last 2.5 min.
+- **First estimate** 7 min after state 02 began with the core at 13 °C (fish), 17 min after it
+  with the core at 31 °C (brioche). Hypothesis from these two cooks: it comes once the core has
+  risen by about 8 °C since state 02.
+- **Recomputed every 32 s** (median; between 32 and 58 s), not counted down in between (fish).
+- **Fish: pessimistic at first, then converging**: the predicted end time was 25 min late at the
+  first estimate, 4 min late with 17 min to go, under 1 min off in the last 9 min, and 7 s early
+  in the last 2.5 min.
+- **Brioche, as the app showed it: pessimistic at first, then early**: about 46 min late at the
+  first estimate, right 31 min before the end, up to 10 min early for 20 minutes, within a minute
+  in the last 4. Most of that earliness was the field's own: the app meets a higher estimate at
+  half the clock's speed, but turns approximate when one lands more than 2 min from what it shows,
+  so 23 min before the target the field's end time was at least 8 min early (deduction from the
+  app's rule; the field was not recorded).
 
 ⭐ This single characteristic is enough for the app: state, core, ambient, remaining time,
 elapsed time, signal and batteries, once per second, with a checksum to reject a damaged frame.
@@ -223,7 +242,7 @@ state changed):
 | `01` | target set on the TM7, probe not yet in the heat | T+0:00 |
 | `02` | cooking: started when the ambient passed ≈ 40 °C, 1 min 30 s after the probe went into the oven | T+2:09 |
 | `06` | **target reached** (core 65.00 °C, remaining time 0) | T+28:43 |
-| `00` again | cook ended: total-time counter reset, target kept in `EstimatorCookSetup` bytes 1-2 | T+31:23, 2.5 min after the target, cause to confirm |
+| `00` again | cook ended: total-time counter reset, target kept in `EstimatorCookSetup` bytes 1-2 | T+31:23, 2.5 min after the target. Brioche cook: about 18 s after the target, the dish still in the oven (hypothesis: the app ended the cook then, which it does only on `00`; frames not recorded). Cause to confirm |
 | `03`-`05` | not seen; probably resting phases of meat profiles | hypothesis |
 
 Whether the charger or the TM7 moves the state forward is not known: both characteristics
@@ -271,7 +290,9 @@ explained. Rotisseur does not use it until it is: open question 7 (§ 6) says wh
 8. What the Thermomix screen shows once a cook ends (state `00` after `06`, § 4.7): whether it
    still shows the target that `EstimatorCookSetup` keeps, and what ended the cook. The driver
    reports no target in the idle state, a choice to revisit: note the screen at that moment
-   during the next recorded cook.
+   during the next recorded cook. The brioche cook ended about 18 s after its target, the dish
+   still in the oven, against 2.5 min in the fish cook; whether the TM7 was touched then is not
+   known. Next recorded cook: note also whether anything is done on the TM7 at the target.
 9. Whether the probe or its charger signals a core far past the target. The maintainer has seen
    the Thermomix show a red warning then; no recording shows it. The recorded cook went 4.8 °C
    over its 65 °C target with no field that looks like a flag: in its `06` statuses only the
@@ -284,3 +305,12 @@ explained. Rotisseur does not use it until it is: open question 7 (§ 6) says wh
     a target changed during a cook. Bench test, read-only: raise the target on the Thermomix once
     `06` shows, for example from 65 °C to 70 °C, and record every characteristic until the new
     target is reached.
+11. Where the TM7's early estimate comes from (§ 4.2): in the brioche cook it showed a right
+    remaining time 10 minutes before the field held one, while a guided recipe ran on it. Its own
+    estimator, the guided recipe's time, or a characteristic Rotisseur does not read: one cook
+    does not tell. Next recorded cook: keep the field from the start of state `02`, note the
+    TM7's screen every few minutes, and whether a guided recipe runs; a cook without one would
+    give a comparison.
+12. What the charger sends once the TM7 switches off after a cook, and whether a client that
+    stays connected keeps receiving the probe's temperatures while the dish cools. When the TM7
+    switched off after the brioche cook is not known: note it on the next cook.
