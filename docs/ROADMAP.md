@@ -150,7 +150,9 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   the splash screen, where it lights up once in 0.8 s, and as the Live Update's tracker, in white
   on the aubergine disc. The app leaves the splash screen once the logo is lit and its first
   screen is ready, never holding it for the probe. Its moments inside the app, and the README's
-  logo, come in their own pull requests.
+  logo, come in their own pull requests. Checked on a phone: the launcher icon and the splash
+  screen; the themed icon and the small icon in the status bar wait
+  ([Pending checks](#pending-checks)).
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
   "oven". Details in `docs/UX.md`.
@@ -315,12 +317,14 @@ too.
   scenario "Core on its way to the target" on a real cook: the logo riding the Live Update's bar
   at the core and moving with its real values, in both themes, on the locked screen included, and
   the logo's flame as the small icon of the ongoing notification and of each alert, in the status
-  bar too. Open: the tracker and the small icon were tested off the phone; the launcher icon, the
-  themed icon and the splash screen need no cook, and were checked by adb on an emulator under
-  Android 17, the splash screen held until the logo is lit, then faded with it. ❌ Not seen: the
-  launcher icon under One UI's mask and its themed icon, the splash screen on the phone. Waits
-  for: the phone on USB for those, by adb, and a real cook, read by adb, with the Live Update
-  checks above.
+  bar too. Open: the tracker and the small icon were tested off the phone; the launcher icon and
+  the splash screen need no cook, and passed its phone check by adb (3.1) on 2026-12-27. Waits
+  for: a real cook, read by adb, with the Live Update checks above.
+  - [ ] Not seen on 2026-12-27, phone check (3.1): `ic_notification` in the status bar, in the
+    light and dark themes. The test notification was silent, and the system showed the app's icon
+    in its place. Waits for: a real cook, its ongoing notification and alerts read by adb.
+  - [ ] Not seen on 2026-12-27, phone check (3.1): the themed icon, the monochrome layer, with the
+    launcher's themed icons setting on. Waits for: adb, with that setting turned on.
 - [ ] **Stage 3 exit check**: a complete real cook followed on a physical phone, with the
   notification and the alerts. [`add-android-release`][release] 2.2 owns it, with the released
   APK, and records the cook in `docs/research/`; [`add-android-background-following`][following]
@@ -374,7 +378,7 @@ too.
 [live-update]: ../openspec/changes/archive/2026-12-23-enrich-android-live-update/tasks.md
 [live-update-text]: ../openspec/changes/archive/2026-12-23-refine-android-live-update-text/tasks.md
 [color-bar]: ../openspec/changes/archive/2026-12-24-color-android-live-update-bar/tasks.md
-[app-logo]: ../openspec/changes/add-android-app-logo/tasks.md
+[app-logo]: ../openspec/changes/archive/2026-12-27-add-android-app-logo/tasks.md
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
 [link-errors]: ../openspec/changes/archive/2026-12-24-surface-link-errors/tasks.md

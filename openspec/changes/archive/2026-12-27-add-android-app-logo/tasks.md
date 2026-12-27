@@ -33,11 +33,20 @@ tracker. Its animated moments inside the app, and the README's logo, come later.
 
 ## 3. Integration
 
-- [ ] 3.1 Phone check by adb on `org.rotisseur.debug`, with the phone on USB: the launcher icon
-  under One UI's mask, the themed icon, the splash screen at a cold, warm and hot start measured by
-  `adb shell screenrecord`, with and without the exit listener, the splash screen with animations
-  removed, and the small icon in the light and dark themes — verify: the list in the pull request
-  description, each item run; what it could not see waits in `docs/ROADMAP.md`'s pending checks
+- [x] 3.1 Phone check by adb on `org.rotisseur.debug`, with the phone on USB: the launcher icon
+  under the launcher's mask, the themed icon, the splash screen at a cold, warm and hot start
+  measured by `adb shell screenrecord`, with and without the exit listener, the splash screen with
+  animations removed, and the small icon in the light and dark themes — verify: the list in the
+  pull request description, each item run; what it could not see waits in `docs/ROADMAP.md`'s
+  pending checks
+  Run on 2026-12-27. Cold start with the exit listener: COLD 488 ms, the splash screen for
+  0.82 s, then a 0.18 s fade; without it, a 70 ms black flash. Warm start: WARM 75 ms; without
+  the listener, the logo cut short. Hot start: HOT 39 ms, no splash screen. Animations removed:
+  COLD 478 ms, the logo whole and still. The launcher icon whole under the launcher's mask; no
+  crash. Two departures from the task: the warm start was simulated with
+  `--splashscreen-show-icon`, and adb ran over Wi-Fi, not USB. Not seen: the themed icon, and the
+  small icon in the status bar, in either theme, where the system showed the app's icon instead,
+  the notification being silent; both wait in `docs/ROADMAP.md`'s pending checks.
 - [x] 3.2 `just check` passes — verify: `just check` locally; CI gate green on the pull request
 
 ## Workflow follow-up
