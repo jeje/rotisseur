@@ -41,9 +41,9 @@ Builds on `enrich-android-live-update`, archived. Step A of the card's rework: i
 - [x] 4.1 Phone check by adb on `org.rotisseur.debug`, with the phone on USB: the card before and
   after, in the light and dark themes, a compact screenshot — verify: the list in the pull request
   description, each item run
-  Run on 2026-12-23 on Android 16 under One UI, with no cook: a local hook, never committed, posted
-  `CookNotifications.ongoing` for a simulated cook, read with `dumpsys notification` and
-  screenshots.
+  Run on 2026-12-23 on Android 16 on the maintainer's phone, with no cook: a local hook, never
+  committed, posted `CookNotifications.ongoing` for a simulated cook, read with
+  `dumpsys notification` and screenshots.
 - [x] 4.2 `just check` passes — verify: CI gate green on the pull request
   Done on 2026-12-23: `just check` passes locally, and CI gate is green on the pull request, with
   the reference images rendered by CI.

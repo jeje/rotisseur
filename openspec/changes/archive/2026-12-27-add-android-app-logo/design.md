@@ -101,7 +101,7 @@ images can only come from CI. Until then, the header does not change.
 - [Risk] Android removes the splash screen before the logo is lit, at the activity's first frame
   → The exit listener keeps it for the time left, measured on a phone by `adb shell screenrecord`.
 - [Risk] A launcher's mask cuts the flame → The foreground stays inside the adaptive icon's safe
-  zone, 27 of 33 units from the centre at most; checked on a phone under One UI.
+  zone, 27 of 33 units from the centre at most; checked on a phone with its launcher's icon mask.
 - [Risk] The exit listener replaces Android's own exit animation with the app's fade → The fade
   takes the platform's short animation time, and none when the phone removes animations.
 - [Risk] Android 12 and Android 13 read the duration from different places → Both say 800 ms.

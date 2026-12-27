@@ -40,8 +40,9 @@ None.
 - The card's text, chip and header: step A, `refine-android-live-update-text`.
 - A new accent or a glyph from the next series of logos. This change only gives them one place
   to land.
-- The background of the card, the Now Bar and the colours a skin gives the chip. Each skin
-  reserves them to its own list of apps, so they are Android's choice and accepted as they are.
+- The background of the card, the lock-screen activity bar and the colours a skin gives the chip.
+  Each skin reserves them to its own list of apps, so they are Android's choice and accepted as they
+  are.
 - The notification preview in `android/ui`. It shows the notification's words, progress and
   action, and has never drawn the tracker or the point.
 - The cook screen's progress bar: unchanged.

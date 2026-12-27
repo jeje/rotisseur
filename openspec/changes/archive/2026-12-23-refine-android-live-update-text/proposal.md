@@ -46,7 +46,8 @@ None.
 - The alerts (E6, E7) and the cook ended summary (E8): their text and their probe's name stay as
   they are.
 - The cook screen: unchanged.
-- One UI's own rendering of the Live Update (Now Bar, chip): Android's choice, accepted as is.
+- A vendor skin's own rendering of the Live Update (lock-screen activity bar, chip): Android's
+  choice, accepted as is.
 
 ## Impact
 

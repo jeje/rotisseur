@@ -54,9 +54,9 @@ Android 16 (AOSP `android-16.0.0_r1`, androidx.core 1.19.0) shape this change:
 
 ## Risks / Trade-offs
 
-- [One UI draws the Live Update its own way: the accent, the tracker and the point may not show
-  as on Android's reference] → checked on a phone by adb, in the light and dark themes, before
-  the merge; screenshots in the pull request.
+- [The maintainer's phone draws the Live Update its own way: the accent, the tracker and the point
+  may not show as on Android's reference] → checked on a phone by adb, in the light and dark themes,
+  before the merge; screenshots in the pull request.
 - [A person turning live notifications back on during a cook sees the Live Update only at the
   next post] → a post follows every change of a value, down to a tenth of a degree of progress,
   so it comes soon while the core rises.

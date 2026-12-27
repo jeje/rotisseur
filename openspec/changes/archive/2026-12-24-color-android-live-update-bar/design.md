@@ -15,7 +15,7 @@ On Android 16, a segment's colour, like a point's, goes through `sanitizeProgres
 `Notification.ProgressStyle`. That function keeps the hue and lightens or darkens the colour
 until it contrasts 1.3:1 with the card's background, which is established from the AOSP source.
 For a bar with no end, Android takes the colour of the first segment. Android draws the tracker
-and the end icon as they are, with no tint. A trial on a phone under One UI, on 2026-12-23, with
+and the end icon as they are, with no tint. A trial on the maintainer's phone, on 2026-12-23, with
 a local build never committed, drew the accent segment, the tracker and a green bull's-eye at the
 bar's end, in both themes. It drew the bar with no end in its own grey, though, the segment's
 colour left aside.
@@ -85,9 +85,9 @@ keeps `max`, `current` and `reached`.
 While the cook is still estimating and the starting core is not known yet, the style keeps
 `setProgressIndeterminate(true)` and gains one segment in the accent. Android draws a bar with no
 end in the colour of the first segment, so the bar keeps the app's colour before the start core
-is known as after. One UI does not: its bar with no end stays in its own grey, while the bar of
-the countdown takes the accent. The segment is kept for Android itself and the skins that follow
-it, and costs nothing on One UI.
+is known as after. The maintainer's phone does not: its bar with no end stays in its own grey, while
+the bar of the countdown takes the accent. The segment is kept for Android itself and the skins that
+follow it, and costs nothing on the maintainer's phone.
 
 ### The notification preview stays as it is
 
@@ -100,7 +100,7 @@ not change.
 - [The icons keep the light colours in dark mode, while Android lightens the segment] → The
   white ring of each icon keeps it apart from the bar. The dark-theme trial showed the tracker and
   the bull's-eye readable on the lighter bar.
-- [A skin may ignore the segment's colour or tint the icons] → One UI honours both on the
-  countdown's bar, and draws the bar with no end in its own grey. Another skin falls back to its
-  own colours, and the card stays readable.
+- [A skin may ignore the segment's colour or tint the icons] → The maintainer's phone honours both
+  on the countdown's bar, and draws the bar with no end in its own grey. Another skin falls back to
+  its own colours, and the card stays readable.
 - [The resource and the token are written twice] → The test fails on the first divergence.
