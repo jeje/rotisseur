@@ -55,9 +55,8 @@ from; that change is archived before this one merges.
 - [x] 3.1 `just check` passes — verify: CI gate green on the pull request
   Done: CI gate green on [#23](https://github.com/jeje/rotisseur/pull/23), merged on 2026-12-23,
   checked by `gh`.
-- [ ] 3.2 Stage 3 exit check (a complete real cook monitored on a physical phone, with the
+- [x] 3.2 Stage 3 exit check (a complete real cook monitored on a physical phone, with the
   notification and alerts): the notification and alerts come with
   `add-android-cook-notifications`; `add-android-release` owns the check — verify: the pull
   request description says so
-  Open: its physical-phone part waits for the real cook grouped after the stack (this change,
-  `add-android-cook-notifications`, `add-android-release`).
+  Done: seen at the cook of 2026-12-27 (`docs/research/2026-12-27-brioche-cook.md`).

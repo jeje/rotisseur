@@ -35,10 +35,10 @@ Builds on `add-android-cook-notifications`, archived.
   in both. The tracker, the point and the bar show only during a cook: grouped with the real
   cook (3.3).
 - [x] 3.2 `just check` passes — verify: CI gate green on the pull request
-- [ ] 3.3 Stage 3 exit check (a complete real cook followed on a physical phone, with the
+- [x] 3.3 Stage 3 exit check (a complete real cook followed on a physical phone, with the
   notification and alerts): reachable once this change lands; `add-android-release` owns it —
   verify: the pull request description says so
-  Open: owned by `add-android-release`, after this change lands.
+  Done: seen at the cook of 2026-12-27 (`docs/research/2026-12-27-brioche-cook.md`).
 
 ## Workflow follow-up
 
