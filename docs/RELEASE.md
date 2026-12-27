@@ -69,8 +69,8 @@ keeps the paired probes and settings: it carries the same signature and a higher
 Android refuses the update when the signature differs, for example over an APK built locally with
 another key. Uninstalling first works, but forgets the paired probes.
 
-On Samsung phones, Auto Blocker refuses apps from outside the stores: turn it off for the install,
-and back on after.
+On some phones, a security setting of the phone's vendor refuses apps from outside the stores:
+turn it off for the install, and back on after.
 
 A release, `org.rotisseur`, installs beside a debug build, `org.rotisseur.debug`, not over it:
 they are two apps, and each keeps its own pairings. Probes paired in the debug build are paired once

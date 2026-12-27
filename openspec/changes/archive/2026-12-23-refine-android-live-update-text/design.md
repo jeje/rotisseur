@@ -113,7 +113,8 @@ chronometer and no details. A new capture, E9, shows the probe's name with sever
   stays. Checked on a phone.
 - [A paired watch counted the seconds down with the chronometer] → it now shows the minutes,
   refreshed with the phone's post; accepted with the card's new text.
-- [One UI and Pixel draw the Live Update differently] → accepted; the phone test records One UI.
+- [The maintainer's phone and Pixel draw the Live Update differently] → accepted; the phone test
+  records the maintainer's phone.
 - [The minutes left stand still while the service's timer is held back with the screen locked,
   where Android's chronometer counted on its own] → the risk `add-android-background-following`
   left open: the real cook's 30 minutes with the screen locked decide a wake lock or alarms in

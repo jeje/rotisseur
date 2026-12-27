@@ -142,7 +142,7 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
 - ✅ Live Update bar and target (`color-android-live-update-bar`): the bar in the light theme's
   accent, read from its token rather than written in, and the target's bull's-eye, in the `ok`
   green, at the bar's end instead of a point; the estimate's bar, with no end, in the accent too.
-  Tried by adb on a phone under One UI with a simulated cook: it draws the countdown's bar in the
+  Tried by adb on the maintainer's phone with a simulated cook: it draws the countdown's bar in the
   accent with both icons, and the bar with no end in its own grey.
 - ✅ Alerts (`add-android-cook-notifications`): target reached, probe lost, cook ended.
 - ✅ The app's logo (`add-android-app-logo`): a flame with a rooster inside, orange on teal, as
@@ -330,10 +330,10 @@ too.
   estimate's bar with no end, the phone locked included. Open: its phone checks (3.1) ran by adb
   on 2026-12-23 and 24, with a simulated cook from a local build never committed: the countdown's
   bar in the accent with both icons, in both themes, past an hour, approximate, with two cooks and
-  on the locked screen with the test Now Bar on and off; the estimate's bar, which One UI draws in
-  its own grey. ❌ Not seen: the status bar's chip, the status bar showing icons only. Waits for:
-  a real cook, read by adb: the bar moving with real values, the phone locked included, and the
-  chip.
+  on the locked screen with the test lock-screen activity bar on and off; the estimate's bar, which
+  the maintainer's phone draws in its own grey. ❌ Not seen: the status bar's chip, the status bar
+  showing icons only. Waits for: a real cook, read by adb: the bar moving with real values, the
+  phone locked included, and the chip.
   - [ ] Not seen on 2026-12-27: the bar and the chip during the real cook.
 - [ ] **The logo during a cook**: [`add-android-app-logo`][app-logo], its `cook-notification`
   scenario "Core on its way to the target" on a real cook: the logo riding the Live Update's bar
@@ -378,13 +378,13 @@ too.
     the state, the target, the time left and the elapsed time all reached the app.
   - [ ] Not seen on 2026-12-27: the out-of-reach mark; the MTU granted was not noted.
 - [ ] **Type scale unfolded and from across the kitchen**:
-  [`reduce-android-type-scale`][type-scale], once its task 3.2, the person's gestures on a
-  foldable phone: the cook screen with the phone unfolded, and the readout read from about 1.8 m.
-  Seen so far: the list, the cook screen and Settings on the folded phone's outer screen, by adb
-  in [#29][pr-29]; the renders cover the unfolded screen meanwhile, C5 and D3 at 707 × 823 dp. A
-  simulated cook is enough: no real cook is needed. Waits for: the maintainer at the phone,
-  unfolding it and reading the readout from about 1.8 m, with adb on USB and the cook screen fed
-  a simulated cook.
+  [`reduce-android-type-scale`][type-scale], its former task 3.2, moved here when [#36][pr-36]
+  archived the change: the person's gestures on a foldable phone: the cook screen with the phone
+  unfolded, and the readout read from about 1.8 m. Seen so far: the list, the cook screen and
+  Settings on the folded phone's outer screen, by adb in [#29][pr-29]; the renders cover the
+  unfolded screen meanwhile, C5 and D3 at 707 × 823 dp. A simulated cook is enough: no real cook is
+  needed. Waits for: the maintainer at the phone, unfolding it and reading the readout from about
+  1.8 m, with adb on USB and the cook screen fed a simulated cook.
 - [ ] **Incomplete data on a phone and on the gateway**: [`surface-link-errors`][link-errors],
   whose `cook-screen` and `gateway-home-assistant` scenarios are tested on recorded frames only.
   Open: the phone was unplugged and the gateway not flashed while it was written. Waits for: adb
@@ -429,6 +429,7 @@ too.
 [pr-24]: https://github.com/jeje/rotisseur/pull/24
 [pr-29]: https://github.com/jeje/rotisseur/pull/29
 [pr-33]: https://github.com/jeje/rotisseur/pull/33
+[pr-36]: https://github.com/jeje/rotisseur/pull/36
 
 ## Stage 5 — Second probe
 

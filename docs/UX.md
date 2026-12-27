@@ -463,7 +463,7 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
   flame white on a disc in that accent, rides it at the core; the target's bull's-eye, white rings on
   an `ok` green disc, ends it. Android draws both icons as they are, without a tint, so they read
   the light theme's tokens. While the cook is estimating and its starting core is not known yet,
-  the bar runs with no end, its segment in the accent; One UI draws that bar in its own grey.
+  the bar runs with no end, its segment in the accent; some phones draw that bar in their own grey.
 - **Several cooks**: one notification per cook (E9), its probe's name in the header, which tells
   them apart; with one cook left, the name goes, and every notification still shown is posted
   again as the count crosses one. The cook-ended summary (E8) always names its probe. From

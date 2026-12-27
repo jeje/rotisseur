@@ -26,9 +26,9 @@ Builds on `refine-android-live-update-text`. Step B of the card's rework: its ba
 
 - [x] 3.1 Phone check by adb on `org.rotisseur.debug`, with the phone on USB and a simulated cook:
   the bar and its marks in the light and dark themes, a cook of more than an hour, the estimate
-  and the approximate countdown, two cooks, and the locked screen with the test Now Bar on and
-  off — verify: the list in the pull request description, each item run; what it could not see
-  waits in `docs/ROADMAP.md`'s pending checks
+  and the approximate countdown, two cooks, and the locked screen with the test lock-screen activity
+  bar on and off — verify: the list in the pull request description, each item run; what it could
+  not see waits in `docs/ROADMAP.md`'s pending checks
 - [x] 3.2 `just check` passes — verify: CI gate green on the pull request
 
 ## Workflow follow-up
