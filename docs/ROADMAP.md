@@ -149,10 +149,10 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   the launcher icon with its themed layer, as the small icon of every notification of a cook, on
   the splash screen, where it lights up once in 0.8 s, and as the Live Update's tracker, in white
   on the aubergine disc. The app leaves the splash screen once the logo is lit and its first
-  screen is ready, never holding it for the probe. Its moments inside the app, and the README's
-  logo, come in their own pull requests. Checked on a phone: the launcher icon and the splash
-  screen; the themed icon and the small icon in the status bar wait
-  ([Pending checks](#pending-checks)).
+  screen is ready, never holding it for the probe. The README opens with it, drawn from the
+  launcher icon in `docs/logo.svg`. Its moments inside the app come in their own pull request.
+  Checked on a phone: the launcher icon and the splash screen; the themed icon and the small icon
+  in the status bar wait ([Pending checks](#pending-checks)).
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
   "oven". Details in `docs/UX.md`.
@@ -470,7 +470,10 @@ too.
 
 - Repository made public under Apache-2.0, with `SECURITY.md`, `CONTRIBUTING.md`, code of conduct,
   third-party notices.
-- CodeRabbit on request only (`@coderabbitai review`), advisory, never blocking a merge.
+- CodeRabbit, advisory, never blocking a merge: it reviews contributors' pull requests on its
+  own, the maintainer's on request (`@coderabbitai review`), and its pre-merge checks only warn.
+  Configured in `.coderabbit.yaml`, its GitHub App still to install
+  ([`WORKFLOW.md`](WORKFLOW.md#coderabbit)).
 - Documentation site; Google Play closed testing.
 - A search of the name and the logo in the trademark registers, INPI and TMview, before the
   repository opens and the app reaches Google Play. A search only: what it finds goes to the

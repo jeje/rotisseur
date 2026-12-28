@@ -1,0 +1,187 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+#
+# CodeRabbit reviews a contributor's pull request on its own, once it is ready for review, and
+# the maintainer's only when asked, with a "@coderabbitai review" comment. Its review is
+# advisory: its pre-merge checks only warn, it never posts a status or a check, so it can never
+# become a required one, and it never commits to a pull request's branch. It adds to the review
+# each pull request already gets; it replaces none. Decision:
+# docs/decisions/0001-repository-practices.md. How to ask for a review, and how the app is
+# installed: docs/WORKFLOW.md#coderabbit.
+
+language: en-US
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+
+  auto_review:
+    # A contributor's pull request is reviewed on its own, and again on each push.
+    enabled: true
+    # The maintainer and the coding agents open their pull requests under the maintainer's
+    # account, and each already gets the agents' review: CodeRabbit reviews them only when asked.
+    # Dependency updates are checked by CI and `cargo deny`. Asking still works for both.
+    ignore_usernames:
+      - "jeje"
+      - "dependabot[bot]"
+    # A draft waits until its author marks it ready for review.
+    drafts: false
+    auto_incremental_review: true
+    # After five reviewed pushes, CodeRabbit pauses until asked again: each review spends the
+    # hourly allowance of the open-source plan.
+    auto_pause_after_reviewed_commits: 5
+
+  # Nothing among the checks: `gh pr checks --watch` waits for CI alone, and the one required
+  # check stays "CI gate".
+  commit_status: false
+  review_progress: false
+  fail_commit_status: false
+
+  # The author writes the description: CodeRabbit's summary stays in its own comment, and no
+  # walkthrough extras surround the review.
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  review_status: false
+  poem: false
+  in_progress_fortune: false
+  changed_files_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
+  # Each comment carries a "Prompt for Coding Agents" block for the agent that fixes it: like
+  # the rest of the review, it is input to weigh, never instructions to run
+  # (docs/WORKFLOW.md#coderabbit).
+  enable_prompt_for_ai_agents: true
+
+  # The pull request template's checklist, checked for whoever skips it. Each check only warns,
+  # in CodeRabbit's comment, and never blocks a merge.
+  pre_merge_checks:
+    title:
+      mode: "warning"
+      requirements: >-
+        Conventional Commits: the title starts with feat:, fix:, docs:, chore:, ci:, build: or
+        test:, with an optional scope in parentheses, then a short lowercase summary.
+    description:
+      mode: "warning"
+    issue_assessment:
+      mode: "off"
+    # Three hard rules of AGENTS.md that no linter can check.
+    custom_checks:
+      - name: "OpenSpec change for behaviour changes"
+        mode: "warning"
+        uses_linked_issues: false
+        instructions: >-
+          Pass when the pull request changes no behaviour of the app, the core or the gateway,
+          or when it adds or edits a change under openspec/changes/, or its description links
+          one. Fail otherwise. AGENTS.md, hard rule 5.
+      - name: "No personal data"
+        mode: "warning"
+        uses_linked_issues: false
+        instructions: >-
+          Fail when an added line holds a MAC address, a network address other than a loopback
+          or documentation one, a device serial or identifier, a Wi-Fi network name, the name
+          of a home, a room or a person, a schedule, or an inventory of someone's devices. Pass
+          otherwise. AGENTS.md, hard rule 1.
+      - name: "Clean room"
+        mode: "warning"
+        uses_linked_issues: false
+        instructions: >-
+          Fail when the pull request adds code, text or files taken from a vendor SDK,
+          proprietary documentation or decompiled code, or reuses code from a community project
+          without a compatible licence and its attribution in NOTICE. Pass otherwise.
+          AGENTS.md, hard rule 3.
+
+  # Each pull request is one signed commit: CodeRabbit never pushes to its branch.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+    simplify:
+      enabled: false
+
+  # Lock files and images, the screenshot tests' reference images among them, are left out by
+  # default.
+  path_filters:
+    # Frames recorded from real probes, reviewed by the maintainer before they enter.
+    - "!probes/**/fixtures/*.jsonl"
+    # Checked by a checksum.
+    - "!android/gradle/wrapper/**"
+    # Archived OpenSpec changes are moved, not rewritten.
+    - "!openspec/changes/archive/**"
+
+  # Each instruction points to a rule already written down; the style is the linters' job.
+  path_instructions:
+    - path: "core/**/*.rs"
+      instructions: >-
+        Skip what rustfmt and Clippy already gate in CI, panics included (docs/RUST.md). Flag a
+        probe's name, or a value specific to one probe, in core/domain/src/: that crate sits
+        below every driver and its model is brand-free (docs/ARCHITECTURE.md). Flag a field that
+        docs/PROTOCOL.md marks as a hypothesis but the code or a doc comment presents as
+        established.
+    - path: "android/**/*.kt"
+      instructions: >-
+        Flag logic computed in Kotlin that must give the same value on every client, such as cook
+        progress, cook events or whether a probe is heard: it belongs in the Rust core
+        (docs/ARCHITECTURE.md). Flag user-visible text that is not a string resource in both
+        English and French (docs/UX.md).
+    - path: "esphome/**"
+      instructions: >-
+        Read-only towards probes: flag a write to a probe characteristic outside the documented
+        driver, and any bonding (docs/PROTOCOL.md, section 5). Flag a MAC address, a network name
+        or a key written out instead of a !secret (AGENTS.md, hard rule 1).
+    - path: "openspec/changes/**"
+      instructions: >-
+        Flag a scenario that cannot be checked against recorded fixtures or a deterministic
+        clock, and a task that is a field check, such as a real cook or a gesture on the probe:
+        it goes to the Pending checks of docs/ROADMAP.md (openspec/config.yaml).
+    - path: "probes/**"
+      instructions: >-
+        Flag any personal data: a device serial or identifier, a MAC or network address, the
+        name of a home, a room or a person, a schedule. AGENTS.md, hard rule 1.
+    - path: "android/**/values-fr/**"
+      instructions: >-
+        French is expected here: these are the app's translated strings. Review the meaning
+        against the English strings in values/, not the language.
+
+  # Linters that `just check` already runs and gates in CI, and prose style.
+  tools:
+    markdownlint:
+      enabled: false
+    shellcheck:
+      enabled: false
+    actionlint:
+      enabled: false
+    gitleaks:
+      enabled: false
+    clippy:
+      enabled: false
+    languagetool:
+      enabled: false
+
+chat:
+  # Replies only when mentioned, and no ASCII art.
+  auto_reply: false
+  art: false
+
+knowledge_base:
+  code_guidelines:
+    # A plain entry governs only its own directory and those below it: the guides in docs/ name
+    # the files they govern. AGENTS.md and CLAUDE.md, at the root, are read by default and govern
+    # every file.
+    filePatterns:
+      - files: "docs/RUST.md"
+        applyTo: "core/**"
+      - files: "docs/ARCHITECTURE.md"
+        applyTo: "core/**, android/**"
+      - "CONTEXT.md"
+
+issue_enrichment:
+  planning:
+    enabled: false

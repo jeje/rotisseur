@@ -66,8 +66,9 @@ practices where they fit a single Android-first app with an ESPHome component, a
 - Pull request template with a checklist (`just check` passes, Conventional Commits, no captures
   or secrets, docs updated); issue forms; discussion templates (ideas, Q&A, show and tell);
   `CODEOWNERS`; `CONTRIBUTING.md`, `SECURITY.md`, code of conduct, `NOTICE`, third-party notices.
-- CodeRabbit on request only (`@coderabbitai review`), automatic reviews disabled, advisory,
-  never blocking a merge; review text treated as untrusted input.
+- CodeRabbit, advisory, never blocking a merge: automatic reviews for contributors' pull
+  requests, the maintainer's on request (`@coderabbitai review`), pre-merge checks that only
+  warn; review text treated as untrusted input.
 
 ### Android stack (as of their December 2026 `main`)
 
@@ -101,7 +102,7 @@ targetSdk 37 (`openspec/changes/archive/2026-12-21-add-android-direct-mode/desig
 | 2 | `docs/ARCHITECTURE.md`, with the core technology decision; `docs/RUST.md`; `docs/ci.md` once CI has more than one job; `just core-test`, with `cargo deny`; Dependabot for Cargo |
 | 3 | `docs/UX.md`, `docs/RELEASE.md`, `CHANGELOG.md`, version tags, sideload APK releases, Dependabot for Gradle; `just android-check` |
 | 4 | `just esphome-check` |
-| 7 | `main` protected with CI gate required (not available on a free private repository), `scripts/go-public.sh`, Discussions and their templates, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct, CodeRabbit on request, automatic tool updates for `mise.toml` (Renovate reads it, Dependabot does not) |
+| 7 | `main` protected with CI gate required (not available on a free private repository), `scripts/go-public.sh`, Discussions and their templates, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct, CodeRabbit, automatic tool updates for `mise.toml` (Renovate reads it, Dependabot does not) |
 
 Until stage 7, the CI gate is required by convention only: no pull request is merged while it is
 red.
