@@ -1,6 +1,6 @@
 // A notification's content drawn with the theme, as a Live Update lays it out: what the screenshot
 // tests record in both themes and both languages. Android draws the notification itself; this
-// preview only shows its words, its progress and its action.
+// preview only shows its small icon, the logo's flame, with its words, its progress and its action.
 package org.rotisseur.ui.notification
 
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import org.rotisseur.ui.R
 import org.rotisseur.ui.components.Card
@@ -19,8 +21,6 @@ import org.rotisseur.ui.components.Icon
 import org.rotisseur.ui.components.Text
 import org.rotisseur.ui.components.TextButton
 import org.rotisseur.ui.components.ValueTone
-import org.rotisseur.ui.icons.RotisseurIcons
-import org.rotisseur.ui.icons.Thermometer
 import org.rotisseur.ui.theme.RotisseurTheme
 
 /**
@@ -41,7 +41,7 @@ internal fun NotificationPreview(
     Card(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(RotisseurIcons.Thermometer, contentDescription = null, tint = colors.accent)
+                Icon(ImageVector.vectorResource(R.drawable.ic_notification), contentDescription = null, tint = colors.accent)
                 Text(
                     probeName?.let { stringResource(R.string.notification_joined, APP_NAME, it) } ?: APP_NAME,
                     typography.caption,

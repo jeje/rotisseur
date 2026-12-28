@@ -24,7 +24,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import org.rotisseur.R
 import org.rotisseur.monitoring.AlertChange
 import org.rotisseur.monitoring.CookNotification
 import org.rotisseur.monitoring.CookStage
@@ -39,6 +38,7 @@ import org.rotisseur.system.KeptProbe
 import org.rotisseur.system.MonitoredProbesFile
 import org.rotisseur.system.NothingToMonitor
 import org.rotisseur.system.NothingToMonitorFile
+import org.rotisseur.ui.R as UiR
 import uniffi.rotisseur_uniffi.BindingException
 
 /** Builds the link of a probe, for the service, with what a previous run kept of its cook. */
@@ -283,7 +283,7 @@ class MonitorService : Service() {
         if (foregroundOwed) {
             foregroundOwed = false
             try {
-                val placeholder = Notification.Builder(this, CookNotifications.CHANNEL_ONGOING).setSmallIcon(R.drawable.ic_notification).build()
+                val placeholder = Notification.Builder(this, CookNotifications.CHANNEL_ONGOING).setSmallIcon(UiR.drawable.ic_notification).build()
                 ServiceCompat.startForeground(this, IDLE_NOTIFICATION, placeholder, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             } catch (refused: RuntimeException) {
                 Log.w(TAG, "Android refused the foreground to a service about to stop", refused)

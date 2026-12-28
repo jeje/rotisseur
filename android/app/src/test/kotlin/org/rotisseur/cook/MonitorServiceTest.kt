@@ -666,7 +666,7 @@ class MonitorServiceTest {
     @Test
     fun `a restarted service withdraws the ongoing notifications a killed one left`() {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val left = Notification.Builder(context, CookNotifications.CHANNEL_ONGOING).setSmallIcon(R.drawable.ic_notification).build()
+        val left = Notification.Builder(context, CookNotifications.CHANNEL_ONGOING).setSmallIcon(org.rotisseur.ui.R.drawable.ic_notification).build()
         manager.notify(FIRST_ONGOING + 1, left)
 
         start(first)
@@ -1148,7 +1148,7 @@ class MonitorServiceTest {
             shown.mapNotNull { NotificationCompat.WearableExtender(it).dismissalId }.toSet(),
             "the alerts and the summary, beside the ongoing notification",
         )
-        shown.forEach { assertEquals(R.drawable.ic_notification, it.smallIcon.resId, it.channelId) }
+        shown.forEach { assertEquals(org.rotisseur.ui.R.drawable.ic_notification, it.smallIcon.resId, it.channelId) }
     }
 
     @Test

@@ -152,7 +152,9 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   screen is ready, never holding it for the probe. The README opens with it, drawn from the
   launcher icon in `docs/logo.svg`. Its moments inside the app come in their own pull request.
   Checked on a phone: the launcher icon and the splash screen; the themed icon and the small icon
-  in the status bar wait ([Pending checks](#pending-checks)).
+  in the status bar wait ([Pending checks](#pending-checks)). The notifications' preview, which the
+  screenshot tests draw, carries the same flame in its header, in the accent, instead of a
+  thermometer (`align-notification-preview-logo`).
 - ✅ Light and dark themes following the system setting, one accent colour, a geometric typeface
   and tabular figures for readouts. The ambient value is labelled "ambient (probe)", never
   "oven". Details in `docs/UX.md`.

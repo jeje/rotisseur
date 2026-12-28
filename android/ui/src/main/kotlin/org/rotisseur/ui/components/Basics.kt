@@ -67,8 +67,8 @@ fun Label(text: String, modifier: Modifier = Modifier, color: Color = RotisseurT
 }
 
 /**
- * A Lucide icon of [org.rotisseur.ui.icons.RotisseurIcons], tinted. [contentDescription] is null
- * when the text next to the icon already says what it means.
+ * An icon, tinted: a Lucide one of [org.rotisseur.ui.icons.RotisseurIcons], or the logo's flame.
+ * [contentDescription] is null when the text next to the icon already says what it means.
  */
 @Composable
 fun Icon(
