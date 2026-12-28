@@ -33,6 +33,19 @@ transparent for 24 dp, which Android tints in the status bar and in the notifica
 - **WHEN** the ongoing notification, the alerts and their summary are handed to Android
 - **THEN** each of them carries the logo's flame as its small icon
 
+### Requirement: Notification preview with the logo
+
+The preview that the screenshot tests draw of each notification SHALL carry the logo's flame in
+its header, in the theme's accent, drawn from the same flame as the notifications' small icon, so
+that its reference images show the logo the notifications carry.
+
+#### Scenario: Preview of a cook's notification
+
+- **GIVEN** a cook's notification, E3 to E9 or the cool-down, in the light or the dark theme, in
+  English or in French
+- **WHEN** its preview is rendered in screenshot tests
+- **THEN** its header shows the logo's flame in the theme's accent, and no thermometer
+
 ### Requirement: Logo lit once at launch
 
 When the app opens on a cold or a warm start, its splash screen SHALL show the logo on plain teal,

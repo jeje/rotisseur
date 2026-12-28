@@ -115,7 +115,7 @@ internal class CookNotifications(private val context: Context) {
      */
     fun ongoing(probe: MonitoredProbe, state: MonitorState?, several: Boolean): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(UiR.drawable.ic_notification)
             .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -160,7 +160,7 @@ internal class CookNotifications(private val context: Context) {
      */
     fun ended(probe: MonitoredProbe, ended: CookNotification.Ended, monitored: Boolean): Notification =
         NotificationCompat.Builder(context, CHANNEL_ENDED)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(UiR.drawable.ic_notification)
             .setSubText(probe.label)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
@@ -172,7 +172,7 @@ internal class CookNotifications(private val context: Context) {
             .build()
 
     private fun alert(probe: MonitoredProbe, notice: ProbeNotice, text: NotificationText) = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-        .setSmallIcon(R.drawable.ic_notification)
+        .setSmallIcon(UiR.drawable.ic_notification)
         .extend(bridged(probe, notice))
         .setSubText(probe.label)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
