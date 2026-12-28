@@ -102,6 +102,18 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
         copy(stage = CookScreenStage.Ended(minutesToTarget = 27, peakCoreCelsius = 67), coreCelsius = 61)
     }
 
+    /** C7 while the probe is unheard: the cooling chip dimmed, like the readout. */
+    @Test
+    fun endedUnheard() = cook("following-c7-unheard") {
+        copy(
+            stage = CookScreenStage.Ended(minutesToTarget = 27, peakCoreCelsius = 67),
+            coreCelsius = 61,
+            link = CookScreenLink.Lost(lastReadingAt = "19:31"),
+            phoneSignal = null,
+            probeSignal = null,
+        )
+    }
+
     /** C1 with the probe out of its charger, away from any heat: its ambient reads as its core. */
     @Test
     fun ambientEqualToCore() = cook("following-c1-ambient-equal") {

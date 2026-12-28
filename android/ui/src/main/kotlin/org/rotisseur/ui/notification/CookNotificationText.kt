@@ -46,12 +46,16 @@ data class OngoingNotification(
     val elapsedMinutes: Int?,
 )
 
-/** E8: the summary of a cook that ended; a value the core does not know is null. */
+/**
+ * E8: the summary of a cook that ended; a value the core does not know is null. [coreCelsius] is the
+ * core during the cool-down, while the probe is heard, which only the ongoing notification shows.
+ */
 data class EndedNotification(
     val targetCelsius: Int?,
     val targetReached: Boolean,
     val minutesToTarget: Int?,
     val peakCoreCelsius: Int?,
+    val coreCelsius: Int? = null,
 )
 
 /**
@@ -87,16 +91,9 @@ fun Resources.targetReachedText(targetCelsius: Int?): NotificationText = Notific
 fun Resources.probeLostText(): NotificationText =
     NotificationText(getString(R.string.probe_lost_title), getString(R.string.alert_probe_lost_text))
 
-/** E8: "Cook ended", "65 °C reached in 27 min · peak core 70 °C" and its variants. */
+/** E8: "Cook ended", "65 °C reached in 27 min · peak core 70 °C" and its variants, without a core. */
 fun Resources.endedText(notification: EndedNotification): NotificationText {
-    val target = notification.targetCelsius?.let(::temperature)
-    val outcome = when {
-        target == null -> null
-        !notification.targetReached -> getString(R.string.ended_stopped_before, target)
-        notification.minutesToTarget != null ->
-            getString(R.string.ended_reached_in, target, duration(notification.minutesToTarget))
-        else -> getString(R.string.ended_reached, target)
-    }
+    val outcome = outcome(notification)
     val peak = notification.peakCoreCelsius?.let { getString(R.string.ended_peak_core, temperature(it)) }
     val text = when {
         outcome != null && peak != null -> getString(R.string.notification_joined, outcome, peak)
@@ -106,9 +103,38 @@ fun Resources.endedText(notification: EndedNotification): NotificationText {
     return NotificationText(getString(R.string.chip_cook_ended), text)
 }
 
-/** The name of the ongoing notifications' channel, and of the alerts' channel. */
-fun Resources.channelNames(): Pair<String, String> =
-    getString(R.string.channel_cook_in_progress) to getString(R.string.channel_cook_alerts)
+/**
+ * The ongoing notification during the cool-down, titled "Cooling" like the cook screen's chip (C7):
+ * "76 °C, peak 96 °C", the outcome in its details; E8's text while the probe is unheard.
+ */
+fun Resources.coolingText(notification: EndedNotification): NotificationText {
+    val title = getString(R.string.chip_cooling)
+    val core = notification.coreCelsius ?: return endedText(notification).copy(title = title)
+    val text = notification.peakCoreCelsius?.let { getString(R.string.ended_cooling, temperature(core), temperature(it)) }
+        ?: temperature(core)
+    return NotificationText(title, text, listOfNotNull(outcome(notification)))
+}
+
+/** "65 °C reached in 27 min", "65 °C reached" or "Stopped before 65 °C"; null without a target. */
+private fun Resources.outcome(notification: EndedNotification): String? {
+    val target = notification.targetCelsius?.let(::temperature) ?: return null
+    return when {
+        !notification.targetReached -> getString(R.string.ended_stopped_before, target)
+        notification.minutesToTarget != null ->
+            getString(R.string.ended_reached_in, target, duration(notification.minutesToTarget))
+        else -> getString(R.string.ended_reached, target)
+    }
+}
+
+/** The names of the notification channels, as Android's settings list them. */
+data class ChannelNames(val ongoing: String, val alerts: String, val ended: String)
+
+/** The names of the ongoing notifications' channel, the alerts' and E8's. */
+fun Resources.channelNames(): ChannelNames = ChannelNames(
+    getString(R.string.channel_cook_in_progress),
+    getString(R.string.channel_cook_alerts),
+    getString(R.string.channel_cook_ended),
+)
 
 private fun Resources.stageText(stage: NotificationStage): String = when (stage) {
     NotificationStage.NoCook -> getString(R.string.no_cook_title)

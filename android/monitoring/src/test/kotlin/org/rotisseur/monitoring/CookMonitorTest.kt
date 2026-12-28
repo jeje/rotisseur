@@ -217,24 +217,59 @@ class CookMonitorTest {
     }
 
     @Test
-    fun `cook summary left on screen - monitoring ends after half an hour`() {
+    fun `cool-down followed - monitoring goes on 1 h 59 min after the cook ended`() {
         CookMonitor(SENSOR).use { monitoring ->
-            val lines = recording(COOK)
-            val player = Player(monitoring, lines.first().atMillis)
-            val ended = lines.indexOfFirst {
-                player.play(it)
-                player.raised.any { event -> event is CookEvent.CookEnded }
-            }
-            assertIs<CookStage.Ended>(player.state().stage)
-            val endedAt = lines[ended].atMillis
-            // The probe stays out of its charger, heard: the lines up to its docking, then silence.
-            lines.drop(ended + 1).takeWhile { it.name != null && it.atMillis < endedAt + 60_000 }.forEach(player::play)
-            player.advance(endedAt + CookMonitor.SUMMARY_MILLIS - 1_000)
+            val (player, endedAt) = endedOutOfCharger(monitoring)
+            player.advance(endedAt + CookMonitor.COOL_DOWN_MILLIS - 60_000)
             assertNull(monitoring.ended)
-            player.advance(endedAt + CookMonitor.SUMMARY_MILLIS + 1_000)
-            assertEquals(Ending.SUMMARY_TIMED_OUT, monitoring.ended)
-            assertEquals(Ending.SUMMARY_TIMED_OUT, player.state().ended)
+            assertIs<CookStage.Ended>(player.state().stage)
         }
+    }
+
+    @Test
+    fun `summary left on screen - monitoring ends 2 hours after the cook ended`() {
+        CookMonitor(SENSOR).use { monitoring ->
+            val (player, endedAt) = endedOutOfCharger(monitoring)
+            player.advance(endedAt + CookMonitor.COOL_DOWN_MILLIS - 1_000)
+            assertNull(monitoring.ended)
+            // The timer's first second once the 2 hours have passed.
+            player.advance(endedAt + CookMonitor.COOL_DOWN_MILLIS + 1_000)
+            assertEquals(Ending.COOL_DOWN_OVER, monitoring.ended)
+            assertEquals(Ending.COOL_DOWN_OVER, player.state().ended)
+        }
+    }
+
+    @Test
+    fun `probe unheard during the cool-down - no probe-lost alert, the summary still shown`() {
+        CookMonitor(SENSOR).use { monitoring ->
+            val (player, _) = endedOutOfCharger(monitoring)
+            monitoring.takeAlerts()
+            val lossAt = player.now
+            assertEquals(NextStep.Reconnect, monitoring.disconnected(lossAt))
+            player.advance(lossAt + 120_000)
+            assertFalse(CookEvent.ProbeLost in player.raised)
+            assertEquals(emptyList(), monitoring.takeAlerts())
+            assertIs<CookStage.Ended>(player.state().stage)
+            assertIs<LinkView.Unheard>(player.state().link)
+            assertNull(monitoring.ended)
+        }
+    }
+
+    /**
+     * Plays [COOK] up to its cook's end, then the probe stays out of its charger, heard: the lines
+     * of its first minute after, then silence. Returns the player and when the cook ended.
+     */
+    private fun endedOutOfCharger(monitoring: CookMonitor): Pair<Player, Long> {
+        val lines = recording(COOK)
+        val player = Player(monitoring, lines.first().atMillis)
+        val ended = lines.indexOfFirst {
+            player.play(it)
+            player.raised.any { event -> event is CookEvent.CookEnded }
+        }
+        assertIs<CookStage.Ended>(player.state().stage)
+        val endedAt = lines[ended].atMillis
+        lines.drop(ended + 1).takeWhile { it.name != null && it.atMillis < endedAt + 60_000 }.forEach(player::play)
+        return player to endedAt
     }
 
     @Test

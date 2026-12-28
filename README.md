@@ -55,7 +55,8 @@ pass.
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
 | 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as seven entities, imported as a package from a release tag, on an ESP32, ESP32-S3, C3 or C6 | ✅ built and tested, the package compiled for each chip · 🚧 on a board from a release tag, and a real cook |
 | 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later: the core on its way to the target, and when the cook will be ready | ✅ ongoing notification checked on a phone · Live Update: promoted on a phone, its text, bar and target checked on a phone without a cook · during a real cook: the notification's text checked, its promotion and bar not yet |
-| ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone, during a real cook: target reached, also on the watch, and cook ended · probe lost: not yet |
+| ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone, during a real cook: target reached, also on the watch, and cook ended · probe lost, and cook ended on the watch: not yet |
+| 📉 **The cool-down followed**: once the cook ends, the core goes on falling on screen and in the notification, silently, for 2 hours or until the probe is back in its charger | ✅ tested off the phone, the app started on a phone · during a real cook: not yet |
 | 🩺 **Problems shown, not hidden**: frames that keep arriving cut short or damaged show as "Incomplete data" with a short code to report, on screen and in Home Assistant | ✅ tested on recorded frames · on a phone and a gateway: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |

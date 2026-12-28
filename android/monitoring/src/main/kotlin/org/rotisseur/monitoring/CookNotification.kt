@@ -25,13 +25,18 @@ sealed interface CookNotification {
         val elapsedMinutes: Int?,
     ) : CookNotification
 
-    /** E8: the cook's summary, which replaces the ongoing notification. */
+    /**
+     * E8: the cook's summary; and, as the ongoing notification titled "Cooling", the core cooling
+     * while the probe is heard.
+     */
     data class Ended(
         val targetCelsius: Int?,
         val targetReached: Boolean,
         /** The time to target to the nearest minute (1594 s give 27 min), when the summary has one. */
         val minutesToTarget: Int?,
         val peakCoreCelsius: Int?,
+        /** The core during the cool-down, while the probe is heard; null otherwise, and once monitoring ended. */
+        val coreCelsius: Int? = null,
     ) : CookNotification
 }
 
@@ -87,6 +92,8 @@ fun MonitorState.notification(): CookNotification {
             targetReached = summary.targetReached,
             minutesToTarget = summary.timeToTargetSeconds?.toLong()?.let(::nearestMinute),
             peakCoreCelsius = summary.peakCoreCelsius?.roundToInt(),
+            // Not the last core heard: an old one would read as the core now.
+            coreCelsius = values.coreCelsius?.roundToInt()?.takeIf { link == LinkView.Heard },
         )
     }
     val line = line(stage, link)

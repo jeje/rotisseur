@@ -1,7 +1,7 @@
 // The notifications of a monitored cook on Android (`cook-notification`, `cook-alerts`, docs/UX.md
 // E1 to E9): what `:monitoring` decided, in the words of `:ui`, handed to Android. The ongoing
 // notification is a Live Update when Android may promote it, from Android 16 on, a classic one
-// otherwise; the alerts ring on their own channel.
+// otherwise; the alerts ring on their own channel, and the summary vibrates once on another.
 package org.rotisseur.cook
 
 import android.app.Notification
@@ -30,6 +30,7 @@ import org.rotisseur.ui.notification.NotificationStage
 import org.rotisseur.ui.notification.NotificationText
 import org.rotisseur.ui.notification.OngoingNotification
 import org.rotisseur.ui.notification.channelNames
+import org.rotisseur.ui.notification.coolingText
 import org.rotisseur.ui.notification.endedText
 import org.rotisseur.ui.notification.ongoingText
 import org.rotisseur.ui.notification.probeLostText
@@ -38,7 +39,7 @@ import org.rotisseur.ui.theme.LightColors
 import org.rotisseur.ui.R as UiR
 
 /**
- * A probe's alerts, and its summary once monitoring ended, each tagged with the probe's address:
+ * A probe's alerts, and its summary once its cook ended, each tagged with the probe's address:
  * the same notification from one service to the next, so a restart replaces or withdraws what an
  * earlier service posted. Its ongoing notification has an id of the service's instead, since the
  * foreground one cannot be tagged.
@@ -54,12 +55,22 @@ internal class CookNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val timeOfDay = timeOfDay(context)
 
-    /** "Cook in progress", silent, and "Cook alerts", which rings and vibrates; the first version's channel goes. */
+    /**
+     * "Cook in progress", silent; "Cook alerts", which rings and vibrates; and "Cook ended", which
+     * vibrates once without a sound. The first version's channel goes.
+     */
     fun createChannels() {
-        val (ongoing, alerts) = context.resources.channelNames()
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ONGOING, ongoing, NotificationManager.IMPORTANCE_LOW))
+        val names = context.resources.channelNames()
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_ONGOING, names.ongoing, NotificationManager.IMPORTANCE_LOW))
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ALERTS, alerts, NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) },
+            NotificationChannel(CHANNEL_ALERTS, names.alerts, NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) },
+        )
+        // Default importance: in the shade and on a watch, without a heads-up; a vibration and no sound.
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ENDED, names.ended, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                enableVibration(true)
+                setSound(null, null)
+            },
         )
         manager.deleteNotificationChannel(LEGACY_CHANNEL)
     }
@@ -92,11 +103,15 @@ internal class CookNotifications(private val context: Context) {
 
     fun cancel(address: String, notice: ProbeNotice) = manager.cancel(address, notice.id)
 
+    /** Whether [notice] of the probe at [address] is still shown: not swiped away, nor withdrawn. */
+    fun isShown(address: String, notice: ProbeNotice): Boolean =
+        manager.activeNotifications.any { it.tag == address && it.id == notice.id }
+
     /**
-     * E1 to E5, and E8 while monitoring goes on after the cook ended: the notification of [probe] in
-     * [state], or its label alone before the first state. A cook in progress names its probe only
-     * when [several] cooks are followed (E9), E8 always; no time in its header: its text says when
-     * the cook ends.
+     * E1 to E5, and the cool-down after the cook ended, titled "Cooling", its core live: the
+     * notification of [probe] in [state], or its label alone before the first state. A cook in
+     * progress names its probe only when [several] cooks are followed (E9), the cool-down always;
+     * no time in its header: its text says when the cook ends.
      */
     fun ongoing(probe: MonitoredProbe, state: MonitorState?, several: Boolean): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING)
@@ -115,7 +130,7 @@ internal class CookNotifications(private val context: Context) {
         if (several || shown is CookNotification.Ended) builder.setSubText(probe.label)
         when (shown) {
             null -> builder.setContentTitle(probe.label)
-            is CookNotification.Ended -> builder.content(context.resources.endedText(shown.toUi()))
+            is CookNotification.Ended -> builder.content(context.resources.coolingText(shown.toUi()))
             is CookNotification.Ongoing -> builder.ongoing(shown)
         }
         return builder.build()
@@ -138,18 +153,21 @@ internal class CookNotifications(private val context: Context) {
         .build()
 
     /**
-     * E8 once monitoring ended: the cook's summary, swiped away, a touch opening the app on its
-     * list, since the probe has no cook screen any more.
+     * E8: the cook's summary, posted apart from the ongoing notification once the cook ended, so a
+     * watch shows it too, since it may be swiped away. It vibrates once; updated when monitoring
+     * ends, it stays quiet. A touch opens the cook screen while the probe is [monitored], the app on
+     * its list after.
      */
-    fun ended(probe: MonitoredProbe, ended: CookNotification.Ended): Notification =
-        NotificationCompat.Builder(context, CHANNEL_ONGOING)
+    fun ended(probe: MonitoredProbe, ended: CookNotification.Ended, monitored: Boolean): Notification =
+        NotificationCompat.Builder(context, CHANNEL_ENDED)
             .setSmallIcon(R.drawable.ic_notification)
             .setSubText(probe.label)
-            .setSilent(true)
+            .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .extend(bridged(probe, ProbeNotice.ENDED))
-            .setContentIntent(launcher())
+            .setContentIntent(if (monitored) cookScreen(probe) else launcher())
             .content(context.resources.endedText(ended.toUi()))
             .build()
 
@@ -230,7 +248,8 @@ internal class CookNotifications(private val context: Context) {
         NotificationLine.ChargerBusy -> NotificationStage.ChargerBusy
     }
 
-    private fun CookNotification.Ended.toUi() = EndedNotification(targetCelsius, targetReached, minutesToTarget, peakCoreCelsius)
+    private fun CookNotification.Ended.toUi() =
+        EndedNotification(targetCelsius, targetReached, minutesToTarget, peakCoreCelsius, coreCelsius)
 
     /**
      * A command to the service for [probe]. The probe's address is also the intent's data, which
@@ -260,7 +279,7 @@ internal class CookNotifications(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** The cook screen of [probe]: a touch on its ongoing notification, E6 or E7. */
+    /** The cook screen of [probe]: a touch on its ongoing notification, E6, E7, or E8 during the cool-down. */
     private fun cookScreen(probe: MonitoredProbe): PendingIntent = PendingIntent.getActivity(
         context,
         0,
@@ -275,6 +294,7 @@ internal class CookNotifications(private val context: Context) {
     companion object {
         const val CHANNEL_ONGOING = "cook_in_progress"
         const val CHANNEL_ALERTS = "cook_alerts"
+        const val CHANNEL_ENDED = "cook_ended"
 
         /**
          * Whether Android may promote the app's notifications to Live Updates: never before Android

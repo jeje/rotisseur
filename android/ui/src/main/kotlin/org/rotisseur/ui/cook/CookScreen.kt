@@ -457,15 +457,16 @@ internal fun chipText(stage: CookScreenStage): String = stringResource(
         CookScreenStage.NotStarted -> R.string.chip_target_set
         is CookScreenStage.Estimating, is CookScreenStage.About, is CookScreenStage.Countdown -> R.string.chip_cooking
         is CookScreenStage.TargetReached -> R.string.chip_target_reached
-        is CookScreenStage.Ended -> R.string.chip_cook_ended
+        // The cook ended, its cool-down followed (C7).
+        is CookScreenStage.Ended -> R.string.chip_cooling
     },
 )
 
 private fun chipTone(stage: CookScreenStage, heard: Boolean): ValueTone = when {
     !heard -> ValueTone.Dimmed
     stage is CookScreenStage.TargetReached -> ValueTone.Reached
-    stage is CookScreenStage.Estimating || stage is CookScreenStage.About || stage is CookScreenStage.Countdown ->
-        ValueTone.Normal
+    stage is CookScreenStage.Estimating || stage is CookScreenStage.About || stage is CookScreenStage.Countdown ||
+        stage is CookScreenStage.Ended -> ValueTone.Normal
     else -> ValueTone.Dimmed
 }
 

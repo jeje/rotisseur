@@ -72,7 +72,7 @@ flowchart TD
     out([Probe out of its charger]) -->|Follow automatically| N[Ongoing notification]
     N -->|tap, or an alert's| C
     C -->|back, Stop following, Done, docked| B
-    C -->|docked, or 30 min, after the cook ended| E8[E8 left as a summary]
+    C -->|docked, or 2 h after the cook ended| E8[E8 left as a summary]
     E8 -->|tap| B
 ```
 
@@ -211,7 +211,7 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
 - **Follow automatically** starts following a saved probe when it is taken out of its charger,
   even with the app closed and the phone locked: Android tells Rotisseur when the charger starts
   advertising. Turned off, a probe is followed only from the list. A probe whose following the
-  person ended away from its charger, with "Stop following", "Done" or the summary's 30 minutes,
+  person ended away from its charger, with "Stop following", "Done" or the cool-down's 2 hours,
   is not followed again on its own until it went back in its charger: Android sees the charger,
   silent while it holds its probe with its lid closed, gone 5 minutes or more, then back.
   Opening the probe from the list follows it at once.
@@ -318,12 +318,12 @@ the link's state.
 | C4 | Cooking, estimates settling (approximate) | Cooking | "about 15 min" / "Settling as the probe learns the cook", rounded to 5 and never below 5, no end time |
 | C5 | Cooking, estimates settled (precise) | Cooking | "12:34" / "Ready around 19:42", smoothed countdown |
 | C6 | Target reached (done) | Target reached, green | "Take the dish out" / "Reached in 27 min.", and "Got it" |
-| C7 | Cook ended | Cook ended | Summary tiles: time to target, peak core; "Put the probe back in its charger." |
+| C7 | Cook ended, its cool-down followed | Cooling | The core read live; summary tiles: time to target, peak core; "Put the probe back in its charger." |
 
 | Text | English | French |
 | --- | --- | --- |
 | Labels | Core / Target / Ambient (probe) / Elapsed / Remaining | Cœur / Cible / Ambiante (sonde) / Écoulé / Restant |
-| Chips | No cook / Target set / Cooking / Target reached / Cook ended | Pas de cuisson / Cible réglée / Cuisson / Cible atteinte / Cuisson terminée |
+| Chips | No cook / Target set / Cooking / Target reached / Cooling | Pas de cuisson / Cible réglée / Cuisson / Cible atteinte / Refroidit |
 | C1 | No cook under way | Aucune cuisson en cours |
 | C1, Thermomix Sensor hint | Set a target on your Thermomix. Rotisseur follows the cook from there. | Réglez une cible sur votre Thermomix : Rotisseur suit la cuisson à partir de là. |
 | Ambient, Thermomix Sensor hint | The probe never reports it below the core. | La sonde ne la donne jamais sous le cœur. |
@@ -344,11 +344,14 @@ the link's state.
   following. "Reached in N min." gives the time to target the core holds for the cook under way
   (`CookEvents::time_to_target_seconds`), to the nearest minute: 1594 s reads 27 min. Without
   one, as for a cook followed from the target on, the line is left out.
-- **C7** shows the same summary as the notification that replaces the ongoing one (E8). The peak
-  core is the highest core reading from the start of cooking (`cook-events` › Cook summary): once
-  the probe is out of the food, the last reading tells little. A summary without a time to target
-  leaves that tile out. Following ends on "Done", once the probe is docked, or 30 minutes after
-  the summary shows, so that a probe left out of its charger does not hold the link for good.
+- **C7** follows the cool-down: the readout goes on showing the core while the dish cools, and the
+  chip reads "Cooling", in the normal tone while the probe is heard, dimmed while it is not. The
+  tiles show the same summary as E8, posted when the cook ended. The peak core is the highest core
+  reading from the start of cooking (`cook-events` › Cook summary). A summary without a time to
+  target leaves that tile out. Following ends on "Done", once the probe is docked, or 2 hours
+  after the cook ended, with no rule on the core, so that a probe left out of its charger does not
+  hold the link for good. The TM7 switches itself off a while after its cook; whether the probe
+  goes on reporting to the app after that is not known yet (`PROTOCOL.md` § 6, question 12).
   It also ends after 30 minutes with nothing to follow: no cook under way and no target set, or
   the probe unheard; a target set keeps it going. That ending is told on the list (D11): the
   probe's row says so until the probe is followed again or forgotten, and a message says it once,
@@ -413,6 +416,7 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 | --- | --- | --- | --- |
 | Ongoing | Cook in progress | Cuisson en cours | Silent, low importance, one ongoing notification per followed cook |
 | Alerts | Cook alerts | Alertes de cuisson | High importance, sound and vibration: target reached, probe lost |
+| Cook ended | Cook ended | Fin de cuisson | Default importance, a vibration without a sound nor a heads-up: the cook-ended summary, E8 |
 
 ### Ongoing notification
 
@@ -451,9 +455,12 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 - **One line on a Live Update.** Its text is the time left and nothing else: the ambient and the
   elapsed time stay on the cook screen, and the classic notification keeps them when expanded.
 - **On a paired watch**, Android bridges E6 to E8; "Got it" on the watch silences E6 on the
-  phone, and an alert dismissed on one side is dismissed on the other. While following goes on,
-  E8 takes the ongoing notification's place, which is not bridged: on the first real cook, E8 did
-  not reach the watch ([log](research/2026-12-27-brioche-cook.md#watch)).
+  phone, and an alert dismissed on one side is dismissed on the other. The ongoing notification,
+  which cannot be swiped away, is not bridged, nor its cool-down's live core. On the first real
+  cook, E8 took its place and did not reach the watch
+  ([log](research/2026-12-27-brioche-cook.md#watch)); E8 is now a notification of its own, which
+  can be swiped away and vibrates once, so that the watch can show it, to be seen on the next
+  real cook ([Pending checks](ROADMAP.md#pending-checks)).
 - **Not allowed in a Live Update:** colorized notifications, custom views, a group summary. The
   notification takes the accent, aubergine, as its colour, in both forms, and is never colorized;
   how much of it a skin gives the chip is Android's choice. Both read the light theme's `accent`
@@ -479,6 +486,7 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 | E6 Target reached | Target reached: 65 °C / Cible atteinte : 65 °C | Take the dish out. / Sortez le plat. | Got it / C'est noté |
 | E7 Probe lost | Probe lost / Sonde perdue | No signal from the probe. Bring the phone closer to the charger. / Aucun signal de la sonde. Rapprochez le téléphone du chargeur. | Open / Ouvrir |
 | E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 27 min · peak core 70 °C / 65 °C atteints en 27 min · cœur max 70 °C | Tap opens the cook screen, or the list once following ended |
+| Ongoing, during the cool-down | Cooling / Refroidit | 76 °C, peak 96 °C / 76 °C, max 96 °C; expanded, the outcome: 65 °C reached in 27 min | Tap opens the cook screen |
 | E8, reached with no time to target | Cook ended / Cuisson terminée | 65 °C reached · peak core 70 °C / 65 °C atteints · cœur max 70 °C | Tap opens the cook screen, or the list once following ended |
 | E8, stopped before the target | Cook ended / Cuisson terminée | Stopped before 65 °C · peak core 52 °C / Arrêtée avant 65 °C · cœur max 52 °C | Tap opens the cook screen, or the list once following ended |
 
@@ -493,10 +501,18 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
   its cook is over (`cook-events` › Probe found).
 - **A touch** on the ongoing notification, E6 or E7, or E7's "Open", opens the probe's cook
   screen; a probe no longer monitored leaves it for the list.
-- **E8** replaces the ongoing notification's content when the cook ends, while monitoring goes
-  on (C7). Once following ended, with the probe back in its charger or after the summary's 30
-  minutes, E8 stays on its own: it can be swiped away, and a touch opens the app on its list,
-  since the probe has no cook screen any more. Its example is the recorded cook: 65 °C reached in
+- **E8** is posted when the cook ends, as a notification of its own on the "Cook ended" channel:
+  it vibrates once, without a sound nor a heads-up, and can be swiped away; swiped away, it does
+  not come back. Updated when following ends, it stays quiet. A touch opens the cook screen during
+  the cool-down (C7), then the app on its list, since the probe has no cook screen any more.
+- **The cool-down.** From the cook's end until following ends, docked, on "Done" or 2 hours
+  after the cook ended, the ongoing notification is titled "Cooling", the word of the C7 chip,
+  while E8 keeps "Cook ended"; it shows the core next to the peak, silently, on its
+  low-importance channel, and is no Live Update; while the probe is unheard it shows the summary
+  rather than a stale core. It names its probe, as E8 does. When following ends, it goes
+  and E8 stays. No E7 rings during the cool-down: the core raises its probe-lost event only
+  during a cook.
+- **E8's example** is the recorded cook: 65 °C reached in
   26 min 34 s, shown to the nearest minute as 27 min, a core peaking at 69.8 °C. A cook taken back
   to cooking after its target gives the time to the last target it reached; a cook followed from
   the target on gives none.
