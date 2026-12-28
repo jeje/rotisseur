@@ -120,6 +120,7 @@ behaviour goes through an OpenSpec change, under [`openspec/`](openspec/).
 | Contribute, as a person or a coding agent | [`AGENTS.md`](AGENTS.md), [`docs/WORKFLOW.md`](docs/WORKFLOW.md) |
 | Check what a word means | [`CONTEXT.md`](CONTEXT.md) |
 | Read a problem code, such as F1 | [`docs/PROBLEM-CODES.md`](docs/PROBLEM-CODES.md) |
+| Read the app's logs over adb, raw frames included | [`docs/DIAGNOSTICS.md`](docs/DIAGNOSTICS.md) |
 
 `just setup` installs the tools, then `just check` runs every check that CI runs.
 

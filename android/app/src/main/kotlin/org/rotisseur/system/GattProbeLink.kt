@@ -34,6 +34,7 @@ import org.rotisseur.monitoring.CookMonitor
 import org.rotisseur.monitoring.Ending
 import org.rotisseur.monitoring.MonitorState
 import org.rotisseur.monitoring.NextStep
+import uniffi.rotisseur_uniffi.FrameLog
 import uniffi.rotisseur_uniffi.GattOperation
 import uniffi.rotisseur_uniffi.drivers
 
@@ -85,6 +86,9 @@ class GattProbeLink(
         // For adb: the screen shows a problem once three frames of one content are rejected.
         Log.w(TAG, rejected.description)
     }
+
+    /** The raw frame log, off until adb enables it (docs/DIAGNOSTICS.md). */
+    private val frameLog = FrameLogcat(FrameLog(probe.driverKey))
     private val script: List<GattOperation> =
         drivers().firstOrNull { it.key == probe.driverKey }?.connectionScript.orEmpty()
     private val adapter = checkNotNull(context.getSystemService(BluetoothManager::class.java).adapter) {
@@ -157,6 +161,7 @@ class GattProbeLink(
         }
         disconnect()
         monitoring.close()
+        frameLog.close()
     }
 
     /**
@@ -183,6 +188,8 @@ class GattProbeLink(
         val connection = synchronized(lock) { gatt.also { gatt = null } } ?: return
         connection.disconnect()
         connection.close()
+        // Once closed, Android calls back no more: the end of the connection is written here.
+        frameLog.disconnected(SystemClock.elapsedRealtime())
     }
 
     /** Does what `:monitoring` said: Android's own reconnection, or wait, or end. */
@@ -266,6 +273,7 @@ class GattProbeLink(
             scriptDone
         }
         val now = SystemClock.elapsedRealtime()
+        frameLog.disconnected(now)
         if (wasScriptDone) {
             act(monitoring.disconnected(now))
         } else {
@@ -295,7 +303,9 @@ class GattProbeLink(
     }
 
     private fun frame(characteristic: BluetoothGattCharacteristic, value: ByteArray) {
-        monitoring.frame(characteristic.uuid, value, SystemClock.elapsedRealtime())
+        val now = SystemClock.elapsedRealtime()
+        frameLog.frame(characteristic.uuid, value, now)
+        monitoring.frame(characteristic.uuid, value, now)
     }
 
     private val callback = object : BluetoothGattCallback() {
@@ -303,7 +313,9 @@ class GattProbeLink(
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 // A connection dropped meanwhile, its callback already on its way, opens nothing.
                 if (!current(gatt)) return
-                monitoring.connected(SystemClock.elapsedRealtime())
+                val now = SystemClock.elapsedRealtime()
+                frameLog.connected(now)
+                monitoring.connected(now)
                 if (!gatt.discoverServices()) gatt.disconnect()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
                 ended(gatt)
@@ -315,6 +327,7 @@ class GattProbeLink(
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS && current(gatt)) frameLog.mtu(mtu, SystemClock.elapsedRealtime())
             // Whatever the outcome: at the default MTU, the script still brings the temperatures.
             startScript(gatt)
         }

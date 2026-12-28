@@ -161,10 +161,11 @@ summary ring of the last minutes (T+106:19 → T+114:27 here), and the manufactu
 later window (T+116:08 → T+141:29): neither reaches back to the cook. The values above are
 therefore what the app decoded and showed, never the frames.
 
-For the next recorded cook, ways to keep the frames, none in place yet:
+For the next recorded cook, ways to keep the frames:
 
-- A debug build that logs each status frame in hex under its own logcat tag, read over adb and
-  kept outside the repository.
+- The app's raw frame log, since `add-frame-log`: every frame in hex under its own logcat tag,
+  enabled by adb on the release build, read over adb and kept outside the repository
+  ([`../DIAGNOSTICS.md`](../DIAGNOSTICS.md#raw-frame-log)).
 - The ESPHome gateway as the second central, with its frames logged at debug level.
 - The Mac bench (`tools/ble-lab/`) records every characteristic, but only instead of the phone:
   the charger takes two centrals, and the TM7 holds one.

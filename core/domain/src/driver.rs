@@ -124,6 +124,12 @@ pub trait Driver {
     /// The operations a client performs, in order, once connected.
     fn connection_script(&self) -> &'static [GattOperation];
 
+    /// Each characteristic the driver knows, with the name the protocol document gives it: at
+    /// least every characteristic of the connection script and every one with a frame content,
+    /// none given twice. A client names a frame's characteristic with it in a diagnostic or a
+    /// recording; a name holds no character that JSON escapes.
+    fn characteristic_names(&self) -> &'static [(&'static str, Uuid)];
+
     /// What the frames of `characteristic` carry, or `None` for a characteristic the driver does
     /// not decode: its frames neither count towards a frame problem nor clear one. Every
     /// characteristic the sessions decode has a content.

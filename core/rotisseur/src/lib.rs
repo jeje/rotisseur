@@ -1,9 +1,11 @@
 //! Rotisseur's shared core: the brand-free model, the driver contract, every driver, the cook
-//! progress rules, the link state, the cook events, the probe listing and a gateway's rules.
+//! progress rules, the link state, the cook events, the probe listing, a gateway's rules and the
+//! raw frame log.
 //! Clients use this crate; it is the only one that knows every driver.
 
 #![no_std]
 
+pub mod frame_log;
 pub mod gateway;
 pub mod listing;
 
@@ -67,6 +69,12 @@ impl Driver for AnyDriver {
     fn connection_script(&self) -> &'static [GattOperation] {
         match self {
             Self::ThermomixSensor(driver) => driver.connection_script(),
+        }
+    }
+
+    fn characteristic_names(&self) -> &'static [(&'static str, Uuid)] {
+        match self {
+            Self::ThermomixSensor(driver) => driver.characteristic_names(),
         }
     }
 

@@ -115,6 +115,10 @@ impl Driver for ThermomixSensor {
         &CONNECTION_SCRIPT
     }
 
+    fn characteristic_names(&self) -> &'static [(&'static str, Uuid)] {
+        &characteristic::NAMES
+    }
+
     fn frame_content(&self, characteristic: Uuid) -> Option<FrameContent> {
         match characteristic {
             characteristic::PROBE_TEMP => Some(FrameContent::Temperatures),

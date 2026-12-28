@@ -16,8 +16,8 @@ use rotisseur_core::model::{Snapshot, Timestamp};
 use rotisseur_core::thermomix_sensor::characteristic;
 use rotisseur_core::{DRIVERS, claimant};
 use rotisseur_testkit::{
-    Event, Scan, advertisement_fixtures, frames, probe_folders, recording, recordings_within_reach,
-    with_advertisement,
+    Event, Scan, advertisement_fixtures, frames, probe_folders, recording, recording_fixtures,
+    recordings_within_reach, with_advertisement,
 };
 
 /// The synthetic advertisements of devices that are no probe, as their folder and their file. No
@@ -231,6 +231,44 @@ fn connection_script_audit() {
     }
 }
 
+// Characteristic names
+
+#[test]
+fn characteristics_a_driver_uses() {
+    for driver in DRIVERS {
+        let key = driver.key();
+        let names = driver.characteristic_names();
+        let uuids: BTreeSet<Uuid> = names.iter().map(|(_, uuid)| *uuid).collect();
+        let distinct: BTreeSet<&str> = names.iter().map(|(name, _)| *name).collect();
+        assert_eq!(uuids.len(), names.len(), "{key}: a characteristic named twice");
+        assert_eq!(distinct.len(), names.len(), "{key}: a name given twice");
+        for name in distinct {
+            assert!(
+                !name.is_empty() && name.chars().all(|c| c != '"' && c != '\\' && !c.is_control()),
+                "{key}: {name:?} needs escaping in JSON"
+            );
+        }
+        for operation in driver.connection_script() {
+            let (GattOperation::Read(id) | GattOperation::Subscribe(id)) = operation;
+            assert!(uuids.contains(&id.characteristic), "{key}: {operation:?} unnamed");
+        }
+    }
+}
+
+#[test]
+fn names_of_the_recordings() {
+    let mut frames_named = 0;
+    for (probe, file) in recording_fixtures() {
+        for event in recording(&probe, &file) {
+            if let Event::Frame(frame) = event {
+                let _ = named_characteristic(&probe, &frame.characteristic);
+                frames_named += 1;
+            }
+        }
+    }
+    assert!(frames_named > 0, "no recorded frame");
+}
+
 // Session from the scan
 
 #[test]
@@ -272,15 +310,13 @@ fn corrupted_frame() {
 
 /// The characteristic that a recording of `probe` calls `name`, from the probe's driver.
 fn named_characteristic(probe: &str, name: &str) -> Uuid {
-    let uuid = match probe {
-        "thermomix-sensor" => characteristic::named(name),
-        _ => None,
-    };
-    uuid.unwrap_or_else(|| {
-        panic!(
-            "{probe}: no characteristic {name} known here; a new probe's recordings need its names"
-        )
-    })
+    DRIVERS
+        .iter()
+        .find(|driver| driver.key() == probe)
+        .and_then(|driver| {
+            driver.characteristic_names().iter().find(|(n, _)| *n == name).map(|(_, uuid)| *uuid)
+        })
+        .unwrap_or_else(|| panic!("{probe}: its driver names no characteristic {name}"))
 }
 
 /// When the probe's latest reading in `snapshot` was received, if it holds one.
