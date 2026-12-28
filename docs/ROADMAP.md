@@ -426,6 +426,23 @@ too.
   for the ESP32, ESP32-S3, ESP32-C3 and ESP32-C6 from a release tree made locally. Waits for: the
   maintainer's go-ahead for the update over the air; the probe out of its charger for the
   entities' values.
+- [ ] **Frames logged by the gateway during a cook**: [`add-gateway-frame-log`][gateway-frame-log],
+  its "Frame log" requirement. With `rotisseur_dump_frames: true` in the device's substitutions, the
+  gateway logs each frame it receives, at the logger's default level, DEBUG: the characteristic by
+  the first 8 digits of its UUID, the length, and the bytes in hex, such as
+  `Frame from eebdfbf7, 31 bytes: 00:00:80:02:…`. It receives the four characteristics the driver
+  subscribes to, `ProbeTemp`, `EstimatorCookSetup`, `EstimatorCookStatus` and `M+Battery`, which
+  carry the protocol follow-ups this log is for: states `03`-`05` and the resting phase, bytes 10-13
+  of the time left against the TM7's screen, and bytes 26-27, the batteries, over a long cook
+  ([`PROTOCOL.md`](PROTOCOL.md) § 4.2, § 4.7, § 6 questions 1 and 5). Waits for: the next real cook
+  monitored by the ESP32, Step 4a's, with the package from `esphome-2` or later and the maintainer's
+  go-ahead for the update over the air. On the day: `esphome logs` with the device's configuration
+  reads the log over the native API, the serial port being off, from before the probe leaves its
+  charger until the cook ends, into a file kept outside the repository; the time left on the TM7's
+  screen is noted a few times as T+m:ss, and for a meat cook its profile and resting time.
+  Afterwards, the frames become a fixture once the maintainer has reviewed it: clock times turned
+  into seconds from the first frame, the bytes in lowercase without colons, each characteristic by
+  its name, as in `probes/thermomix-sensor/fixtures/`.
 
 [release]: ../openspec/changes/archive/2026-12-23-add-android-release/tasks.md
 [following]: ../openspec/changes/archive/2026-12-22-add-android-background-following/tasks.md
@@ -433,6 +450,7 @@ too.
 [live-update]: ../openspec/changes/archive/2026-12-23-enrich-android-live-update/tasks.md
 [live-update-text]: ../openspec/changes/archive/2026-12-23-refine-android-live-update-text/tasks.md
 [color-bar]: ../openspec/changes/archive/2026-12-24-color-android-live-update-bar/tasks.md
+[gateway-frame-log]: ../openspec/changes/archive/2026-12-28-add-gateway-frame-log/tasks.md
 [app-logo]: ../openspec/changes/archive/2026-12-27-add-android-app-logo/tasks.md
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md

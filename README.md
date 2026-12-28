@@ -121,6 +121,7 @@ behaviour goes through an OpenSpec change, under [`openspec/`](openspec/).
 | Check what a word means | [`CONTEXT.md`](CONTEXT.md) |
 | Read a problem code, such as F1 | [`docs/PROBLEM-CODES.md`](docs/PROBLEM-CODES.md) |
 | Read the app's logs over adb, raw frames included | [`docs/DIAGNOSTICS.md`](docs/DIAGNOSTICS.md) |
+| Log the raw frames a gateway receives | [`esphome/README.md`](esphome/README.md#frame-log) |
 
 `just setup` installs the tools, then `just check` runs every check that CI runs.
 

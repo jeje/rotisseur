@@ -37,6 +37,9 @@ class ThermomixSensor : public esp32_ble_client::BLEClientBase {
     this->has_configured_address_ = true;
     this->configured_address_ = address;
   }
+  /// Logs each frame the probe sends, at the debug level, as the configuration's `dump_frames`
+  /// asks.
+  void set_dump_frames(bool dump_frames) { this->dump_frames_ = dump_frames; }
 
   void set_core_temperature_sensor(sensor::Sensor *entity) { this->core_temperature_ = entity; }
   void set_ambient_temperature_sensor(sensor::Sensor *entity) { this->ambient_temperature_ = entity; }
@@ -49,6 +52,9 @@ class ThermomixSensor : public esp32_ble_client::BLEClientBase {
  protected:
   /// The most characteristics a driver reads or subscribes to over one connection.
   static constexpr size_t MAX_STEPS = 8;
+  /// The most bytes of a frame the debug log shows: about twice the longest frame the driver
+  /// expects, 31 bytes, so that a longer frame still shows whole.
+  static constexpr size_t MAX_LOGGED_FRAME = 64;
 
   struct Subscription {
     uint16_t handle;
@@ -67,6 +73,7 @@ class ThermomixSensor : public esp32_ble_client::BLEClientBase {
   bool gateway_ready_{false};
   bool has_configured_address_{false};
   uint64_t configured_address_{0};
+  bool dump_frames_{false};
   /// True from the core's connect action until the connection is back to idle.
   bool link_active_{false};
   /// True while a step waits for its read or its subscription to complete.

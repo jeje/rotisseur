@@ -1,0 +1,9 @@
+# The package, with the frame log on.
+# Expect: valid
+# Shows: ^ +dump_frames: true$
+
+substitutions:
+  rotisseur_dump_frames: true
+
+packages:
+  rotisseur: !include rotisseur.yaml

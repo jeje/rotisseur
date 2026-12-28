@@ -1,18 +1,24 @@
 # Rotisseur's gateway as an ESPHome package: what an existing device imports to follow one probe.
 #
-# Import it from a release tag (`esphome-<number>`), which also carries the component and the core
-# built for each supported chip; esphome/README.md shows the import, with the token a private
-# repository needs. The device keeps its own blocks: its board, its `wifi:`, `api:` and `ota:`,
-# and its Bluetooth proxy, whose slots it adds to `max_connections` below.
+# Import it from a release tag of this public repository, `esphome-<number>`: the tag carries the
+# package, the component and the core built for each supported chip, so the device needs no fork,
+# no clone, no token and no Rust toolchain; esphome/README.md shows the import. The device keeps its
+# own blocks: its board, its `wifi:`, `api:`, `ota:` and `logger:`, and its Bluetooth proxy, whose
+# slots it adds to `max_connections` below.
 #
 # Settings, as substitutions the device sets in its own `substitutions:`:
 #   rotisseur_mac_address       the probe's address, from the device's `secrets.yaml`; empty, the
 #                               probe follows the first device a driver claims
-#   rotisseur_component_source  where the component comes from: the package's own release tag,
-#                               or a source with credentials while the repository is private
+#   rotisseur_dump_frames       true logs each frame the probe sends, in hex, at the logger's
+#                               default level, DEBUG; off by default (esphome/README.md)
+#   rotisseur_component_source  where the component comes from; the default, the package's own
+#                               tag, needs no change: only a private copy of this repository
+#                               sets it, and changing the code goes through a clone
+#                               (esphome/README.md)
 
 substitutions:
   rotisseur_mac_address: ""
+  rotisseur_dump_frames: false
   rotisseur_component_source: github://jeje/rotisseur
 
 esphome:
@@ -33,6 +39,7 @@ rotisseur:
   thermomix_sensor:
     - id: thermomix_sensor
       mac_address: ${rotisseur_mac_address}
+      dump_frames: ${rotisseur_dump_frames}
       core_temperature:
         name: Core temperature
       ambient_temperature:

@@ -1,6 +1,8 @@
-# The package, without an address: the probe follows the first device a driver claims.
+# The package, without an address: the probe follows the first device a driver claims. The frame
+# log stays off.
 # Expect: valid
 # Lacks: ^ +mac_address:
+# Shows: ^ +dump_frames: false$
 
 packages:
   rotisseur: !include rotisseur.yaml
