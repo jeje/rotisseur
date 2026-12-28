@@ -65,7 +65,7 @@ ESPHome loads `esphome/components/` from a git repository natively
 
 Practices and their origin: [`decisions/0001-repository-practices.md`](decisions/0001-repository-practices.md).
 
-- Git repository, private for now, Apache-2.0 license file ready for publication.
+- Git repository with its Apache-2.0 license file, private until it went public on 2026-12-24.
 - `AGENTS.md` as the canonical instruction file, `CLAUDE.md` as a pointer only. Hard rules: no
   probe writes outside documented drivers, no personal data, captures never committed.
 - `justfile` for every task: `just check` now, `just core-test` and `just android-check` with
@@ -404,14 +404,14 @@ too.
   - [ ] Not seen on 2026-12-27: the gateway was not part of the phone's real cook.
 
 - [ ] **Step 4b exit check**: [`add-esphome-package`][package], its `gateway-package` scenarios
-  on a board. Once the change merges and the **Release ESPHome** workflow has made the first tag
-  `esphome-N`, one of the maintainer's Bluetooth proxies, an ESP32, imports the package from that
-  tag, as `esphome/README.md` shows, is updated over the air, keeps its proxy, and shows the
+  on a board. The **Release ESPHome** workflow made the first tag, `esphome-1`, on 2026-12-24:
+  one of the maintainer's Bluetooth proxies, an ESP32, imports the package from that tag or a
+  later one, as `esphome/README.md` shows, is updated over the air, keeps its proxy, and shows the
   probe's seven entities in Home Assistant; then its own configuration is flashed back. A RISC-V
   board, an ESP32-C3 or C6, the same way when one is at hand. Seen so far: the package compiled
   for the ESP32, ESP32-S3, ESP32-C3 and ESP32-C6 from a release tree made locally. Waits for: the
-  first release tag and the maintainer's go-ahead for the update over the air; the probe out of
-  its charger for the entities' values.
+  maintainer's go-ahead for the update over the air; the probe out of its charger for the
+  entities' values.
 
 [release]: ../openspec/changes/archive/2026-12-23-add-android-release/tasks.md
 [following]: ../openspec/changes/archive/2026-12-22-add-android-background-following/tasks.md
@@ -468,16 +468,16 @@ too.
 
 ## Stage 7 — Publication
 
-- Repository made public under Apache-2.0, with `SECURITY.md`, `CONTRIBUTING.md`, code of conduct,
-  third-party notices.
+- Repository public under Apache-2.0 since 2026-12-24, with its third-party notices in `NOTICE`
+  and `main` protected by a ruleset that requires the CI gate. Still to add: `SECURITY.md`,
+  `CONTRIBUTING.md`, code of conduct.
 - CodeRabbit, advisory, never blocking a merge: it reviews contributors' pull requests on its
   own, the maintainer's on request (`@coderabbitai review`), and its pre-merge checks only warn.
   Configured in `.coderabbit.yaml`, its GitHub App still to install
   ([`WORKFLOW.md`](WORKFLOW.md#coderabbit)).
 - Documentation site; Google Play closed testing.
-- A search of the name and the logo in the trademark registers, INPI and TMview, before the
-  repository opens and the app reaches Google Play. A search only: what it finds goes to the
-  maintainer, who decides.
+- A search of the name and the logo in the trademark registers, INPI and TMview, before the app
+  reaches Google Play. A search only: what it finds goes to the maintainer, who decides.
 - iOS left to a contributor with an iPhone: the core is already multiplatform, and the fixtures
   define the expected behaviour.
 
@@ -531,8 +531,8 @@ it cool down. We should make this possible from the app, even if it is optional.
 
 ## Later — Probes brought by other people
 
-An idea kept for after stage 7, once both probe families work in the app and the gateway and the
-repository is public. Someone who owns an unsupported probe, not necessarily a developer, gives
+An idea kept for after stage 7, once both probe families work in the app and the gateway.
+Someone who owns an unsupported probe, not necessarily a developer, gives
 everything needed to write its driver, without sending personal data.
 
 - A guide to what to record with nRF Connect for Mobile: the advertising packet and the scan

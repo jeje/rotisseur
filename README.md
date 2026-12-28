@@ -93,12 +93,12 @@ You will need a Thermomix Sensor with its charger, and an Android 12 or later ph
 
 1. **Android app**, now: the checks a first real cook on a phone left open, the watch's among
    them.
-2. **Gateway**: an ESPHome board monitors the probe: Home Assistant first, built and imported as
-   a package, awaiting a trial on a board and a real cook; then MQTT and the app.
+2. **Gateway**: an ESPHome board monitors the probe: Home Assistant first, released as a package
+   since `esphome-1`, awaiting a trial on a board and a real cook; then MQTT and the app.
 3. **Second probe**: the ThermoPro TP90x family, with Rotisseur's own time estimate.
 4. **macOS**: a menu bar app and widget, through the gateway.
-5. **Publication**: public repository, Google Play testing. An iOS app waits for a contributor
-   with an iPhone.
+5. **Publication**: the repository is public; Google Play testing comes next. An iOS app waits
+   for a contributor with an iPhone.
 
 Stages and their exit checks: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

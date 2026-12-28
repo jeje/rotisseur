@@ -31,10 +31,11 @@ so far; the others compile, link the core and pass the same checks.
 
 The gateway is not a device of its own: it adds to an ESPHome device you already run, such as a
 Bluetooth proxy, which keeps doing what it did. [`rotisseur.yaml`](rotisseur.yaml) is a package
-that the device's configuration imports from a release tag, `esphome-<number>`: the tag carries
-the package, the component and the core built for each chip, so the device needs no clone and no
-Rust toolchain. [Releases](https://github.com/jeje/rotisseur/releases) list the tags; take the
-highest number.
+that the device's configuration imports from a release tag of this public repository,
+`esphome-<number>`: the tag carries the package, the component and the core built for each chip,
+so the device needs no fork, no clone, no token and no Rust toolchain. ESPHome then compiles the
+device's firmware, as it does for any change to its configuration.
+[Releases](https://github.com/jeje/rotisseur/releases) list the tags; take the highest number.
 
 ```yaml
 substitutions:
@@ -64,33 +65,35 @@ does not read secrets inside a remote package, so a secret goes through a substi
 | Substitution | Default | Sets |
 | --- | --- | --- |
 | `rotisseur_mac_address` | empty | The probe's address, from the device's `secrets.yaml`. Empty, the gateway monitors the first charger it hears |
-| `rotisseur_component_source` | the package's own tag | Where the component comes from; only a private repository sets it |
+| `rotisseur_component_source` | the package's own tag | Where the component comes from; only a [private copy](#from-a-private-copy) sets it |
 
 The package monitors one probe and takes 4 Bluetooth connections, the probe's and the three slots
 of a Bluetooth proxy at its default size ([Connection budget](#connection-budget)). A device whose
 proxy has more slots sets its own `esp32_ble: max_connections`, which wins. A device that needs
 several probes, or other entity names, uses the blocks of [From a clone](#from-a-clone) instead.
 
-### From a private repository
+### From a private copy
 
-While the repository is private, both fetches need a token: the package's, and the component's,
-which the package makes from `rotisseur_component_source`. A fine-grained personal access token
-with read access to this repository's contents is enough; `username` is the GitHub account that
-owns the token.
+Optional: the import above needs none of this. A copy of this repository kept in a private
+repository, with release tags of its own that carry the builds, needs a token for both fetches:
+the package's, and the component's, which the package makes from `rotisseur_component_source`. A
+fine-grained personal access token with read access to the copy's contents is enough; `username`
+is the GitHub account that owns the token. To change the code, work [from a clone](#from-a-clone)
+instead: the release workflow makes tags that carry the builds in this repository only.
 
 ```yaml
 substitutions:
   rotisseur_mac_address: !secret probe_mac
   rotisseur_component_source:
     type: git
-    url: https://github.com/jeje/rotisseur
+    url: https://github.com/<owner>/rotisseur # the private copy
     ref: esphome-<number> # the package's tag
     username: !secret github_username
     password: !secret github_token
 
 packages:
   rotisseur:
-    url: https://github.com/jeje/rotisseur
+    url: https://github.com/<owner>/rotisseur
     ref: esphome-<number>
     username: !secret github_username
     password: !secret github_token

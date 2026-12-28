@@ -40,7 +40,9 @@ practices where they fit a single Android-first app with an ESPHome component, a
 - No `develop` branch: one branch and one pull request into `main` per change, squash merge,
   linear history, head branch deleted on merge.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `build:`, `test:`).
-- `main` protected; admin enforcement off so the solo maintainer can merge after CI.
+- `main` protected by a GitHub ruleset: changes through a pull request, squash merge only, no
+  force-push or deletion, the CI gate required. No bypass actor: the solo maintainer merges once
+  CI is green.
 - Version trains as annotated `v*` tags. After each merge that changes the app, a signed sideload
   APK attached to a GitHub release (`sideload-v<versionName>-<n>`), `versionCode` bumped in
   `gradle.properties`. Keystore kept locally under `.local/`, never committed.
@@ -104,5 +106,5 @@ targetSdk 37 (`openspec/changes/archive/2026-12-21-add-android-direct-mode/desig
 | 4 | `just esphome-check` |
 | 7 | `main` protected with CI gate required (not available on a free private repository), `scripts/go-public.sh`, Discussions and their templates, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct, CodeRabbit, automatic tool updates for `mise.toml` (Renovate reads it, Dependabot does not) |
 
-Until stage 7, the CI gate is required by convention only: no pull request is merged while it is
-red.
+Until the repository went public on 2026-12-24, the CI gate was required by convention only: no
+pull request was merged while it was red. A ruleset on `main` has required it since.
