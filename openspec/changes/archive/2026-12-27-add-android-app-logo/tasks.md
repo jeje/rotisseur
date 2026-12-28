@@ -46,7 +46,9 @@ tracker. Its animated moments inside the app, and the README's logo, come later.
   crash. Two departures from the task: the warm start was simulated with
   `--splashscreen-show-icon`, and adb ran over Wi-Fi, not USB. Not seen: the themed icon, and the
   small icon in the status bar, in either theme, where the system showed the app's icon instead,
-  the notification being silent; both wait in `docs/ROADMAP.md`'s pending checks.
+  the notification being silent; both wait in `docs/ROADMAP.md`'s pending checks. The themed
+  icon was seen on 2026-12-28, by adb on the release app: the monochrome layer drawn in the
+  palette's colours, with the launcher's themed icons setting turned on for the check.
 - [x] 3.2 `just check` passes — verify: `just check` locally; CI gate green on the pull request
 
 ## Workflow follow-up
