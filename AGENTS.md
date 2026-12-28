@@ -78,6 +78,7 @@ The Android SDK comes from Android Studio or Homebrew's `android-commandlinetool
 | Commit anything | `docs/commit-hygiene.md` |
 | Split work between agents | `docs/WORKFLOW.md` |
 | Read or add a problem code, such as F1 | `docs/PROBLEM-CODES.md` |
+| Read the app's logs over adb, or record a cook's raw frames | `docs/DIAGNOSTICS.md` |
 | Use the Bluetooth bench | `tools/ble-lab/README.md` |
 | Publish the app, or touch its signing or licences | `docs/RELEASE.md` |
 

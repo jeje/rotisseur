@@ -181,6 +181,13 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   merge that changes the app, with the licence texts of the Rust crates the core links (decision
   0003); Settings shows the version, `0.1.0 (N)`, and the crates' licences. Checked on a phone:
   the second release installed over the first, its paired probe kept ([`RELEASE.md`](RELEASE.md)).
+- ✅ Raw frame log (`add-frame-log`): every frame the app receives from a probe, written in hex to
+  logcat as one JSON line, with its characteristic, its length and its time since the first
+  connection; off until adb raises the log tag, so that the release build keeps the frames of a
+  cook. The core writes the lines, so the gateway and the Mac app can write the same ones.
+  Commands in [`DIAGNOSTICS.md`](DIAGNOSTICS.md). Checked on a phone by adb, without a cook: the
+  log tag raised, then put back to `INFO`, and nothing written under it while off. Its first cook
+  waits ([Pending checks](#pending-checks)).
 - Exit check: a complete real cook monitored on a physical phone, with the notification and alerts.
   Seen on a phone so far: pairing, the list, the start from the charger, reconnection, and the
   ongoing notification promoted to a Live Update with its text. Its bar and text during a cook,
@@ -395,6 +402,13 @@ too.
     during the whole cook, 517 asked.
   - [ ] Not seen on 2026-12-27: the cook screen read for the chip, and the gateway, not part of
     the cook.
+- [ ] **Raw frames of a real cook**: [`add-frame-log`][frame-log], whose capture answers the
+  [protocol follow-ups](#protocol-follow-ups-any-time) that need frames. Waits for: a real cook
+  followed with the release build, the log enabled by adb before the probe leaves its charger and
+  read to a file outside the repository until following ends
+  ([`DIAGNOSTICS.md`](DIAGNOSTICS.md#raw-frame-log)); then the capture read for the states, the
+  remaining-time field and the charger's battery, and a fixture candidate made from it for the
+  maintainer's review.
 - [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
   monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
   with its free memory measured before and during the cook, then its own configuration flashed
@@ -423,6 +437,7 @@ too.
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
 [link-errors]: ../openspec/changes/archive/2026-12-24-surface-link-errors/tasks.md
+[frame-log]: ../openspec/changes/archive/2026-12-28-add-frame-log/tasks.md
 [package]: ../openspec/changes/archive/2026-12-24-add-esphome-package/proposal.md
 [brioche-cook]: research/2026-12-27-brioche-cook.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
@@ -488,7 +503,9 @@ reason, so the app has no battery tile (`docs/UX.md`).
 
 - A measurement campaign that settles both scales: several cooks with the probe out of its
   charger, then a recharge, recorded until the values move. The docked state, already
-  established (§ 4.5), tells the two phases apart. A research log, then `PROTOCOL.md`.
+  established (§ 4.5), tells the two phases apart. A research log, then `PROTOCOL.md`. The app's
+  raw frame log records `M+Battery` ([`DIAGNOSTICS.md`](DIAGNOSTICS.md#raw-frame-log)); its
+  connection script does not subscribe to `ProbeBattery`.
 - Once the scales are established, an OpenSpec change: the driver declares the battery, then the
   app and the gateway show both batteries. The model holds the probe's battery only, so the
   charger's needs a value and a capability of its own.
@@ -544,6 +561,9 @@ everything needed to write its driver, without sending personal data.
 
 ## Protocol follow-ups (any time)
 
+The ones that need frames are recorded with the app's raw frame log
+([`DIAGNOSTICS.md`](DIAGNOSTICS.md#raw-frame-log)), the release build following the cook.
+
 - A meat cook: states `03`-`05`, resting time.
 - Calibration of core and ambient against a reference thermometer with an air probe.
 - The probe without its charger.
@@ -564,7 +584,7 @@ everything needed to write its driver, without sending personal data.
   receiving the core as it cools (`docs/PROTOCOL.md` § 6, question 12).
 - The remaining-time field recorded during a real cook: on the brioche, the charger's estimate
   ended at least 8 min early, the app's smoothing adding 2 min at most ([log][brioche-cook],
-  "Seen and supposed"); needs one of the captures that log proposes.
+  "Seen and supposed"); needs a capture of the raw frame log.
 - Cooking Center APK, only if a question cannot be answered by captures.
 
 ## App follow-ups from the first real cook

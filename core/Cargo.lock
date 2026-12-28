@@ -395,6 +395,7 @@ dependencies = [
  "rotisseur-domain",
  "rotisseur-testkit",
  "rotisseur-thermomix-sensor",
+ "serde_json",
 ]
 
 [[package]]
