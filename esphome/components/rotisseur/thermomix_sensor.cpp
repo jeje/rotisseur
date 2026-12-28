@@ -6,6 +6,7 @@
 
 #include <esp_timer.h>
 
+#include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
 namespace esphome::rotisseur {
@@ -41,6 +42,7 @@ void ThermomixSensor::dump_config() {
   } else {
     ESP_LOGCONFIG(TAG, "  Address: the first probe seen");
   }
+  ESP_LOGCONFIG(TAG, "  Dump frames: %s", YESNO(this->dump_frames_));
   LOG_SENSOR("  ", "Core temperature", this->core_temperature_);
   LOG_SENSOR("  ", "Ambient temperature", this->ambient_temperature_);
   LOG_SENSOR("  ", "Target temperature", this->target_temperature_);
@@ -168,6 +170,13 @@ void ThermomixSensor::on_value_(uint16_t handle, const uint8_t *data, size_t len
   for (size_t i = 0; i < this->subscription_count_; i++) {
     if (this->subscriptions_[i].handle != handle)
       continue;
+    if (this->dump_frames_) {
+      // The characteristic by the first 8 digits of its UUID, as docs/PROTOCOL.md names it; the
+      // array holds the least significant byte first.
+      const uint8_t *uuid = this->subscriptions_[i].characteristic;
+      ESP_LOGD_HEX(TAG, data, length, MAX_LOGGED_FRAME, "Frame from %02x%02x%02x%02x, %u bytes: %s", uuid[15],
+                   uuid[14], uuid[13], uuid[12], static_cast<unsigned>(length));
+    }
     RotisseurFrameStatus status =
         rotisseur_gateway_on_frame(&this->gateway_, &this->subscriptions_[i].characteristic, data, length, now_ms());
     if (status == ROTISSEUR_FRAME_STATUS_WRONG_LENGTH) {

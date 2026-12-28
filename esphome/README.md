@@ -59,12 +59,13 @@ then takes the component from that same tag.
 
 ### Settings
 
-The package reads two substitutions, which the device sets in its own `substitutions:`. ESPHome
+The package reads three substitutions, which the device sets in its own `substitutions:`. ESPHome
 does not read secrets inside a remote package, so a secret goes through a substitution.
 
 | Substitution | Default | Sets |
 | --- | --- | --- |
 | `rotisseur_mac_address` | empty | The probe's address, from the device's `secrets.yaml`. Empty, the gateway monitors the first charger it hears |
+| `rotisseur_dump_frames` | `false` | `true` logs each frame the probe sends ([Frame log](#frame-log)) |
 | `rotisseur_component_source` | the package's own tag | Where the component comes from; only a [private copy](#from-a-private-copy) sets it |
 
 The package monitors one probe and takes 4 Bluetooth connections, the probe's and the three slots
@@ -145,7 +146,8 @@ rotisseur:
 
 With one probe, `mac_address` is optional: without it, the gateway monitors the first charger it
 hears; with it, only that one. With several probes, each needs a `mac_address`, all different;
-ESPHome refuses the configuration otherwise. Each entity is optional and takes ESPHome's usual
+ESPHome refuses the configuration otherwise. `dump_frames: true` logs each frame the probe sends
+([Frame log](#frame-log)); it is off by default. Each entity is optional and takes ESPHome's usual
 sensor options.
 
 ## Entities
@@ -190,6 +192,31 @@ and takes at most 9 on every supported chip. A device without a proxy sets one p
 The Thermomix Sensor's charger serves two Bluetooth clients at once, and the Thermomix takes one.
 With a Thermomix, a phone running the app and the gateway, one of the three waits: the gateway
 keeps trying on each advertising packet, and its link state reads `waiting` until it gets in.
+
+## Frame log
+
+The gateway can log each frame it receives from the probe, to study the protocol during a cook.
+The log is off by default. The package turns it on with a substitution:
+
+```yaml
+substitutions:
+  rotisseur_dump_frames: true
+```
+
+From a clone, the probe turns it on with `dump_frames: true` in its `thermomix_sensor` item. The
+probe's lines at startup then show `Dump frames: YES`.
+
+Each line gives the characteristic by the first 8 digits of its UUID, as
+[`docs/PROTOCOL.md`](../docs/PROTOCOL.md) names it, the length, and the bytes in hex:
+
+```text
+[D][rotisseur:177]: Frame from eebdfbf7, 31 bytes: 00:00:80:02:8C:02:…
+```
+
+That is about three lines every two seconds while the probe is connected. They are logged at the
+logger's default level, `DEBUG`: a device whose `logger:` sets a higher level, for itself or for
+`rotisseur`, shows none. `esphome logs` with the device's configuration reads them over the native
+API, even with the serial port off.
 
 ## Memory
 

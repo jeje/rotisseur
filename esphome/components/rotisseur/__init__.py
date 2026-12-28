@@ -43,6 +43,7 @@ CONF_REMAINING_TIME = "remaining_time"
 CONF_COOK_STATE = "cook_state"
 CONF_LINK_STATE = "link_state"
 CONF_INCOMPLETE_DATA = "incomplete_data"
+CONF_DUMP_FRAMES = "dump_frames"
 
 # The Rust target the core is built for, per supported chip. The C6 adds atomics to the C3's
 # instruction set, which the core does not use: one RISC-V build serves both.
@@ -115,6 +116,9 @@ THERMOMIX_SENSOR_SCHEMA = cv.All(
         {
             cv.GenerateID(): cv.declare_id(ThermomixSensor),
             cv.Optional(CONF_MAC_ADDRESS): cv.mac_address,
+            # Off by default, as `dump_frames` is in ESPHome's own frame components: on, the
+            # debug log shows each frame the probe sends.
+            cv.Optional(CONF_DUMP_FRAMES, default=False): cv.boolean,
             **{cv.Optional(key): schema for key, schema in SENSORS.items()},
             **{cv.Optional(key): schema for key, schema in TEXT_SENSORS.items()},
         }
@@ -191,6 +195,8 @@ async def to_code(config):
         await esp32_ble_tracker.register_client(var, probe)
         if CONF_MAC_ADDRESS in probe:
             cg.add(var.set_configured_address(probe[CONF_MAC_ADDRESS].as_hex))
+        if probe[CONF_DUMP_FRAMES]:
+            cg.add(var.set_dump_frames(True))
         for key in SENSORS:
             if key in probe:
                 entity = await sensor.new_sensor(probe[key])
