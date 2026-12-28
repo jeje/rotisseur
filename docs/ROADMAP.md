@@ -353,14 +353,17 @@ too.
   scenario "Core on its way to the target" on a real cook: the logo riding the Live Update's bar
   at the core and moving with its real values, in both themes, on the locked screen included, and
   the logo's flame as the small icon of the ongoing notification and of each alert, in the status
-  bar too. Open: the tracker and the small icon were tested off the phone; the launcher icon and
-  the splash screen need no cook, and passed its phone check by adb (3.1) on 2026-12-27. Waits
-  for: a real cook, read by adb, with the Live Update checks above.
+  bar too. Open: the tracker and the small icon were tested off the phone; the launcher icon, its
+  themed icon and the splash screen need no cook, and were seen on the phone by adb, the themed
+  icon on 2026-12-28, the others at its phone check (3.1) on 2026-12-27. Waits for: a real cook,
+  read by adb, with the Live Update checks above.
   - [ ] Not seen on 2026-12-27, phone check (3.1): `ic_notification` in the status bar, in the
     light and dark themes. The test notification was silent, and the system showed the app's icon
     in its place. Waits for: a real cook, its ongoing notification and alerts read by adb.
-  - [ ] Not seen on 2026-12-27, phone check (3.1): the themed icon, the monochrome layer, with the
-    launcher's themed icons setting on. Waits for: adb, with that setting turned on.
+  - [x] 2026-12-28, by adb on the release app: the themed icon. With the launcher's themed icons
+    setting turned on for the check, the launcher drew the monochrome layer, the flame with the
+    rooster inside, in the palette's colours in place of the teal icon; with the setting turned
+    off again, the icon came back in colour.
   - [ ] Not seen at the real cook of 2026-12-27: the logo on the bar and as the small icon.
 - [ ] **Stage 3 exit check**: a complete real cook followed on a physical phone, with the
   notification and the alerts. [`add-android-release`][release] 2.2 owns it, with the released
