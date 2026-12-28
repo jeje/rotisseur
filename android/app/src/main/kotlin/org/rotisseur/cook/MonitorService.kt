@@ -55,6 +55,9 @@ class MonitorService : Service() {
 
     /** Whether that notification names its probe, by probe: only while several cooks are followed. */
     private val named = mutableMapOf<String, Boolean>()
+
+    /** The probes whose cook ended and whose summary, E8, was posted while monitoring goes on. */
+    private val summarized = mutableSetOf<String>()
     private lateinit var notifications: CookNotifications
     private val kept = mutableMapOf<String, KeptProbe>()
     private val file by lazy { MonitoredProbesFile(this) }
@@ -158,9 +161,12 @@ class MonitorService : Service() {
         links.keys.forEach(file::forget)
         links.values.forEach(ProbeLink::close)
         links.clear()
-        // No alert or progress outlives the monitoring that kept it up to date.
+        // No alert or progress outlives the monitoring that kept it up to date, nor a summary that
+        // opens a cook screen.
         notified.forEach { (address, id) -> withdraw(address, id) }
         notified.clear()
+        summarized.forEach { notifications.cancel(it, ProbeNotice.ENDED) }
+        summarized.clear()
         Monitors.publish(emptyMap())
         super.onDestroy()
     }
@@ -256,6 +262,7 @@ class MonitorService : Service() {
             if (ending == null) {
                 // Not once monitoring ends: an alert raised then would ring, then go at once.
                 alert(link.probe, link.takeAlerts())
+                summarize(link.probe, state)
                 shown[link.probe.address] = MonitorReading(link.probe, state, now)
                 keepCook(link.probe, state)
                 show(link.probe, state)
@@ -327,6 +334,23 @@ class MonitorService : Service() {
         }
     }
 
+    /**
+     * E8 once the cook of [probe] ended, posted once, apart from the ongoing notification, which
+     * follows the cool-down's core; withdrawn when a new cook starts. Swiped away, it stays away.
+     */
+    private fun summarize(probe: MonitoredProbe, state: MonitorState) {
+        if (probe.address !in notified) return
+        val summary = state.notification() as? CookNotification.Ended
+        if (summary == null) {
+            if (summarized.remove(probe.address)) notifications.cancel(probe.address, ProbeNotice.ENDED)
+            return
+        }
+        // Not posted without the permission: the next tick posts it once the person allows it.
+        if (probe.address in summarized || !notifications.canPost()) return
+        summarized += probe.address
+        notifications.post(probe, ProbeNotice.ENDED, notifications.ended(probe, summary.copy(coreCelsius = null), monitored = true))
+    }
+
     private fun end(link: ProbeLink, state: MonitorState, ending: Ending) {
         val probe = link.probe
         val address = probe.address
@@ -352,14 +376,18 @@ class MonitorService : Service() {
             idle.clear(address)
         }
         val endedId = notified.remove(address)
+        val wasSummarized = summarized.remove(address)
         endedId?.let { id ->
             withdraw(address, id)
             // E8 outlives monitoring once its cook ended, whether the probe went back in its
-            // charger or its summary showed its 30 minutes (D-99); "Stop following" and "Done"
-            // take it away.
-            val summary = state.notification()
-            if (ending in SUMMARY_KEPT && summary is CookNotification.Ended) {
-                notifications.post(probe, ProbeNotice.ENDED, notifications.ended(probe, summary))
+            // charger or its cool-down's 2 hours passed, its touch now opening the app; updated
+            // quietly, or posted when the cook ended on this very tick. Swiped away, it stays away;
+            // "Stop following" and "Done" take it away.
+            val summary = state.notification() as? CookNotification.Ended
+            when {
+                ending !in SUMMARY_KEPT || summary == null -> notifications.cancel(address, ProbeNotice.ENDED)
+                wasSummarized && !notifications.isShown(address, ProbeNotice.ENDED) -> Unit
+                else -> notifications.post(probe, ProbeNotice.ENDED, notifications.ended(probe, summary.copy(coreCelsius = null), monitored = false))
             }
         }
         Monitors.ended(address, ending)
@@ -424,10 +452,10 @@ class MonitorService : Service() {
         private val FOREGROUND_ACTIONS = setOf(ACTION_MONITOR, ACTION_RESUME)
 
         /** The endings the person chose with the probe out of its charger. */
-        private val AWAY_FROM_CHARGER = setOf(Ending.STOPPED, Ending.DONE, Ending.SUMMARY_TIMED_OUT)
+        private val AWAY_FROM_CHARGER = setOf(Ending.STOPPED, Ending.DONE, Ending.COOL_DOWN_OVER)
 
         /** The endings that leave a cook's summary behind them, once its cook ended. */
-        private val SUMMARY_KEPT = setOf(Ending.DOCKED, Ending.SUMMARY_TIMED_OUT)
+        private val SUMMARY_KEPT = setOf(Ending.DOCKED, Ending.COOL_DOWN_OVER)
 
         /** How the service builds its links: over Bluetooth, or a test's. */
         internal var factory: ProbeLinkFactory = ProbeLinkFactory { context, kept ->

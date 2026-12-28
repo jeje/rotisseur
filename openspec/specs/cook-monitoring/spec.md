@@ -124,9 +124,9 @@ had ended SHALL stay, until the person dismisses it.
 
 #### Scenario: Probe back in its charger after its cook ended
 
-- **GIVEN** a cook that ended, its summary shown
+- **GIVEN** a cook that ended, its summary shown, the cool-down followed
 - **WHEN** the probe is docked and the charger closes the link
-- **THEN** monitoring ends quietly, the ongoing notification gives way to the summary, and the
+- **THEN** monitoring ends quietly, the ongoing notification goes, the summary stays, and the
   person can dismiss the summary
 
 #### Scenario: Charger seen after docking
@@ -135,18 +135,31 @@ had ended SHALL stay, until the person dismisses it.
 - **WHEN** the list shows, then its charger is seen later
 - **THEN** its row says it is in its charger until then, and gives the later sighting after
 
-### Requirement: The summary ends monitoring
+### Requirement: The cool-down ends monitoring
 
-When the cook's summary has shown for 30 minutes and the probe is still not docked, the app SHALL
-end the monitoring, so that a probe left out of its charger does not hold the link for good. The
-summary SHALL stay, until the person dismisses it.
+Once the cook ended, the app SHALL keep monitoring the probe while the dish cools down. When 2
+hours have passed since the cook ended and the probe is still not docked, the app SHALL end the
+monitoring, whatever the core reads, so that a probe left out of its charger does not hold the
+link for good. The summary SHALL stay, until the person dismisses it.
+
+#### Scenario: Cool-down followed
+
+- **GIVEN** a cook that ended, its summary shown, and the probe left out of its charger
+- **WHEN** 1 hour 59 minutes pass since the cook ended
+- **THEN** the app still monitors the probe and its core
 
 #### Scenario: Summary left on screen
 
 - **GIVEN** a cook that ended, its summary shown, and the probe left out of its charger
-- **WHEN** 30 minutes pass
-- **THEN** monitoring ends quietly, the ongoing notification gives way to the summary, and the
+- **WHEN** 2 hours pass since the cook ended, whatever the core reads
+- **THEN** monitoring ends quietly, the ongoing notification goes, the summary stays, and the
   person can dismiss the summary
+
+#### Scenario: Done during the cool-down
+
+- **GIVEN** a cook that ended 20 minutes ago, the probe left out of its charger
+- **WHEN** the person taps "Done"
+- **THEN** monitoring ends and the summary goes with it
 
 ### Requirement: Nothing to monitor ends monitoring
 

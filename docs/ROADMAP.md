@@ -188,6 +188,13 @@ Practices and their origin: [`decisions/0001-repository-practices.md`](decisions
   Commands in [`DIAGNOSTICS.md`](DIAGNOSTICS.md). Checked on a phone by adb, without a cook: the
   log tag raised, then put back to `INFO`, and nothing written under it while off. Its first cook
   waits ([Pending checks](#pending-checks)).
+- ✅ Cool-down (`follow-cook-cool-down`): after the cook ends, the app goes on following the core for
+  2 hours, until the probe is docked or the person ends following. C7 shows a "Cooling" chip, the
+  ongoing notification, titled "Cooling" too, the core and the peak, silently, and no probe-lost
+  alert rings meanwhile. E8 is posted apart on its own channel, "Cook ended": dismissible, it
+  vibrates once, so that a watch can show it. Tested off the phone; on a phone on 2026-12-28, by adb
+  and without a cook, the app's cold start and the release left as it was. A real cool-down, the
+  "Cook ended" channel and the watch wait for a real cook ([Pending checks](#pending-checks)).
 - Exit check: a complete real cook monitored on a physical phone, with the notification and alerts.
   Seen on a phone so far: pairing, the list, the start from the charger, reconnection, and the
   ongoing notification promoted to a Live Update with its text. Its bar and text during a cook,
@@ -297,7 +304,7 @@ too.
     promotion, 7 E7, 8 the taps on E6, E7 and E8, 9 the restart after "Got it", the probe gestures
     2 to 5, "Got it" on the watch, the Live Update's text on the watch, which the maintainer did
     not report. E8 did not reach the watch: it replaces the ongoing notification, which is not
-    bridged.
+    bridged. [`follow-cook-cool-down`][cool-down] posts E8 apart, checked below.
 - [ ] **Tracker drawable on the phone**: [`enrich-android-live-update`][live-update] 2.1, "The
   tracker drawable, Lucide's thermometer in white on an aubergine disc with a white ring, its
   provenance in `NOTICE`", verified when the drawable renders in the phone check (3.1). Since
@@ -409,6 +416,34 @@ too.
   ([`DIAGNOSTICS.md`](DIAGNOSTICS.md#raw-frame-log)); then the capture read for the states, the
   remaining-time field and the charger's battery, and a fixture candidate made from it for the
   maintainer's review.
+- [ ] **The cool-down on a real cook**: [`follow-cook-cool-down`][cool-down], its `cook-monitoring`,
+  `cook-notification` and `cook-screen` scenarios on a phone: after the cook ends, the ongoing
+  notification, titled "Cooling", shows the core falling with the peak, silently; the cook screen
+  and the list show the "Cooling" chip; no probe-lost alert rings; and following ends on its own 2
+  hours after the cook ended, the notification gone and E8 left, or earlier once the probe is
+  docked; the `cook_ended` channel, read by `dumpsys notification`, at the default importance,
+  vibrating and silent. Seen so far: the JDK and Robolectric tests, the reference images, and on
+  2026-12-28 the app's cold start on a phone, by adb, without a probe followed ([task
+  4.1][cool-down]). Waits for: a real cook, read by adb, the probe left out of its charger after the
+  cook.
+- [ ] **The link once the TM7 switches off**: [`follow-cook-cool-down`][cool-down] and
+  [`PROTOCOL.md`](PROTOCOL.md) § 6, question 12: whether the charger closes the link, or keeps
+  sending the probe's temperatures, once the TM7 switches off after a cook, and after how long
+  the TM7 switches off. Open: on the brioche, the app ended following before the TM7 switched off,
+  and when it switched off was not noted. Waits for: a real cook followed through the cool-down,
+  the moment the TM7 switches off noted as a time from the cook's end, and the link's state and
+  the core's frames read by adb.
+- [ ] **E8 on a watch**: [`follow-cook-cool-down`][cool-down], E8 posted apart, dismissible, so
+  that a paired Wear OS watch can show it. Open: on the brioche, the watch's companion left out
+  the ongoing notification, which is not dismissible, and E8, posted in its place, never reached
+  the watch. Waits for: a real cook, with a paired watch, read by adb, for these six checks:
+  - [ ] One vibration and the E8 card on the watch at the cook's end.
+  - [ ] No second vibration when E8 is updated.
+  - [ ] E8 swiped away on the watch leaves the phone too, and the other way round.
+  - [ ] E6 and its "Got it" work on the watch.
+  - [ ] The Live Update is absent from the watch.
+  - [ ] The watch is connected at the cook's end, so that a missing card is not taken for a
+    fault.
 - [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
   monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
   with its free memory measured before and during the cook, then its own configuration flashed
@@ -452,6 +487,7 @@ too.
 [color-bar]: ../openspec/changes/archive/2026-12-24-color-android-live-update-bar/tasks.md
 [gateway-frame-log]: ../openspec/changes/archive/2026-12-28-add-gateway-frame-log/tasks.md
 [app-logo]: ../openspec/changes/archive/2026-12-27-add-android-app-logo/tasks.md
+[cool-down]: ../openspec/changes/archive/2026-12-28-follow-cook-cool-down/tasks.md
 [home-assistant]: ../openspec/changes/archive/2026-12-23-add-esphome-home-assistant/tasks.md
 [type-scale]: ../openspec/changes/archive/2026-12-24-reduce-android-type-scale/tasks.md
 [link-errors]: ../openspec/changes/archive/2026-12-24-surface-link-errors/tasks.md
@@ -538,8 +574,9 @@ it comes free with stage 3, from what Wear OS bridges from the phone.
 
 - **Free with stage 3.** The alerts (target reached, probe lost, cook ended) are ordinary
   notifications, which Wear OS bridges to the watch. The ongoing cook notification is not
-  bridged, and while following goes on, "cook ended" takes its place: on the first real cook
-  ([log][brioche-cook]), the watch showed "target reached" but not "cook ended". From Wear OS 7
+  bridged, and "cook ended" used to take its place: on the first real cook
+  ([log][brioche-cook]), the watch showed "target reached" but not "cook ended", which
+  [`follow-cook-cool-down`][cool-down] now posts apart. From Wear OS 7
   a Live Update may be, if the watch maker allows it; it then shows the card's text, the minutes
   left and the end time, refreshed as the phone posts it again, about once a minute.
 - **What a Wear OS app adds**: an ongoing activity (an icon on the watch face), a tile, a
@@ -553,16 +590,12 @@ it comes free with stage 3, from what Wear OS bridges from the phone.
 
 ## Later — Following the cool-down
 
-An idea from the first real cook followed on a phone ([log][brioche-cook]), its design left open.
-In the maintainer's words: "It will switch itself off after a while, so there is no way to watch
-it cool down. We should make this possible from the app, even if it is optional."
-
-- Today the app closes its link 30 minutes after the cook's summary, by design
-  (`cook-monitoring` › The summary ends monitoring), and the charger's advertisement carries no
-  measurement ([`PROTOCOL.md`](PROTOCOL.md) § 2): once the link closes, the cool-down is lost.
-- An optional following of the cool-down needs an OpenSpec change. Open questions: what ends it,
-  what the notification shows meanwhile, and what the charger sends once the TM7 switches off
-  ([`PROTOCOL.md`](PROTOCOL.md) § 6, question 12).
+An idea from the first real cook followed on a phone ([log][brioche-cook]). In the maintainer's
+words: "It will switch itself off after a while, so there is no way to watch it cool down. We
+should make this possible from the app, even if it is optional." Taken up by
+[`follow-cook-cool-down`][cool-down] in stage 3: the cool-down followed by default for 2 hours
+after the cook ended, with no setting. What the charger sends once the TM7 switches off is still
+open ([`PROTOCOL.md`](PROTOCOL.md) § 6, question 12), a [pending check](#pending-checks).
 
 ## Later — Probes brought by other people
 
@@ -615,6 +648,8 @@ Each needs a decision before any OpenSpec change ([log][brioche-cook], "App cons
 - E6 is withdrawn when the cook ends, on the idea that the dish is out by then (`docs/UX.md`, E6).
   On the brioche, the cook ended 18 s after the target, the dish still in the oven. To confirm on
   another cook before deciding anything.
-- E8 does not reach a watch while following goes on: it replaces the ongoing notification, which
-  is not bridged.
-- An optional following of the cool-down, see [above](#later--following-the-cool-down).
+- E8 did not reach the watch: it replaced the ongoing notification, which is not bridged.
+  [`follow-cook-cool-down`][cool-down] posts it apart; the watch waits for a real cook
+  ([Pending checks](#pending-checks)).
+- Following the cool-down: [`follow-cook-cool-down`][cool-down], see
+  [above](#later--following-the-cool-down).

@@ -866,39 +866,116 @@ class MonitorServiceTest {
     }
 
     @Test
-    fun `cook ended - the summary replaces the ongoing notification, and outlives monitoring once docked`() {
+    fun `cook ended - the ongoing notification follows the core cooling, the summary posted apart and once`() {
         val service = start(first)
         val link = links.getValue(first.address)
         cooking(link)
         link.stage = ENDED
         tick()
 
-        val summary = ongoing(service)
+        val cooling = ongoing(service)
+        assertEquals("Cooling", cooling.words(Notification.EXTRA_TITLE), "the dish cooling, not a second cook ended")
+        assertEquals("52 °C, peak 70 °C", cooling.words(Notification.EXTRA_TEXT), "the core live, beside its peak")
+        assertEquals(first.label, cooling.words(Notification.EXTRA_SUB_TEXT), "named, a single cook too")
+        assertTrue(cooling.flags and Notification.FLAG_ONGOING_EVENT != 0, "still monitoring")
+
+        val summary = assertNotNull(summary(first))
+        assertEquals(CookNotifications.CHANNEL_ENDED, summary.channelId)
         assertEquals("Cook ended", summary.words(Notification.EXTRA_TITLE))
         assertEquals("65 °C reached in 27 min · peak core 70 °C", summary.words(Notification.EXTRA_TEXT))
-        assertEquals(first.label, summary.words(Notification.EXTRA_SUB_TEXT), "named, a single cook too")
+        assertEquals(first.label, summary.words(Notification.EXTRA_SUB_TEXT))
+        assertTrue(summary.flags and Notification.FLAG_ONGOING_EVENT == 0, "swiped away")
+        assertTrue(summary.flags and Notification.FLAG_AUTO_CANCEL != 0, "a touch opens the app and clears it")
+        assertTrue(summary.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0, "an update does not vibrate again")
+        assertEquals("${first.address}/ENDED", NotificationCompat.WearableExtender(summary).dismissalId)
+        assertEquals(first.address, with(MainActivity) { shadowOf(summary.contentIntent).savedIntent.cookAddress() }, "monitored, its cook screen")
 
-        link.ending = Ending.DOCKED
+        link.values = COOKING.copy(coreCelsius = 48f)
         tick()
-
-        assertTrue(shadowOf(service.get()).isStoppedBySelf)
-        val left = notifications().single()
-        assertEquals("Cook ended", left.words(Notification.EXTRA_TITLE))
-        assertEquals("65 °C reached in 27 min · peak core 70 °C", left.words(Notification.EXTRA_TEXT))
-        assertEquals(first.label, left.words(Notification.EXTRA_SUB_TEXT))
-        assertTrue(left.flags and Notification.FLAG_ONGOING_EVENT == 0, "swiped away")
-        assertTrue(left.flags and Notification.FLAG_AUTO_CANCEL != 0, "a touch opens the app and clears it")
+        assertEquals("48 °C, peak 70 °C", ongoing(service).words(Notification.EXTRA_TEXT))
+        assertSame(summary, summary(first), "posted once while the core cools")
     }
 
     @Test
-    fun `summary shown its 30 minutes - it outlives monitoring, swiped away`() {
+    fun `cool-down with the probe unheard - the ongoing notification shows the summary, still cooling`() {
+        val service = start(first)
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.stage = ENDED
+        link.link = LinkView.Lost(lastHeardMillis = null)
+        tick()
+
+        val cooling = ongoing(service)
+        assertEquals("Cooling", cooling.words(Notification.EXTRA_TITLE))
+        assertEquals("65 °C reached in 27 min · peak core 70 °C", cooling.words(Notification.EXTRA_TEXT), "no core")
+    }
+
+    @Test
+    fun `docked during the cool-down - only the summary stays, opening the app`() {
+        endDocked(first)
+
+        assertTrue(links.getValue(first.address).closed)
+        val left = notifications().single()
+        assertEquals(CookNotifications.CHANNEL_ENDED, left.channelId)
+        assertEquals("Cook ended", left.words(Notification.EXTRA_TITLE))
+        assertEquals("65 °C reached in 27 min · peak core 70 °C", left.words(Notification.EXTRA_TEXT))
+        assertEquals(first.label, left.words(Notification.EXTRA_SUB_TEXT))
+        assertTrue(left.flags and Notification.FLAG_AUTO_CANCEL != 0)
+        assertNull(with(MainActivity) { shadowOf(left.contentIntent).savedIntent.cookAddress() }, "the probe has no cook screen any more")
+    }
+
+    @Test
+    fun `a summary swiped away during the cool-down does not come back`() {
         val service = start(first)
         val link = links.getValue(first.address)
         cooking(link)
         link.stage = ENDED
         tick()
 
-        link.ending = Ending.SUMMARY_TIMED_OUT
+        context.getSystemService(NotificationManager::class.java).cancel(first.address, ProbeNotice.ENDED.id)
+        tick()
+        assertNull(summary(first), "not posted again while the core cools")
+
+        link.ending = Ending.DOCKED
+        tick()
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        assertTrue(notifications().isEmpty(), "nor once docked")
+    }
+
+    @Test
+    fun `a new cook during the cool-down withdraws its summary`() {
+        start(first)
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.stage = ENDED
+        tick()
+        assertNotNull(summary(first))
+
+        cooking(link)
+        tick()
+
+        assertNull(summary(first))
+    }
+
+    @Test
+    fun `the summary's channel vibrates, without a sound nor a heads-up`() {
+        start(first)
+
+        val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel(CookNotifications.CHANNEL_ENDED)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+        assertTrue(channel.shouldVibrate(), "vibrates")
+        assertNull(channel.sound, "silent")
+    }
+
+    @Test
+    fun `cool-down over - the summary outlives monitoring, swiped away`() {
+        val service = start(first)
+        val link = links.getValue(first.address)
+        cooking(link)
+        link.stage = ENDED
+        tick()
+
+        link.ending = Ending.COOL_DOWN_OVER
         tick()
 
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
@@ -913,7 +990,7 @@ class MonitorServiceTest {
         endDocked(first)
 
         val restarted = start(second)
-        assertEquals(listOf("Cook ended"), notifications().filter { it.channelId == CookNotifications.CHANNEL_ONGOING && it.flags and Notification.FLAG_ONGOING_EVENT == 0 }.map { it.words(Notification.EXTRA_TITLE) })
+        assertEquals(listOf("Cook ended"), notifications().filter { it.channelId == CookNotifications.CHANNEL_ENDED }.map { it.words(Notification.EXTRA_TITLE) })
 
         restarted.get().onStartCommand(monitor(first), 0, 2)
         assertTrue(notifications().none { it.words(Notification.EXTRA_TITLE) == "Cook ended" })
@@ -1154,6 +1231,10 @@ class MonitorServiceTest {
         shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
 
     private fun alerts() = notifications().filter { it.channelId == CookNotifications.CHANNEL_ALERTS }
+
+    /** The summary of [probe]'s cook, as last handed to Android; null once withdrawn or swiped away. */
+    private fun summary(probe: MonitoredProbe): Notification? =
+        shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(probe.address, ProbeNotice.ENDED.id)
 
     /** The ongoing notification of the first probe monitored, as last handed to Android. */
     private fun ongoing(service: ServiceController<MonitorService>): Notification =

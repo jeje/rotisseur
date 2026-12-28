@@ -22,6 +22,8 @@
     <string name="chip_cooking">Cooking</string>
     <string name="chip_target_reached">Target reached</string>
     <string name="chip_cook_ended">Cook ended</string>
+    <!-- The cook ended, its cool-down followed (C7). -->
+    <string name="chip_cooling">Cooling</string>
 
     <!-- Signal levels. -->
     <string name="signal_good">Good</string>
@@ -92,6 +94,7 @@
     <!-- Notifications and alerts (E1 to E9), docs/UX.md; the channels as Android's settings list them. -->
     <string name="channel_cook_in_progress">Cook in progress</string>
     <string name="channel_cook_alerts">Cook alerts</string>
+    <string name="channel_cook_ended">Cook ended</string>
     <!-- The ongoing notification's title, the core towards the target: "44 °C → 65 °C". -->
     <string name="notification_title" translatable="false">%1$s → %2$s</string>
     <!-- Parts of a notification's text, joined: "Estimating · cooking for 3 min". -->
@@ -110,6 +113,8 @@
     <string name="ended_reached">%1$s reached</string>
     <string name="ended_stopped_before">Stopped before %1$s</string>
     <string name="ended_peak_core">peak core %1$s</string>
+    <!-- E8 during the cool-down, the arguments are temperatures: "76 °C, peak 96 °C". -->
+    <string name="ended_cooling">%1$s, peak %2$s</string>
     <string name="action_open">Open</string>
 
     <!-- Banners. -->

@@ -19,6 +19,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Cook monitor | The cook screen's state of one probe, without Android: it feeds the probe monitor with frames, connections and time, and says what to do next with the connection. `CookMonitor` in the app's `:monitoring` module |
 | Cook state | Idle, target set, cooking, target reached, resting, ended, or unknown |
 | Cook summary | What a cook came to, carried by the cook-ended event: its target, whether it was reached, the time to target and the peak core. `CookSummary` in the core |
+| Cool-down | The time after a cook ended during which the app goes on following the core, 2 hours from the cook's end, until the probe is docked or the person ends following. `COOL_DOWN_MILLIS` in `CookMonitor` |
 | Core | Temperature of the probe's internal sensor, inside the food |
 | Direct mode | The app connects to the charger over Bluetooth and decodes frames itself |
 | Docked | The probe is back in its charger. The charger then closes the link, about 5.5 s later |

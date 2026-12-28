@@ -11,6 +11,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import uniffi.rotisseur_uniffi.CookSummary
 
+/** A cook ended: 65 °C reached in 26 min 34 s, a 96 °C peak core. */
+private val ENDED = CookStage.Ended(CookSummary(65f, targetReached = true, timeToTargetSeconds = 1594u, peakCoreCelsius = 96f))
+
+/** The recorded cook's core, rounded, as its end is heard. */
+private const val CORE_AT_END = 36
+
 class CookNotificationTest {
     /** Replays the recorded cook until [until] gives something of its state, and returns it. */
     private fun <T> replay(until: (MonitorState) -> T?): T {
@@ -149,10 +155,10 @@ class CookNotificationTest {
         return assertIs<NotificationLine.Countdown>(assertIs<CookNotification.Ongoing>(shown).line)
     }
 
-    private fun state(stage: CookStage) = MonitorState(
+    private fun state(stage: CookStage, coreCelsius: Float? = null, link: LinkView = LinkView.Heard) = MonitorState(
         stage = stage,
-        link = LinkView.Heard,
-        values = CookValues(null, null, null, null, null, null),
+        link = link,
+        values = CookValues(coreCelsius, null, null, null, null, null),
         phoneSignal = null,
         probeSignal = null,
         ended = null,
@@ -166,7 +172,19 @@ class CookNotificationTest {
     @Test
     fun `cook ended after the target - 27 min to target and a 70 °C peak core`() {
         val shown = replayUntil { it as? CookNotification.Ended }
-        assertEquals(CookNotification.Ended(65, targetReached = true, minutesToTarget = 27, peakCoreCelsius = 70), shown)
+        assertEquals(CookNotification.Ended(65, targetReached = true, minutesToTarget = 27, peakCoreCelsius = 70, coreCelsius = CORE_AT_END), shown)
+    }
+
+    @Test
+    fun `core followed during the cool-down - rounded to 76 °C, the probe heard`() {
+        val state = state(ENDED, coreCelsius = 75.6f)
+        assertEquals(76, assertIs<CookNotification.Ended>(state.notification()).coreCelsius)
+    }
+
+    @Test
+    fun `probe unheard during the cool-down - the summary without a core`() {
+        val state = state(ENDED, coreCelsius = 75.6f, link = LinkView.Unheard(lastHeardMillis = 0))
+        assertEquals(CookNotification.Ended(65, targetReached = true, minutesToTarget = 27, peakCoreCelsius = 96), state.notification())
     }
 
     @Test

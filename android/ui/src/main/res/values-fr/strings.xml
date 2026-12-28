@@ -12,6 +12,7 @@
     <string name="chip_cooking">Cuisson</string>
     <string name="chip_target_reached">Cible atteinte</string>
     <string name="chip_cook_ended">Cuisson terminée</string>
+    <string name="chip_cooling">Refroidit</string>
 
     <string name="signal_good">Bon</string>
     <string name="signal_fair">Moyen</string>
@@ -66,6 +67,7 @@
 
     <string name="channel_cook_in_progress">Cuisson en cours</string>
     <string name="channel_cook_alerts">Alertes de cuisson</string>
+    <string name="channel_cook_ended">Fin de cuisson</string>
     <string name="notification_estimating">Estimation · en cuisson depuis %1$s</string>
     <string name="notification_about">Encore environ %1$s</string>
     <string name="notification_minutes_left">Encore %1$s · prêt vers %2$s</string>
@@ -74,6 +76,7 @@
     <string name="ended_reached">%1$s atteints</string>
     <string name="ended_stopped_before">Arrêtée avant %1$s</string>
     <string name="ended_peak_core">cœur max %1$s</string>
+    <string name="ended_cooling">%1$s, max %2$s</string>
     <string name="action_open">Ouvrir</string>
 
     <string name="bluetooth_off_title">Le Bluetooth est désactivé</string>

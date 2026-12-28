@@ -22,6 +22,7 @@ import org.rotisseur.ui.notification.NotificationPreview
 import org.rotisseur.ui.notification.NotificationStage
 import org.rotisseur.ui.notification.NotificationText
 import org.rotisseur.ui.notification.OngoingNotification
+import org.rotisseur.ui.notification.coolingText
 import org.rotisseur.ui.notification.endedText
 import org.rotisseur.ui.notification.ongoingText
 import org.rotisseur.ui.notification.probeLostText
@@ -90,6 +91,12 @@ class NotificationScreenshotTest(private val theme: String, private val language
     @Test
     fun ended() = capture("notification-e8", probeName = PROBE) {
         endedText(EndedNotification(65, targetReached = true, minutesToTarget = 27, peakCoreCelsius = 70))
+    }
+
+    /** The ongoing notification once the cook ended, "Cooling": the core followed while the dish cools. */
+    @Test
+    fun cooling() = capture("notification-e8-cooling", probeName = PROBE) {
+        coolingText(EndedNotification(65, targetReached = true, minutesToTarget = 27, peakCoreCelsius = 96, coreCelsius = 76))
     }
 
     private fun capture(

@@ -181,3 +181,17 @@ For the next recorded cook, ways to keep the frames:
 - E8 does not reach a watch while following goes on.
 - Following ends 30 minutes after the summary, while the probe can still read a cooling dish; the
   maintainer would like to follow the cool-down from the app, even as an option.
+
+## Since this cook
+
+Added afterwards; the record above is left as it was.
+
+- The watch's companion app, read on the phone by adb after the cook, lists its notification
+  filters: it leaves out notifications that cannot be dismissed, with "Live Updates bridging:
+  disabled", and does not block silent ones. The ongoing notification and its Live Update cannot
+  be dismissed, which answers the watch's open question above: the companion bridges neither,
+  and E8, posted in the ongoing notification's place, could not reach the watch.
+- [`follow-cook-cool-down`](../../openspec/changes/archive/2026-12-28-follow-cook-cool-down/proposal.md)
+  takes up the last two app consequences: following goes on for 2 hours after the cook ended, the
+  core in the ongoing notification, and E8 is posted apart, dismissible, so that a watch can show
+  it. Both wait for a real cook ([`../ROADMAP.md`](../ROADMAP.md#pending-checks)).

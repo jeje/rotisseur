@@ -35,9 +35,9 @@ sealed interface NextStep {
 
 /**
  * Monitoring holds a probe's link while a cook is monitored, and keeps monitoring after the cook ends,
- * on its summary (C7), until the probe is back in its charger, the person taps "Done" or "Stop
- * monitoring", or the summary has shown for [SUMMARY_MILLIS]. A cook's end alone does not end it:
- * the person may start another cook with the probe still out. Monitoring with nothing to follow,
+ * on its summary (C7), while the dish cools down: until the probe is back in its charger, the person
+ * taps "Done" or "Stop monitoring", or [COOL_DOWN_MILLIS] have passed since the cook ended. A cook's
+ * end alone does not end it: the person may start another cook with the probe still out. Monitoring with nothing to follow,
  * no cook or the probe unheard, ends after [NOTHING_TO_MONITOR_MILLIS].
  *
  * [acknowledged] restores a "Got it" the person gave before Android restarted the service: the
@@ -60,7 +60,7 @@ class CookMonitor(
     private var busy = false
     private var phoneDbm: Int? = null
     private var summary: CookEvent.CookEnded? = null
-    private var summarySinceMillis: Long? = null
+    private var cookEndedAtMillis: Long? = null
     private var nothingSinceMillis: Long? = null
     private var acknowledged = acknowledged
     private var restoredAcknowledged = acknowledged
@@ -148,15 +148,15 @@ class CookMonitor(
 
     /**
      * The time on the app's timer, every second. Returns the cook events it raised. Monitoring ends
-     * once the cook's summary has shown for [SUMMARY_MILLIS], or once it has had nothing to follow
-     * for [NOTHING_TO_MONITOR_MILLIS].
+     * once [COOL_DOWN_MILLIS] have passed since the cook ended, whatever the core reads, or once it
+     * has had nothing to follow for [NOTHING_TO_MONITOR_MILLIS].
      */
     @Synchronized
     fun tick(atMillis: Long): List<CookEvent> {
         if (ending != null) return emptyList()
         val events = monitored.tick(atMillis.toULong()).also { observe(it, atMillis) }
-        val since = summarySinceMillis.takeIf { summary != null }
-        if (since != null && atMillis - since >= SUMMARY_MILLIS) end(Ending.SUMMARY_TIMED_OUT)
+        val endedAt = cookEndedAtMillis.takeIf { summary != null }
+        if (endedAt != null && atMillis - endedAt >= COOL_DOWN_MILLIS) end(Ending.COOL_DOWN_OVER)
         nothingSinceMillis = if (nothingToMonitor(atMillis)) nothingSinceMillis ?: atMillis else null
         val nothingSince = nothingSinceMillis
         if (nothingSince != null && atMillis - nothingSince >= NOTHING_TO_MONITOR_MILLIS) {
@@ -223,8 +223,8 @@ class CookMonitor(
     }
 
     /**
-     * No cook under way and no target set, or the probe unheard or lost, at [atMillis]. A cook's
-     * summary has its own delay, [SUMMARY_MILLIS].
+     * No cook under way and no target set, or the probe unheard or lost, at [atMillis]. A cook that
+     * ended has its own delay, its cool-down's [COOL_DOWN_MILLIS].
      */
     private fun nothingToMonitor(atMillis: Long): Boolean {
         if (summary != null) return false
@@ -247,7 +247,7 @@ class CookMonitor(
                 CookEvent.ProbeFound -> lostAlert = false
                 is CookEvent.CookEnded -> {
                     summary = event
-                    summarySinceMillis = atMillis
+                    cookEndedAtMillis = atMillis
                 }
                 CookEvent.TargetReached -> acknowledged = false
             }
@@ -289,8 +289,11 @@ class CookMonitor(
     )
 
     companion object {
-        /** How long the cook's summary (C7) shows before monitoring ends on its own: 30 minutes. */
-        const val SUMMARY_MILLIS: Long = 30 * 60 * 1000L
+        /**
+         * How long monitoring follows the dish's cool-down once the cook ended, on its summary (C7),
+         * before it ends on its own, whatever the core reads: 2 hours.
+         */
+        const val COOL_DOWN_MILLIS: Long = 2 * 60 * 60 * 1000L
 
         /**
          * How long monitoring goes on with nothing to follow, no cook or the probe unheard, before
@@ -319,8 +322,8 @@ enum class Ending {
     /** "Stop following". */
     STOPPED,
 
-    /** The cook's summary (C7) showed for [CookMonitor.SUMMARY_MILLIS] without "Done". */
-    SUMMARY_TIMED_OUT,
+    /** [CookMonitor.COOL_DOWN_MILLIS] passed since the cook ended, without "Done" (C7). */
+    COOL_DOWN_OVER,
 
     /**
      * No cook under way, or the probe unheard, for [CookMonitor.NOTHING_TO_MONITOR_MILLIS]: the
