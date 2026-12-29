@@ -23,6 +23,8 @@ core/target/
 # Gradle: caches, outputs, and the generated Kotlin bindings
 android/.gradle/
 android/.kotlin/
+android/build-logic/.gradle/
+android/build-logic/.kotlin/
 android/**/build/
 
 # ESPHome: local credentials and build folder

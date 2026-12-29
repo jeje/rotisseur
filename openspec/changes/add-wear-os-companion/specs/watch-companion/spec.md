@@ -69,7 +69,9 @@ any copy of a cook outside the phone and those watches.
 
 The phone SHALL send its cooks when what it would send changes, at least every 30 seconds while it
 follows a cook, when a watch asks for them, and when a watch with the companion comes into reach.
-When its last cook ends, it SHALL send once that no cook is followed.
+When its last cook ends, it SHALL send once that no cook is followed. After its process restarts
+in the middle of a cook, it SHALL NOT send that no cook is followed, a watch's request included,
+until its cooks are back or 10 seconds have passed.
 
 #### Scenario: Nothing changes
 
@@ -90,12 +92,38 @@ When its last cook ends, it SHALL send once that no cook is followed.
 - **WHEN** the watch's companion starts
 - **THEN** it asks the phone, and the phone sends its cooks
 
+#### Scenario: The phone's process restarts during a cook
+
+- **GIVEN** a cook followed and relayed, then the phone's process restarted
+- **WHEN** a watch asks for the cooks before the cook is restored
+- **THEN** the phone sends nothing until the cook is back, then sends it; if it is not back within
+  10 seconds, the phone sends that no cook is followed
+
 #### Scenario: A watch back in reach
 
 - **GIVEN** a cook that ended while the watch was out of reach, so that the watch missed that no
   cook is followed
 - **WHEN** the watch comes back in reach, the phone's app still running
 - **THEN** the phone sends that no cook is followed
+
+### Requirement: The watch keeps the latest message
+
+Of two messages, the watch SHALL keep the one the phone sent last: by their order within one run
+of the phone's app, whatever the phone's clock did meanwhile, and by the phone's clock across
+runs. Once what it holds is stale, it SHALL take any message, so that a phone whose clock went
+back across a restart is heard again.
+
+#### Scenario: Messages out of order
+
+- **GIVEN** a watch holding the phone's latest message
+- **WHEN** an earlier message of the same run arrives after it
+- **THEN** the watch keeps the latest
+
+#### Scenario: The phone's clock set back across a restart
+
+- **GIVEN** a watch holding a message, and the phone's process restarted with its clock set back
+- **WHEN** a message of the new run arrives once the one the watch holds is stale
+- **THEN** the watch takes it
 
 ### Requirement: No identifier leaves the phone
 

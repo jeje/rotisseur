@@ -519,6 +519,53 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
   to cooking after its target gives the time to the last target it reached; a cook followed from
   the target on gives none.
 
+## On a paired watch
+
+Requirements: `watch-companion`, in the change
+[`add-wear-os-companion`](../openspec/changes/add-wear-os-companion/). The ongoing activity, the
+tile and the complication come with the change's third pull request.
+
+The watch companion shows the cooks the phone follows, in the words of the phone's ongoing
+notification, and computes nothing of its own: the phone sends its values, the watch lays them
+out. It never reaches the probe. Its cook screen is a dial under the watch's time: a ring along
+the round screen's edge fills with the cook's progress, and the core sits in its middle. A watch
+has no light theme: the screen takes the watch face's colours when the watch offers them, Wear's
+default otherwise.
+
+| Screen | Shows |
+| --- | --- |
+| W1 A cook | The ring, filled with the cook's progress; inside it, the core in large figures, "52 °C", or "– °C" while the phone has none; "Target 65 °C"; the text of the ongoing notification, "13 min left · ready around 19:42"; then its details, smaller, "Ambient (probe) 162 °C" and "Elapsed 18 min" |
+| W2 Two cooks | The ring split in two half-rings, the left for the first cook, the right for the second; between them, each cook's core, its target, its probe's name, "Thermomix Sensor (2)", and its stage, "13 min" |
+| W2 Three cooks or more | A list scrolled with the crown, each cook as in W2, one under the other, without a ring |
+| W3 The cool-down | As W1, the ring full once the target was reached: "Cooling", then "76 °C, peak 96 °C", then the outcome, "65 °C reached in 27 min" |
+| W4 Nothing followed | The logo, "No cook under way", then "Start one from your phone.", inside an empty ring |
+| W5 Phone out of reach | The last values and the ring dimmed; "Phone out of reach" in the error colour takes the place of the stage, under one cook's target or under two cooks' names, and heads the list of three or more |
+
+- **The phone's words.** The stage's text, the cool-down and the details are those of the ongoing
+  notification, from the same strings (Ongoing notification, Alerts), in the watch's language. The
+  end time follows the watch's 12 or 24-hour setting.
+- **No countdown of its own.** The watch shows the minutes left and the end time the phone last
+  sent; between two messages it does not count down (`watch-companion` › Minutes left between two
+  messages). The phone sends when its text changes, and every 30 seconds while it follows a cook.
+- **A name only with several cooks**, as the phone's notification names a probe only then.
+- **Out of reach after 2 minutes** without a message, on the watch's clock, or at once when that
+  clock goes back (W5). The next message from the phone lifts it. "No cook under way" never goes
+  out of reach: the phone says it once, with nothing to keep fresh after.
+- **Alerts** reach the watch through Android's bridge, not through the companion (Notifications
+  and alerts › On a paired watch).
+
+| Key | English | French |
+| --- | --- | --- |
+| `watch_start_from_phone` | Start one from your phone. | Démarrez-en une depuis le téléphone. |
+| `watch_phone_out_of_reach` | Phone out of reach | Téléphone hors de portée |
+| `no_cook_title`, shared with the cook screen (C1) | No cook under way | Aucune cuisson en cours |
+| `label_target`, shared with the notification | Target | Cible |
+
+The Roborazzi references in `android/wear/src/test/screenshots/` draw W1 to W5, with two and
+three cooks for W2 and two cooks out of reach for W5, on a large and on a small round watch, in
+English and in French. Robolectric draws them square: the round screen's edge is not in them, and
+without a watch face they take Wear's default colours.
+
 ## Theme
 
 Two themes following the system setting: **light**, the default mood of a bright kitchen, and

@@ -1,10 +1,11 @@
 # Release
 
-How Rotisseur reaches a device: the Android app as a signed APK, installed by hand, outside Google
-Play, and the ESPHome gateway as a tag that a device's configuration imports
-([The ESPHome gateway](#the-esphome-gateway)). The decisions behind them are in
-`openspec/changes/archive/2026-12-23-add-android-release/design.md` and
-`openspec/changes/archive/2026-12-24-add-esphome-package/design.md`.
+How Rotisseur reaches a device: the Android app and its watch companion as two signed APKs,
+installed by hand, outside Google Play, and the ESPHome gateway as a tag that a device's
+configuration imports ([The ESPHome gateway](#the-esphome-gateway)). The decisions behind them are in
+`openspec/changes/archive/2026-12-23-add-android-release/design.md`,
+`openspec/changes/archive/2026-12-24-add-esphome-package/design.md` and, for the watch,
+`openspec/changes/add-wear-os-companion/design.md`.
 
 ## What happens on each merge
 
@@ -12,11 +13,11 @@ Play, and the ESPHome gateway as a tag that a device's configuration imports
 flowchart LR
   merge["Squash merge into main<br/>that changes the app"] --> number["Run number:<br/>grows with each run"]
   subgraph build["Job build: no secret"]
-    apk["just android-release N<br/>unsigned APK"] --> licences["Licence check:<br/>every crate the core links"]
+    apk["just android-release N<br/>phone and watch APKs, unsigned"] --> licences["Licence checks:<br/>the core's crates, Google Play services"]
   end
   subgraph publish["Job publish: the release key, no project code"]
-    sign["apksigner sign"] --> cert["Certificate check:<br/>the release key's, no other"]
-    cert --> release["GitHub release android-v0.1.0-N<br/>with rotisseur-0.1.0-N.apk"]
+    sign["apksigner sign<br/>both APKs, one key"] --> cert["Certificate check:<br/>the release key's, no other"]
+    cert --> release["GitHub release android-v0.1.0-N<br/>both APKs and SHA256SUMS"]
   end
   number --> apk
   licences --> sign
@@ -27,13 +28,16 @@ flowchart LR
    **Release** workflow starts. It can also be started by hand from the Actions tab, on `main`
    only.
 2. A first job, `build`, which receives no secret, runs `just android-release`: it builds the
-   release APK unsigned, then checks that it carries the licence text of every crate the core
-   links. Its version follows [Versions](#versions): version name `0.1.0`, version code `N`.
-3. A second job, `publish`, the only one that receives the release key, signs that APK with
-   `apksigner`, checks that it is signed with the release certificate, then creates the
-   GitHub release "Rotisseur 0.1.0 (N)", tagged `android-v0.1.0-N`, on that merge's commit, with
-   `rotisseur-0.1.0-N.apk` attached and notes generated from the merged pull requests. It is
-   marked as the latest release.
+   phone's and the watch's release APKs unsigned, then checks that the phone's carries the licence
+   text of every crate the core links, and that both carry those of Google Play services
+   ([Licences in the APK](#licences-in-the-apk)). Their versions follow
+   [Versions](#versions): version name `0.1.0`, version code `N` for the phone.
+3. A second job, `publish`, the only one that receives the release key, signs both APKs with
+   `apksigner` and the same key, checks that both are signed with the release certificate, then
+   creates the GitHub release "Rotisseur 0.1.0 (N)", tagged `android-v0.1.0-N`, on that merge's
+   commit, with notes generated from the merged pull requests. It attaches
+   `rotisseur-0.1.0-N.apk`, for the phone, `rotisseur-watch-0.1.0-N.apk`, for the watch, and
+   `SHA256SUMS`, their checksums. It is marked as the latest release.
 
 Merging into `main` is a human gate ([`WORKFLOW.md`](WORKFLOW.md#human-gates)): merging a pull
 request that changes the app is the decision to publish its APK. Nothing else creates an
@@ -59,6 +63,9 @@ Settings shows the version as `0.1.0 (N)`: the version name, then the version co
   that fail or that GitHub cancels leave gaps, which do no harm.
 - The run number restarts at 1 if the workflow file is renamed. Raise the base above the last
   published code then, in a pull request.
+- **The watch's version code** is the phone's plus `rotisseur.wearVersionCodeOffset`, 1000000, in
+  the same file, so that the two APKs of a release never share a code, as an app store that takes
+  both requires. Its version name is the phone's.
 
 ## Installing
 
@@ -75,6 +82,48 @@ turn it off for the install, and back on after.
 A release, `org.rotisseur`, installs beside a debug build, `org.rotisseur.debug`, not over it:
 they are two apps, and each keeps its own pairings. Probes paired in the debug build are paired once
 more in the release.
+
+To check a download against the release's checksums, put `SHA256SUMS` beside it:
+
+```bash
+shasum -a 256 --check --ignore-missing SHA256SUMS
+```
+
+### On a watch
+
+The watch companion shows the phone's cooks on a Wear OS watch paired with the phone
+([`UX.md`](UX.md#on-a-paired-watch)). It needs the phone's app, of the same release or one close to
+it, and the same kind of build: a release talks only to a release, a debug build to a debug build.
+
+A watch installs nothing from a browser: `rotisseur-watch-0.1.0-N.apk` goes over its wireless
+debugging, from a computer on the same Wi-Fi network as the watch, with `adb` 30.0.0 or later,
+from the Android SDK's platform-tools. The steps follow Android's
+[Debug a Wear OS app over Wi-Fi](https://developer.android.com/training/wearables/get-started/debug-wifi).
+
+1. On the watch, open Settings, then System, then About (Versions, on some watches), and tap the
+   build number seven times: Developer options appear in Settings.
+2. In Developer options, turn on ADB debugging, then Wireless debugging, and allow it on this
+   network.
+3. Pair the computer once: in Wireless debugging, choose Pair new device. The watch shows a pairing
+   code, its address and a port for pairing only. On the computer:
+
+   ```bash
+   adb pair ADDRESS:PAIRING_PORT   # asks for the pairing code
+   ```
+
+4. Connect and install, with the port Wireless debugging itself shows, not the pairing one:
+
+   ```bash
+   adb connect ADDRESS:PORT
+   adb -s ADDRESS:PORT install -r rotisseur-watch-0.1.0-N.apk
+   adb disconnect ADDRESS:PORT
+   ```
+
+5. Turn Wireless debugging off: it drains the battery.
+
+Nothing updates an APK installed this way: each release that changes the watch is installed again,
+from step 2, and installs over the previous one, as on the phone. The watch app opens from the
+watch's app list; Google Play, later, offers it from the phone app's listing.
 
 ## The release key (maintainer only)
 
@@ -200,21 +249,24 @@ just android-release 1
 ```
 
 builds `android/app/build/outputs/apk/release/app-release-unsigned.apk`, with the version code
-1 plus the base, and checks its licences. The version code must be 1 or more: Android refuses 0.
-The build never signs: it has no signing config, and `apksigner`, from the SDK's build-tools, is
-the only way to sign, here as in the workflow:
+1 plus the base, and checks its licences, then the watch's
+`android/wear/build/outputs/apk/release/wear-release-unsigned.apk`, its code raised by the offset.
+The version code must be 1 or more: Android refuses 0. The build never signs: it has no signing
+config, and `apksigner`, from the SDK's build-tools, is the only way to sign, here as in the
+workflow:
 
 ```bash
 apksigner sign --ks rotisseur-release.keystore --ks-key-alias rotisseur \
   --out rotisseur.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-`apksigner` asks for the passwords. An APK signed with another key than the release key does not
-install over a release ([Installing](#installing)).
+`apksigner` asks for the passwords. The watch's APK is signed the same way, with the same key: the
+Data Layer joins the two apps only when they carry the same signature. An APK signed with another
+key than the release key does not install over a release ([Installing](#installing)).
 
 A debug build (`just android-check`) has the version code 1 plus the base, and is signed with the
-SDK's debug key. Its application id ends in `.debug`, so it installs beside a release, never over
-it.
+SDK's debug key; the watch's debug build too, its code raised by the offset. Its application id
+ends in `.debug`, so it installs beside a release, never over it.
 
 ## Licences in the APK
 
@@ -230,16 +282,20 @@ Settings lists it as "Rust crates", after the theme's licences, and opens its te
 
 The Google Play services libraries the watch relay needs are not open source, but contain
 open-source components whose licences ask the same. Each library's archive lists those components
-in its `third_party_licenses.json`, which points into its `third_party_licenses.txt`. The app's
-`gather<Variant>PlayServicesLicences` task reads them from every `com.google.android.gms` archive
-in the variant's runtime classpath, and writes `assets/licenses/Google-Play-services.txt`: the
-libraries, then each licence text after the list of the components it covers. It fails when an
-archive lacks either file. Settings lists it as "Google Play services", after the Rust crates.
+in its `third_party_licenses.json`, which points into its `third_party_licenses.txt`. The phone's
+app and the watch's link these libraries alike, so the Android build's own plugin,
+`rotisseur.play-services-licences` in `android/build-logic`, gives both a
+`gather<Variant>PlayServicesLicences` task. It reads them from every `com.google.android.gms`
+archive in the variant's runtime classpath, and writes `assets/licenses/Google-Play-services.txt`:
+the libraries, then each licence text after the list of the components it covers. It fails when an
+archive lacks either file. The phone's Settings lists it as "Google Play services", after the Rust
+crates; the watch has no Settings, and its APK carries the text, like the theme's licences.
 
 `scripts/check-apk-licences.sh` checks an APK against `cargo tree`, independently of cargo-about:
 every crate the core links must appear under a licence text. It checks too that the APK carries
-the Google Play services licences. `just android-check` runs it on the debug APK, and
-`just android-release` on the release APK.
+the Google Play services licences, through `scripts/check-play-services-licences.sh`, which checks
+the watch's APK alone: it links Google Play services too, but no core, so no crate.
+`just android-check` runs them on the debug APKs, and `just android-release` on the release APKs.
 
 ## The ESPHome gateway
 

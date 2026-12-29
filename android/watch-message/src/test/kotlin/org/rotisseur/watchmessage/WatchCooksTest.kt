@@ -64,6 +64,19 @@ class WatchCooksTest {
     }
 
     @Test
+    fun `the run and the sequence read back the same`() {
+        val message = WatchCooks(sentAtMillis = 1_798_000_000_000, cooks = emptyList(), run = 7, sequence = 12)
+        assertEquals(message, decodeWatchCooks(message.encode()))
+    }
+
+    @Test
+    fun `a phone that numbers nothing reads as run 0`() {
+        val unnumbered = """{"sentAtMillis":1798000000000,"cooks":[]}"""
+        val read = decodeWatchCooks(unnumbered.encodeToByteArray())
+        assertEquals(WatchCooks(sentAtMillis = 1_798_000_000_000, cooks = emptyList(), run = 0, sequence = 0), read)
+    }
+
+    @Test
     fun `a newer phone's field is skipped`() {
         val newer = """
             {"sentAtMillis":1,"origin":"gateway","cooks":[{"state":{"type":"ongoing","coreCelsius":41,

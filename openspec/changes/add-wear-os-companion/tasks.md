@@ -35,30 +35,35 @@ yet: the watch's capability arrives with the second.
 
 ## 2. Pull request 2: the watch app and its cook screen
 
-- [ ] 2.1 Add the Android application `android/wear` with its header comment in
+- [x] 2.1 Add the Android application `android/wear` with its header comment in
   `settings.gradle.kts`: the phone's `applicationId`, `standalone` false, `minSdk` 33, no
   Bluetooth permission, the capability `rotisseur_watch`, the version code offset from
   `gradle.properties` — verify: `:wear:assembleDebug` builds, and its merged manifest holds no
   Bluetooth permission
-- [ ] 2.2 Add the cook screen's strings to `:ui`, English and French, and the Wear section of
+- [x] 2.2 Add the cook screen's strings to `:ui`, English and French, and the Wear section of
   `docs/UX.md` that specifies them — verify: `:ui`'s lint passes, and every string of the section
   has its French
-- [ ] 2.3 Add `CookListenerService` and the store of the last `WatchCooks` with its reception time,
+- [x] 2.3 Add `CookListenerService` and the store of the last `WatchCooks` with its reception time,
   and ask the phone on start — verify: a Robolectric test stores a message and reads it back after
   a restart of the store
-- [ ] 2.4 Add the cook screen (`CookActivity`, Wear Compose Material 3): one card per cook, the
-  stage's words from `:ui`, "nothing followed", dimmed past `Staleness` — verify: Roborazzi
-  references for a countdown, two cooks, the cool-down, nothing followed and stale, in English and
-  French
-- [ ] 2.5 Check and build the watch app in `just android-check` and `just android-release`, and
-  upload its screenshots with the theme's on a failed CI run — verify: `just android-check` passes
-- [ ] 2.6 Build, sign and attach the watch's APK in `release.yml`, with its checksum, and document
-  it and its installation in `docs/RELEASE.md` — verify: `just repository-check` passes on the
-  workflow, and `just android-release` writes both APKs
-- [ ] 2.7 Name the watch companion in `CONTEXT.md`, record the stage in `docs/ROADMAP.md` with its
+- [x] 2.4 Add the cook screen (`CookActivity`, Wear Compose Material 3): a dial whose ring fills
+  with the cook's progress, two cooks between two half-rings, three or more in a list under their
+  probe's label (Wear's cards are all clickable, and these would open nothing), the stage's words
+  from `:ui`, "nothing followed", dimmed past `Staleness` — verify: Roborazzi references for a
+  countdown, two and three cooks, the cool-down, nothing followed, and one and two cooks stale, on
+  a large and a small round watch, in English and French
+- [x] 2.5 Check and build the watch app in `just android-check` and `just android-release`, and
+  upload its screenshots with the theme's on a failed CI run; gather the Google Play services
+  licences into its APK too, with 1.7's task moved into a plugin of `android/build-logic` that both
+  APKs apply, and check them in `scripts/check-play-services-licences.sh` — verify: `just
+  android-check` passes
+- [x] 2.6 Build, sign and attach the watch's APK in `release.yml`, both APKs' checksums in one
+  `SHA256SUMS`, and document it and its installation in `docs/RELEASE.md` — verify: `just
+  repository-check` passes on the workflow, and `just android-release` writes both APKs
+- [x] 2.7 Name the watch companion in `CONTEXT.md`, record the stage in `docs/ROADMAP.md` with its
   pending checks, and add its row to the README's status table — verify: `just repository-check`
   passes
-- [ ] 2.8 `just check` passes — verify: `just check` locally; CI gate green on the pull request
+- [x] 2.8 `just check` passes — verify: `just check` locally; CI gate green on the pull request
 
 ## 3. Pull request 3: the ongoing activity, the tile and the complication
 

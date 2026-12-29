@@ -25,10 +25,10 @@ class RelayScheduleTest {
         val schedule = RelaySchedule()
         val cooks = listOf(cook(41))
         assertTrue(schedule.shouldSend(cooks, nowMillis = 0))
-        assertEquals(30_000, schedule.untilHeartbeat(nowMillis = 0))
+        assertEquals(30_000, schedule.untilDue(nowMillis = 0))
         // The same values each second: nothing before 30 seconds.
         for (now in 1_000L..29_000L step 1_000) assertFalse(schedule.shouldSend(cooks, now), "at $now")
-        assertEquals(1_000, schedule.untilHeartbeat(nowMillis = 29_000))
+        assertEquals(1_000, schedule.untilDue(nowMillis = 29_000))
         assertTrue(schedule.shouldSend(cooks, nowMillis = 30_000))
         assertFalse(schedule.shouldSend(cooks, nowMillis = 31_000))
     }
@@ -49,7 +49,7 @@ class RelayScheduleTest {
         assertTrue(schedule.shouldSend(listOf(cook(41)), nowMillis = 0))
         // The last cook ends: "nothing followed" once, then nothing.
         assertTrue(schedule.shouldSend(emptyList(), nowMillis = 5_000))
-        assertNull(schedule.untilHeartbeat(nowMillis = 5_000))
+        assertNull(schedule.untilDue(nowMillis = 5_000))
         assertFalse(schedule.shouldSend(emptyList(), nowMillis = 6_000))
         assertFalse(schedule.shouldSend(emptyList(), nowMillis = 600_000))
         // Until a cook is followed again.
@@ -72,8 +72,35 @@ class RelayScheduleTest {
     @Test
     fun `the first answer tells a watch that nothing is followed`() {
         val schedule = RelaySchedule()
-        assertNull(schedule.untilHeartbeat(nowMillis = 0))
+        // Due at once, cook or not.
+        assertEquals(0, schedule.untilDue(nowMillis = 0))
         assertTrue(schedule.shouldSend(emptyList(), nowMillis = 0))
         assertFalse(schedule.shouldSend(emptyList(), nowMillis = 1_000))
+    }
+
+    @Test
+    fun `the phone's process restarts in the middle of a cook`() {
+        // Probes to restore: no "nothing followed" until they come back.
+        val schedule = RelaySchedule(restoringUntilMillis = 10_000)
+        assertFalse(schedule.shouldSend(emptyList(), nowMillis = 0))
+        assertEquals(10_000, schedule.untilDue(nowMillis = 0))
+        // A watch asking meanwhile waits too.
+        assertFalse(schedule.shouldSend(emptyList(), nowMillis = 1_000, requested = true))
+        // The cook comes back: sent at once, then as usual.
+        assertTrue(schedule.shouldSend(listOf(cook(52)), nowMillis = 2_000))
+        assertEquals(30_000, schedule.untilDue(nowMillis = 2_000))
+        assertTrue(schedule.shouldSend(emptyList(), nowMillis = 3_000))
+        assertFalse(schedule.shouldSend(emptyList(), nowMillis = 4_000))
+    }
+
+    @Test
+    fun `the probes to restore never come back`() {
+        val schedule = RelaySchedule(restoringUntilMillis = 10_000)
+        assertFalse(schedule.shouldSend(emptyList(), nowMillis = 9_999))
+        assertEquals(1, schedule.untilDue(nowMillis = 9_999))
+        // The restoring ends: "nothing followed", once.
+        assertTrue(schedule.shouldSend(emptyList(), nowMillis = 10_000))
+        assertNull(schedule.untilDue(nowMillis = 10_000))
+        assertFalse(schedule.shouldSend(emptyList(), nowMillis = 11_000))
     }
 }

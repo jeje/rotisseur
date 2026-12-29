@@ -40,5 +40,6 @@ Wearable Data Layer (com.google.android.gms:play-services-wearable, with play-se
 play-services-basement and play-services-tasks). These libraries are not open source: they are
 distributed by Google under the Android Software Development Kit License
 (https://developer.android.com/studio/terms). Each lists the open-source components it contains,
-and their licences, in the third_party_licenses.txt of its own archive. The app's build gathers
-those texts into the APK, and Settings shows them under "Google Play services" (docs/RELEASE.md).
+and their licences, in the third_party_licenses.txt of its own archive. The build gathers those
+texts into both APKs, the phone's and the watch's, which link these libraries alike; the phone's
+Settings shows them under "Google Play services" (docs/RELEASE.md).

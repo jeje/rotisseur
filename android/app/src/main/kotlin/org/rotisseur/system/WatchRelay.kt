@@ -33,6 +33,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.rotisseur.cook.Monitors
 import org.rotisseur.cook.watchCooksOf
+import org.rotisseur.watchmessage.RelayRun
 import org.rotisseur.watchmessage.RelaySchedule
 import org.rotisseur.watchmessage.WatchCook
 import org.rotisseur.watchmessage.WatchCooks
@@ -60,29 +61,41 @@ object WatchRelay {
             return
         }
         val cooks = Monitors.probes.map { watchCooksOf(it.values) }.stateIn(scope, SharingStarted.Eagerly, emptyList())
-        scope.launch { relay(cooks, requests, link) }
+        scope.launch {
+            // A process restarted in the middle of a cook: the service restores its probes from
+            // disk within a few seconds, and the watch hears nothing before that.
+            val restoring = MonitoredProbesFile(app).read().isNotEmpty()
+            val restoringUntil = if (restoring) SystemClock.elapsedRealtime() + RESTORING_MILLIS else null
+            relay(cooks, requests, link, RelaySchedule(restoringUntil))
+        }
     }
 
     /**
      * Sends on a change, on the watch's request, and 30 seconds after the last send while a cook
-     * is followed ([RelaySchedule]); waits in between for whichever comes first.
+     * is followed ([schedule]), each message numbered in this process's [RelayRun]; waits in between
+     * for whichever comes first.
      */
-    private suspend fun relay(cooks: StateFlow<List<WatchCook>>, requests: StateFlow<Int>, link: DataLayer) {
-        val schedule = RelaySchedule()
+    private suspend fun relay(
+        cooks: StateFlow<List<WatchCook>>,
+        requests: StateFlow<Int>,
+        link: DataLayer,
+        schedule: RelaySchedule,
+    ) {
+        val run = RelayRun()
         var answered = requests.value
         while (true) {
             val current = cooks.value
             val request = requests.value
             if (schedule.shouldSend(current, SystemClock.elapsedRealtime(), requested = request != answered)) {
-                link.send(WatchCooks(System.currentTimeMillis(), current))
+                link.send(run.message(System.currentTimeMillis(), current))
             }
             answered = request
             val change = merge(
                 cooks.filter { it != current }.map { },
                 requests.filter { it != request }.map { },
             )
-            val heartbeat = schedule.untilHeartbeat(SystemClock.elapsedRealtime())
-            if (heartbeat == null) change.first() else withTimeoutOrNull(heartbeat) { change.first() }
+            val due = schedule.untilDue(SystemClock.elapsedRealtime())
+            if (due == null) change.first() else withTimeoutOrNull(due) { change.first() }
         }
     }
 }
@@ -137,3 +150,10 @@ private const val TAG = "WatchRelay"
 
 /** How long one Data Layer call may take, well under the 30-second heartbeat. */
 private const val CALL_TIMEOUT_MILLIS = 10_000L
+
+/**
+ * How long the relay waits, after the process starts with probes to restore, before it tells the
+ * watch that no cook is followed: the service publishes a restored probe on its first tick, a
+ * second after it starts, and restores none without the permission to connect.
+ */
+private const val RESTORING_MILLIS = 10_000L

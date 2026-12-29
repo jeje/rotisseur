@@ -439,9 +439,11 @@ too.
   the moment the TM7 switches off noted as a time from the cook's end, and the link's state and
   the core's frames read by adb.
 - [ ] **E8 on a watch**: [`follow-cook-cool-down`][cool-down], E8 posted apart, dismissible, so
-  that a paired Wear OS watch can show it. Open: on the brioche, the watch's companion left out
-  the ongoing notification, which is not dismissible, and E8, posted in its place, never reached
-  the watch. Waits for: a real cook, with a paired watch, read by adb, for these six checks:
+  that a paired Wear OS watch can show it, and [`add-wear-os-companion`][wear-companion], whose
+  watch app, of the phone's package, leaves the bridged alerts to the system. Open: on the brioche,
+  the watch's companion left out the ongoing notification, which is not dismissible, and E8,
+  posted in its place, never reached the watch. Waits for: a real cook, with a paired watch, read
+  by adb, for these six checks:
   - [ ] One vibration and the E8 card on the watch at the cook's end.
   - [ ] No second vibration when E8 is updated.
   - [ ] E8 swiped away on the watch leaves the phone too, and the other way round.
@@ -458,6 +460,24 @@ too.
   its text, and the process kept the same pid with no crash and no `WatchRelay` line. Waits for:
   a cook, simulated or real: the cook followed as before, the process alive, at most one
   `WatchRelay` line in logcat.
+- [ ] **A real cook followed on a watch**: [`add-wear-os-companion`][wear-companion], the watch
+  app of its second pull request, whose `watch-companion` scenarios are left to run on a paired
+  watch. Open: the store's Robolectric tests and the cook screen's reference images passed; no
+  watch has run the app. Waits for: the watch app installed over wireless debugging, from a release
+  as [`RELEASE.md`](RELEASE.md#on-a-watch) says, which needs the maintainer's go-ahead for adb to the
+  watch, then a real cook, for these checks:
+  - [ ] The watch app installs from the release's APK, and opens from the watch's app list.
+  - [ ] Opened before the cook, it shows "No cook under way", then the cook within 30 seconds of
+    the probe leaving its charger.
+  - [ ] The core, the target and the time left follow the phone's, and the end time reads in the
+    watch's 12 or 24 hour clock.
+  - [ ] The ring fills as the core climbs, and reads at a glance on the wrist.
+  - [ ] Several cooks, if two probes are at hand: each under its probe's name, between two
+    half-rings.
+  - [ ] The cool-down after the cook ends, then "No cook under way" once following ends.
+  - [ ] "Phone out of reach", dimmed, 2 minutes after the phone leaves; the values back when it
+    returns.
+  - [ ] The bridged alerts still reach the watch, each once.
 - [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
   monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
   with its free memory measured before and during the cook, then its own configuration flashed
@@ -612,6 +632,15 @@ it comes free with stage 3, from what Wear OS bridges from the phone.
   is under way, in [`add-wear-os-companion`][wear-companion], in three pull requests: the phone's
   relay and its messages, then the watch app with its cook screen, then the ongoing activity, the
   tile and the complication.
+- **The watch app and its cook screen**, the second pull request: the app `android/wear`, of the
+  phone's package, built and signed with it in each release ([`RELEASE.md`](RELEASE.md#on-a-watch)),
+  keeps the last message the phone sent and shows each cook in the phone's words, as a dial whose
+  ring fills on the way to the target, the dial the maintainer chose among three drafts: the core,
+  the target, the time left and the end time, the cool-down, "No cook under way", and "Phone out
+  of reach" 2 minutes after the last message ([`UX.md`](UX.md#on-a-paired-watch)). The phone, after
+  its process restarts in the middle of a cook, waits 10 seconds for its cooks to come back before
+  it sends "nothing followed". Tested off a watch, its screens drawn by Robolectric on a large and
+  a small round watch; a watch has not run it yet ([Pending checks](#pending-checks)).
 
 ## Later — Following the cool-down
 

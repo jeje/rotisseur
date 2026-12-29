@@ -72,4 +72,5 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Thermomix | The kitchen appliance that sets up and drives a Sensor cook |
 | Time to target | The probe's elapsed cooking time when the cook reached its target, the last time it did. Known only when the change from cooking to target reached was seen, since the count goes on after the target |
 | Tracker | The icon that rides the Live Update's bar at the core: the logo, its flame white on an aubergine disc, the theme's accent. `ic_live_update_tracker` in the app |
+| Watch companion | The app on a Wear OS watch paired with the phone, of the phone's package: it shows the cooks the watch relay sends, in the phone's words, and "Phone out of reach" once the last message is 2 minutes old. It computes nothing and never opens Bluetooth. The `:wear` module |
 | Watch relay | What the phone sends a nearby watch of the followed cooks, through the Wear OS Data Layer: the values its core already computed, never a Bluetooth link from the watch. `WatchRelay` in the app, its messages in the `:watch-message` module |

@@ -59,10 +59,11 @@ pass.
 | 📉 **The cool-down followed**: once the cook ends, the core goes on falling on screen and in the notification, silently, for 2 hours or until the probe is back in its charger | ✅ tested off the phone, the app started on a phone · during a real cook: not yet |
 | 🩺 **Problems shown, not hidden**: frames that keep arriving cut short or damaged show as "Incomplete data" with a short code to report, on screen and in Home Assistant | ✅ tested on recorded frames · on a phone and a gateway: not yet |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
+| ⌚ **On your watch**: the cooks your phone follows, on a Wear OS watch paired with it, as a dial whose ring fills on the way to the target, in the phone's words, and "Phone out of reach" when it goes. Its tile, complication and icon on the watch face come next | 🚧 cook screen tested off a watch, drawn in tests on a large and a small round watch · on a watch: not yet · 🔜 tile, complication, ongoing activity |
 | 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |
 | 🔥 **Its own logo**, a flame with a rooster inside: on the home screen, themed with the phone's colours, at the head of each notification, lighting up at launch, and riding the Live Update's bar | ✅ icon, themed icon and launch checked on a phone · in the notifications during a cook: not yet |
 | 📏 **Readable across the kitchen**, on a folded or unfolded phone, and with large text | ✅ folded, checked on a phone · unfolded: not yet |
-| 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one | ✅ checked on a phone: the second release over the first, its paired probe kept |
+| 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one, with the watch's beside it | ✅ checked on a phone: the second release over the first, its paired probe kept · the watch's APK: not yet |
 | 📜 **Version and licences in Settings**, the Rust crates' included | ✅ |
 
 ## How it works
@@ -86,9 +87,12 @@ Assistant; later, with every phone and Mac in the house too.
 ## Get the app
 
 Each merge that changes the app attaches a signed APK to the project's releases, which installs
-over the previous one; [`docs/RELEASE.md`](docs/RELEASE.md#installing) says how.
+over the previous one; [`docs/RELEASE.md`](docs/RELEASE.md#installing) says how. The watch's APK
+sits beside it, installed over the watch's wireless debugging
+([`docs/RELEASE.md`](docs/RELEASE.md#on-a-watch)).
 
-You will need a Thermomix Sensor with its charger, and an Android 12 or later phone.
+You will need a Thermomix Sensor with its charger, and an Android 12 or later phone; for the
+watch, a Wear OS 4 or later watch paired with it.
 
 ## What's next
 

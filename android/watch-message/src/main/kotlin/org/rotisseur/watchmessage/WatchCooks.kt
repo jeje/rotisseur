@@ -21,11 +21,20 @@ object WatchPaths {
 }
 
 /**
- * The phone's cooks at [sentAtMillis], on the phone's wall clock: the watch drops a message older
- * than the fresh one it holds. No cook says that the phone follows none.
+ * The phone's cooks at [sentAtMillis], on the phone's wall clock, the [sequence]th message of the
+ * relay's [run]: the watch drops a message older than the fresh one it holds, see [isNewerThan]. No
+ * cook says that the phone follows none. A phone whose relay numbers nothing, as the first release
+ * that relays, sends neither number, read as 0.
  */
 @Serializable
-data class WatchCooks(val sentAtMillis: Long, val cooks: List<WatchCook>)
+data class WatchCooks(
+    val sentAtMillis: Long,
+    val cooks: List<WatchCook>,
+    /** The relay's run: drawn at random when the phone's process starts, never 0. */
+    val run: Long = 0,
+    /** The message's rank in its [run], from 1. */
+    val sequence: Long = 0,
+)
 
 /**
  * One cook: its probe's [label] only when the phone follows several, as the phone's notification
