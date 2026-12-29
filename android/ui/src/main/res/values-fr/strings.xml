@@ -170,4 +170,6 @@
     <string name="settings_licences">Licences open source</string>
     <string name="licence_core_crates">Crates Rust</string>
     <string name="licence_core_crates_licences">Apache-2.0, MIT et autres</string>
+    <string name="licence_play_services">Services Google Play</string>
+    <string name="licence_play_services_licences">Apache-2.0, MIT et autres</string>
 </resources>

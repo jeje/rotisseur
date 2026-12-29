@@ -152,7 +152,7 @@ esphome-check *chips: esphome-build esphome-licences
 # at once, and two rustup installs of one toolchain at once collide.
 [working-directory('android')]
 android-check: android-ndk rust-toolchain
-    ./gradlew --warning-mode fail :core:test :pairing:test :monitoring:test {{ ui_screenshots }} :ui:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+    ./gradlew --warning-mode fail :core:test :pairing:test :monitoring:test :watch-message:test {{ ui_screenshots }} :ui:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
     ../scripts/check-apk-licences.sh app/build/outputs/apk/debug/app-debug.apk
 
 # The release APK, as the release workflow builds it with its run number (docs/RELEASE.md): its

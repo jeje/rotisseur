@@ -449,6 +449,15 @@ too.
   - [ ] The Live Update is absent from the watch.
   - [ ] The watch is connected at the cook's end, so that a missing card is not taken for a
     fault.
+- [ ] **The watch relay on a phone**: [`add-wear-os-companion`][wear-companion] 1.4, the phone
+  app with the watch relay of its first pull request, before any watch has the companion. Open:
+  the JDK and unit tests, lint and the debug build passed; on 2026-12-29, on the phone over adb
+  with no cook, the debug build's process, started in the background, registered its two Data
+  Layer listeners, stayed alive with no crash and wrote no `WatchRelay` line. Then, with the app
+  on screen and still no cook, the "Google Play services" row of the licences in Settings opened
+  its text, and the process kept the same pid with no crash and no `WatchRelay` line. Waits for:
+  a cook, simulated or real: the cook followed as before, the process alive, at most one
+  `WatchRelay` line in logcat.
 - [ ] **Step 4a exit check**: [`add-esphome-home-assistant`][home-assistant] 5.2, a real cook
   monitored in Home Assistant through an M5Stack Atom Lite Bluetooth proxy updated over the air,
   with its free memory measured before and during the cook, then its own configuration flashed
@@ -499,6 +508,7 @@ too.
 [frame-log]: ../openspec/changes/archive/2026-12-28-add-frame-log/tasks.md
 [package]: ../openspec/changes/archive/2026-12-24-add-esphome-package/proposal.md
 [brioche-cook]: research/2026-12-27-brioche-cook.md
+[wear-companion]: ../openspec/changes/add-wear-os-companion/proposal.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
 [pr-24]: https://github.com/jeje/rotisseur/pull/24
 [pr-29]: https://github.com/jeje/rotisseur/pull/29
@@ -554,6 +564,12 @@ too.
   reaches Google Play. A search only: what it finds goes to the maintainer, who decides.
 - iOS left to a contributor with an iPhone: the core is already multiplatform, and the fixtures
   define the expected behaviour.
+- Google Play services' Wearable library, which is not free software, is in the phone app since
+  [`add-wear-os-companion`][wear-companion], for the watch relay: a store that refuses non-free
+  dependencies, F-Droid's main repository among them, would need a build without it. Asked
+  whether to plan a build flavour without the relay or an optional module for it, the maintainer
+  answered: "Nothing for now." The relay stays in `WatchRelay` alone, so that either stays
+  possible.
 
 ## Later — Probe and charger batteries
 
@@ -574,7 +590,7 @@ reason, so the app has no battery tile (`docs/UX.md`).
 
 ## Later — Wear OS companion
 
-A bonus, kept for after stage 4: the cook read on a watch, without unlocking the phone. Part of
+A bonus, first kept for after stage 4: the cook read on a watch, without unlocking the phone. Part of
 it comes free with stage 3, from what Wear OS bridges from the phone.
 
 - **Free with stage 3.** The alerts (target reached, probe lost, cook ended) are ordinary
@@ -590,8 +606,12 @@ it comes free with stage 3, from what Wear OS bridges from the phone.
   computed. The watch never opens its own Bluetooth link: the charger takes two clients, and a
   TM7 holds one.
 - **Order.** During stage 3's real cook, note what a watch shows. The first, on 2026-12-27,
-  showed the alerts above; what it showed of the Live Update was not reported. Then, only if the
-  bridged Live Update falls short, an OpenSpec change for the app, a module under `android/`.
+  showed the alerts above, and the bridged Live Update falls short: the watch's companion leaves
+  out notifications that cannot be dismissed, with "Live Updates bridging: disabled"
+  ([log][brioche-cook]), and the ongoing notification and its Live Update cannot be. So the app
+  is under way, in [`add-wear-os-companion`][wear-companion], in three pull requests: the phone's
+  relay and its messages, then the watch app with its cook screen, then the ongoing activity, the
+  tile and the complication.
 
 ## Later — Following the cool-down
 

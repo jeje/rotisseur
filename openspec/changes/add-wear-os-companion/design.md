@@ -1,0 +1,196 @@
+# Design
+
+## Context
+
+See proposal.md, "Why". On the phone, `MonitorService` publishes every followed cook each second in
+`Monitors.probes`, a `StateFlow` of `MonitorReading`s whose `MonitorState.notification()` already
+holds the notification's values: core, target, stage, progress, chip, ambient, elapsed time, and the
+summary once the cook ended. `:ui`, which does not depend on the core, puts those values in words
+(`ongoingText`, `endedText`, `coolingText`). Times on the phone are monotonic and turn into a time
+of day only to be shown (`wallClock`).
+
+Constraints that shape the design: the probe accepts one client (the phone keeps it); Wear OS's
+Data Layer only links apps with the same package name and the same signing key; its synced data
+items may travel through Google's cloud; another piece of work changes the phone's probe links
+(gateway mode), so the relay must not touch `MonitorService`, `ProbeMonitor` or `ProbeLinkFactory`.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One source of values, the phone's core, and one source of words, `:ui`: the watch duplicates
+  neither a computation nor a string.
+- A relay that reads only what `MonitorService` already publishes, and that does nothing on a phone
+  without Google Play services.
+- Watch surfaces that stay right with no message for a while: stale at 2 minutes on the watch's own
+  wall clock, without waking the watch to find out.
+- Every surface rendered by a screenshot test on a JDK, without an emulator.
+
+**Non-Goals:**
+
+- A transport of Rotisseur's own (Bluetooth from the watch, a socket): the Data Layer carries it.
+- Moving the relay into the Rust core: it is Android-only plumbing, and the values it carries
+  already come from the core.
+
+## Decisions
+
+### Messages, not data items
+
+The phone sends a `MessageClient` message on path `/rotisseur/cook` to every node that has the
+watch's capability `rotisseur_watch` and is `isNearby`; the watch asks on `/rotisseur/cook/request`.
+
+```mermaid
+sequenceDiagram
+    participant S as MonitorService
+    participant R as WatchRelay (phone)
+    participant L as CookListenerService (watch)
+    participant W as Watch surfaces
+    S->>R: Monitors.probes, each second
+    R->>R: map to WatchCooks, keep only changes, or 30 s since the last send
+    R->>L: /rotisseur/cook (nearby nodes with rotisseur_watch)
+    L->>L: store with the watch's wall clock
+    L->>W: screen, ongoing activity, tile and complication updated
+    W-->>R: /rotisseur/cook/request, when the watch app starts
+```
+
+- Data items (`DataClient`) would keep the last state for a watch that missed it, but may be synced
+  through the cloud and persist on Google's side: the spec forbids both. Messages reach only
+  connected nodes and are forgotten once delivered.
+- A message can be lost; the 30-second heartbeat bounds how long while a cook is followed. The
+  request on start covers a watch app that has just opened, and the phone sends again each time
+  the watches in reach that have the capability change (`CapabilityClient.addListener`): a watch
+  back in reach after its last cook ended learns that none is followed, which no heartbeat says.
+- The phone listens to requests in its process (`Wearable.getMessageClient(context).addListener`)
+  rather than with a `WearableListenerService`: the relay needs the process alive anyway, as
+  `MonitorService` keeps it while a cook is followed; with no cook, the answer "nothing followed"
+  is what the watch already shows, unless it missed it while out of reach and the phone's process
+  died before it came back.
+
+### A shared module for the messages
+
+`android/watch-message`, package `org.rotisseur.watchmessage`, is a JVM module, like `:pairing`,
+with no Android and no core:
+
+- `WatchCooks(sentAtMillis, cooks)`, `WatchCook(label?, state)`, `WatchState.Ongoing` and
+  `WatchState.Ended`, mirroring `CookNotification` field for field, the countdown's end as a wall
+  clock time (`readyAtMillis`), since the two devices share no monotonic clock;
+- JSON with kotlinx.serialization, as `:pairing` already does; `ignoreUnknownKeys` so that an older
+  watch app reads a newer phone's message;
+- `RelaySchedule`, the pure rule of when to send (a change, 30 seconds since the last send while a
+  cook is followed, "nothing followed" once), tested on a deterministic clock;
+- `Staleness`, the pure rule of when the watch's values go stale (2 minutes after their reception,
+  on the watch's wall clock), tested the same way. The wall clock rather than `elapsedRealtime`:
+  the tile's and the complication's timelines are in wall clock time, and a stored reception time
+  outlives a restart, where a monotonic one would read as fresh again a few minutes after it. A
+  clock set back reads as stale; one set forward, stale sooner: both err on the side of saying so.
+
+Alternatives: protobuf would add a code generator for a message of a few hundred bytes; putting the
+types in `:monitoring` would drag the core's bindings and native library into the watch.
+
+### The relay in `:app`
+
+`WatchRelay`, started from `RotisseurApplication.onCreate` beside `MonitorService.resume`, collects
+`Monitors.probes`, maps each reading's `notification()` to a `WatchCook` (wall clock through the
+app's `wallClock`, a label only with several cooks), applies `RelaySchedule`, and sends. Google Play
+services errors (no services, no watch API) are caught and logged once at debug level: the app
+follows cooks as without a watch. The mapping is tested in `:app`'s unit tests against
+`CookNotification` values.
+
+The Google Play services libraries are not open source, but each carries the licences of the
+open-source components inside it, in its `third_party_licenses.json` and `.txt`. A Gradle task of
+`:app` gathers them into one asset, which Settings lists after the Rust crates, like every other
+licence. Alternative: Google's OSS licenses plugin, which brings its own screens and a library of
+Google Play services of its own, beside the Settings screen that already lists the others.
+
+### The watch app
+
+`android/wear`, an Android application:
+
+- the same `applicationId` as the phone (`org.rotisseur`, `.debug` in debug), so that the Data Layer
+  pairs them; `com.google.android.wearable.standalone` set to `false`; no Bluetooth permission; no
+  native code;
+- `minSdk` 33, Wear OS 4: a choice, not a library's demand (Wear Compose Material 3 needs 25,
+  ProtoLayout Material 3 26); it leaves out watches still on Wear OS 3 (API 30), and narrows what
+  the screenshots and the notification permission must cover;
+- depends on `:watch-message` and on `:ui` for the strings and the text functions, not on
+  `RotisseurTheme`: the watch takes Wear's Material 3 theme with the watch's dynamic colours;
+- `CookListenerService` (`WearableListenerService`, path prefix `/rotisseur`) stores the last
+  `WatchCooks` with its reception time in a `StateFlow` backed by a small file, then refreshes the
+  ongoing activity, asks for a tile update and a complication update;
+- `CookActivity`, the cook screen: Wear Compose Material 3 (`AppScaffold`, `ScreenScaffold`,
+  `TransformingLazyColumn`), one card per cook, dimmed past `Staleness`;
+- the ongoing activity: a notification on a low-importance channel, `setOnlyAlertOnce`, silent,
+  wrapped by `OngoingActivity` with the app's icon and the status; each post sets
+  `setTimeoutAfter(2 minutes)`, so that the system removes it when the phone falls silent, without
+  a timer on the watch;
+- `CookTileService`: ProtoLayout Material 3, a timeline of two entries, the fresh layout until the
+  stale time and the dimmed one after, so the tile goes stale without a wake-up;
+- `CookComplicationService`: `SHORT_TEXT` (the chip, else the core) and `RANGED_VALUE` (the
+  progress), as a timeline whose entry is valid until the stale time and whose default is a dash.
+
+### Version code and signing
+
+The watch's version code is the phone's plus a fixed offset in `gradle.properties`
+(`rotisseur.wearVersionCodeOffset`), so that both APKs of a release keep distinct codes, as an
+app store with several APKs requires. The release workflow builds both, unsigned, and `apksigner`
+signs both with the same key in the same job; the watch's APK gets its own checksum and is attached
+to the same release.
+
+### Installing the watch app
+
+Until Google Play, a person installs the watch's APK by hand, as the phone's: over the watch's
+wireless debugging (developer options), with `adb pair`, `adb connect` and `adb install`, once per
+release, since nothing updates an APK installed outside a store. `docs/RELEASE.md` gives the steps.
+Google Play, later, offers the watch app from the phone app's listing, on the Wear OS form factor.
+
+A phone and a watch one release apart must still understand each other: the JSON ignores unknown
+fields, and a field added later gets a default, so that a newer phone's message reads on an older
+watch and the reverse.
+
+### Screenshots
+
+Roborazzi on Robolectric, as `:ui` does, at the same SDK: the cook screen on a round watch
+configuration; the tile, inflated by `TileRenderer` into a view; the complication, drawn by
+`ComplicationDrawable` into a bitmap; the ongoing activity, whose look the system draws, as its
+icon and status laid out by a test-only composable, labelled as such.
+
+## Risks / Trade-offs
+
+- [A watch reached only over the cloud shows nothing] → expected by the spec; the screen says the
+  phone is out of reach, and the bridged alerts still arrive.
+- [A message lost while nothing changes] → heartbeat every 30 seconds; stale only after 2 minutes,
+  so four messages would have to be lost in a row.
+- [`:ui` brings the phone's Material 3 into the watch APK] → a few hundred kilobytes; worth one
+  source of strings. Splitting the strings into their own module stays possible later.
+- [Same file as another piece of work] → outside its new modules, the change touches
+  `RotisseurApplication.kt`, `MainActivity.kt`, `app/build.gradle.kts`, `settings.gradle.kts`,
+  `libs.versions.toml`, `gradle.properties`, `:ui`'s `SettingsScreen.kt` and two `strings.xml`,
+  the `justfile`, `scripts/check-apk-licences.sh` and `NOTICE`, each by a few lines, and neither
+  `MonitorService`, `ProbeMonitor` nor `ProbeLinkFactory`.
+- [Wear OS's own bridging changes, and starts showing the Live Update] → the watch would show both;
+  the companion's surfaces are its own, and the ongoing notification's bridging stays off as today.
+
+## Open Questions
+
+Decided during exploration without the maintainer, to be confirmed before more code:
+
+- Messages only, or data items too (a cloud relay, but the last state kept for a watch that missed
+  it).
+- Stale at 2 minutes, or another delay; dimmed, or hidden.
+- `minSdk` 33 (Wear OS 4), or 30 (Wear OS 3).
+- The watch's dynamic colours, or Rotisseur's own.
+
+Settled since:
+
+- The module `android/watch-message`, package `org.rotisseur.watchmessage`, named after its module
+  beside the watch app's `org.rotisseur.wear`; one change in three pull requests.
+- A distribution without Google Play services: nothing for now, in the maintainer's words. The
+  relay stays silent where the library finds no Google Play services, and stays in `WatchRelay`
+  alone, so that a build flavour without it, or an optional module, stays possible later
+  (`docs/ROADMAP.md`, stage 7).
+
+## Migration Plan
+
+Nothing to migrate: a new module and a relay that sends nothing until a watch with the companion is
+in reach. Rollback is removing the watch app; the phone app's behaviour without a watch is
+unchanged.

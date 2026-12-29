@@ -228,9 +228,18 @@ Cargo already fetched (`--frozen`), and fails when a crate's licence is missing 
 
 Settings lists it as "Rust crates", after the theme's licences, and opens its text like theirs.
 
+The Google Play services libraries the watch relay needs are not open source, but contain
+open-source components whose licences ask the same. Each library's archive lists those components
+in its `third_party_licenses.json`, which points into its `third_party_licenses.txt`. The app's
+`gather<Variant>PlayServicesLicences` task reads them from every `com.google.android.gms` archive
+in the variant's runtime classpath, and writes `assets/licenses/Google-Play-services.txt`: the
+libraries, then each licence text after the list of the components it covers. It fails when an
+archive lacks either file. Settings lists it as "Google Play services", after the Rust crates.
+
 `scripts/check-apk-licences.sh` checks an APK against `cargo tree`, independently of cargo-about:
-every crate the core links must appear under a licence text. `just android-check` runs it on the
-debug APK, and `just android-release` on the release APK.
+every crate the core links must appear under a licence text. It checks too that the APK carries
+the Google Play services licences. `just android-check` runs it on the debug APK, and
+`just android-release` on the release APK.
 
 ## The ESPHome gateway
 

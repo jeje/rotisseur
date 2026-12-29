@@ -185,6 +185,7 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
 | Settings rows | Follow automatically / Version / Open-source licences | Suivre automatiquement / Version / Licences open source |
 | Follow automatically, its line | Starts following when you take a probe out of its charger. | Le suivi démarre quand vous sortez une sonde de son chargeur. |
 | Settings, the core's licences | Rust crates, under "Apache-2.0, MIT and others" | Crates Rust, sous « Apache-2.0, MIT et autres » |
+| Settings, Google Play services' licences | Google Play services, under "Apache-2.0, MIT and others" | Services Google Play, sous « Apache-2.0, MIT et autres » |
 
 - **B1** shows once the last probe is forgotten, rather than the wizard; "Pair a probe" leads
   from it to A1. On first launch the wizard shows instead.
@@ -206,8 +207,9 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
   before, with its year when not this year; times and dates in the phone's own format.
 - **Settings** (gear) holds "Follow automatically", a switch on by default, then the app version
   and the open-source licences, each opening its text: the theme's typeface and icons, then the
-  Rust crates the core links, whose text lists, before each licence, the crates it covers. The
-  language follows the phone.
+  Rust crates the core links, whose text lists, before each licence, the crates it covers, then
+  the open-source components inside Google Play services, listed the same way. The language
+  follows the phone.
 - **Follow automatically** starts following a saved probe when it is taken out of its charger,
   even with the app closed and the phone locked: Android tells Rotisseur when the charger starts
   advertising. Turned off, a probe is followed only from the list. A probe whose following the
