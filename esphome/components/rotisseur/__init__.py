@@ -5,6 +5,7 @@ connect, what to read and what each entity reads. Release tags carry the objects
 `just esphome-build` writes them.
 """
 
+import logging
 from pathlib import Path
 
 import esphome.codegen as cg
@@ -20,17 +21,28 @@ from esphome.components.esp32.const import (
 from esphome.components.esp32_ble import BTLoggers
 import esphome.config_validation as cv
 from esphome.const import (
+    CONF_DEVICE_ID,
+    CONF_DISABLED_BY_DEFAULT,
     CONF_ID,
+    CONF_INTERNAL,
     CONF_MAC_ADDRESS,
+    CONF_NAME,
+    DEVICE_CLASS_BATTERY,
     DEVICE_CLASS_DURATION,
+    DEVICE_CLASS_SIGNAL_STRENGTH,
     DEVICE_CLASS_TEMPERATURE,
     ENTITY_CATEGORY_DIAGNOSTIC,
     ICON_TIMER,
     STATE_CLASS_MEASUREMENT,
     UNIT_CELSIUS,
+    UNIT_DECIBEL_MILLIWATT,
     UNIT_MINUTE,
+    UNIT_PERCENT,
+    UNIT_SECOND,
 )
 from esphome.core import CORE
+
+_LOGGER = logging.getLogger(__name__)
 
 AUTO_LOAD = ["esp32_ble_client", "sensor", "text_sensor"]
 DEPENDENCIES = ["esp32_ble_tracker"]
@@ -43,6 +55,12 @@ CONF_REMAINING_TIME = "remaining_time"
 CONF_COOK_STATE = "cook_state"
 CONF_LINK_STATE = "link_state"
 CONF_INCOMPLETE_DATA = "incomplete_data"
+CONF_ESTIMATE = "estimate"
+CONF_ELAPSED_COOKING_TIME = "elapsed_cooking_time"
+CONF_PROBE_BATTERY = "probe_battery"
+CONF_PROBE_SIGNAL = "probe_signal"
+CONF_LINK_SIGNAL = "link_signal"
+CONF_DRIVER = "driver"
 CONF_DUMP_FRAMES = "dump_frames"
 
 # The Rust target the core is built for, per supported chip. The C6 adds atomics to the C3's
@@ -67,6 +85,11 @@ ThermomixSensor = rotisseur_ns.class_(
 )
 
 
+# Hidden until the user enables it in Home Assistant: the entity still reaches the native API and
+# the event stream.
+_DISABLED_BY_DEFAULT = {cv.Optional(CONF_DISABLED_BY_DEFAULT, default=True): cv.boolean}
+
+
 def _temperature_schema():
     return sensor.sensor_schema(
         unit_of_measurement=UNIT_CELSIUS,
@@ -74,6 +97,16 @@ def _temperature_schema():
         device_class=DEVICE_CLASS_TEMPERATURE,
         state_class=STATE_CLASS_MEASUREMENT,
     )
+
+
+def _signal_schema():
+    return sensor.sensor_schema(
+        unit_of_measurement=UNIT_DECIBEL_MILLIWATT,
+        accuracy_decimals=0,
+        device_class=DEVICE_CLASS_SIGNAL_STRENGTH,
+        state_class=STATE_CLASS_MEASUREMENT,
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+    ).extend(_DISABLED_BY_DEFAULT)
 
 
 # One key per entity; the README's entity table lists the same keys, which a test checks.
@@ -87,6 +120,31 @@ SENSORS = {
         accuracy_decimals=0,
         device_class=DEVICE_CLASS_DURATION,
     ),
+    # The probe's own estimate, in seconds, before the remaining time's smoothing and rounding:
+    # disabled by default, since it would show a second remaining time.
+    CONF_ESTIMATE: sensor.sensor_schema(
+        unit_of_measurement=UNIT_SECOND,
+        accuracy_decimals=0,
+        device_class=DEVICE_CLASS_DURATION,
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+    ).extend(_DISABLED_BY_DEFAULT),
+    # No state class: a duration that restarts with each cook, not a measurement to average.
+    CONF_ELAPSED_COOKING_TIME: sensor.sensor_schema(
+        unit_of_measurement=UNIT_SECOND,
+        accuracy_decimals=0,
+        device_class=DEVICE_CLASS_DURATION,
+    ),
+    CONF_PROBE_BATTERY: sensor.sensor_schema(
+        unit_of_measurement=UNIT_PERCENT,
+        accuracy_decimals=0,
+        device_class=DEVICE_CLASS_BATTERY,
+        state_class=STATE_CLASS_MEASUREMENT,
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+    ),
+    # The probe's signal as the device it joins hears it, and the gateway's own link to that
+    # device: disabled by default, as ESPHome's own signal sensors are.
+    CONF_PROBE_SIGNAL: _signal_schema(),
+    CONF_LINK_SIGNAL: _signal_schema(),
 }
 TEXT_SENSORS = {
     CONF_COOK_STATE: text_sensor.text_sensor_schema(),
@@ -96,6 +154,29 @@ TEXT_SENSORS = {
     CONF_INCOMPLETE_DATA: text_sensor.text_sensor_schema(
         entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
     ),
+    # The key of the driver that follows the probe, which tells a client what rules its other
+    # entities follow.
+    CONF_DRIVER: text_sensor.text_sensor_schema(
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+    ),
+}
+
+# The standard name of each entity, by which a client of the event stream finds it; the README's
+# entity table gives the same names, which a test checks.
+NAMES = {
+    CONF_CORE_TEMPERATURE: "Core temperature",
+    CONF_AMBIENT_TEMPERATURE: "Ambient temperature",
+    CONF_TARGET_TEMPERATURE: "Target temperature",
+    CONF_REMAINING_TIME: "Remaining time",
+    CONF_ESTIMATE: "Estimate",
+    CONF_ELAPSED_COOKING_TIME: "Elapsed cooking time",
+    CONF_PROBE_BATTERY: "Probe battery",
+    CONF_PROBE_SIGNAL: "Probe signal",
+    CONF_LINK_SIGNAL: "Link signal",
+    CONF_COOK_STATE: "Cook state",
+    CONF_LINK_STATE: "Link state",
+    CONF_INCOMPLETE_DATA: "Incomplete data",
+    CONF_DRIVER: "Driver",
 }
 
 
@@ -110,12 +191,54 @@ def _empty_address_as_none(probe):
     return probe
 
 
+def _device_to_entities(probe):
+    # A probe's device goes to each of its entities that names none, before ESPHome validates
+    # them: a probe moves to its device in one line, and two probes on two devices keep the
+    # standard names, which ESPHome refuses twice on one device.
+    if not isinstance(probe, dict) or not probe.get(CONF_DEVICE_ID):
+        return probe
+    probe = probe.copy()
+    for key in NAMES:
+        entity = probe.get(key)
+        if isinstance(entity, dict) and CONF_DEVICE_ID not in entity:
+            probe[key] = {**entity, CONF_DEVICE_ID: probe[CONF_DEVICE_ID]}
+    return probe
+
+
+def _warn_renamed(probe):
+    # A client of the event stream finds an entity by its standard name, on the device of its
+    # probe's Driver entity: one renamed here, or moved to another device, drops out of the
+    # stream, while one renamed in Home Assistant's interface stays in it.
+    for key, standard in NAMES.items():
+        entity = probe.get(key)
+        if not entity or entity.get(CONF_INTERNAL):
+            continue
+        name = entity.get(CONF_NAME)
+        if name != standard:
+            _LOGGER.warning(
+                "Rotisseur entity '%s' is not named '%s', its standard name: a client of the "
+                "event stream will not find it. Rename it in Home Assistant instead",
+                name,
+                standard,
+            )
+        elif entity.get(CONF_DEVICE_ID) != probe.get(CONF_DEVICE_ID):
+            _LOGGER.warning(
+                "Rotisseur entity '%s' is not on its probe's device: a client of the event "
+                "stream will not find it",
+                name,
+            )
+    return probe
+
+
 THERMOMIX_SENSOR_SCHEMA = cv.All(
     _empty_address_as_none,
+    _device_to_entities,
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(ThermomixSensor),
             cv.Optional(CONF_MAC_ADDRESS): cv.mac_address,
+            # The ESPHome device the probe's entities belong to, unless one names its own.
+            cv.Optional(CONF_DEVICE_ID): cv.sub_device_id,
             # Off by default, as `dump_frames` is in ESPHome's own frame components: on, the
             # debug log shows each frame the probe sends.
             cv.Optional(CONF_DUMP_FRAMES, default=False): cv.boolean,
@@ -126,6 +249,7 @@ THERMOMIX_SENSOR_SCHEMA = cv.All(
     .extend(cv.COMPONENT_SCHEMA)
     .extend(esp32_ble_tracker.ESP_BLE_DEVICE_SCHEMA),
     esp32_ble.consume_connection_slots(1, "rotisseur"),
+    _warn_renamed,
 )
 
 

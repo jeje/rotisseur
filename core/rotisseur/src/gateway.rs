@@ -6,8 +6,9 @@
 //! driver claims, or only the configured address. It takes what the board reports (advertising
 //! packets, connection events and frames, each with the board's time) and answers what to do next:
 //! connect, run the driver's next connection step, or drop a silent connection. Between those, it
-//! gives what to show: the latest values, the link state, the remaining time and the frame problem,
-//! and the [`Entities`] a board publishes, with those that changed since it last published.
+//! gives what to show: the latest values, the link state, the remaining time, the frame problem and
+//! the signal strength of the probe link, and the [`Entities`] a board
+//! publishes, with those that changed since it last published.
 //!
 //! The link is kept open: after a connection ends, for any reason, or an attempt fails, the next
 //! advertising packet of the monitored device brings a new attempt. A connection that turns silent
@@ -25,9 +26,10 @@ use rotisseur_domain::cook_progress::{CookProgress, RemainingTime};
 use rotisseur_domain::driver::{
     Advertisement, Driver, FrameContent, FrameError, GattOperation, Session, Uuid,
 };
-use rotisseur_domain::frame_problems::{FrameHealth, FrameProblem};
+use rotisseur_domain::frame_problems::{FrameHealth, FrameProblem, THRESHOLD};
 use rotisseur_domain::link::{LinkState, LinkTracker};
 use rotisseur_domain::model::{ChannelKind, CookState, Snapshot, Timestamp};
+use rotisseur_domain::signal::measured_rssi;
 
 use crate::{AnyDriver, AnySession, claimant};
 
@@ -50,6 +52,10 @@ impl DeviceAddress {
         self.0
     }
 }
+
+/// How often the board reads the signal strength of an open connection, in milliseconds: as often
+/// as the app reads its own.
+pub const SIGNAL_INTERVAL_MILLIS: u64 = 5_000;
 
 /// What the board does next with its Bluetooth stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,6 +107,11 @@ pub struct Gateway {
     progress: CookProgress,
     /// The frames rejected in a row, across connections.
     health: FrameHealth,
+    /// The signal strength at which the board hears the device it connects to, over the open
+    /// connection, in dBm; `None` without a connection or a measure.
+    link_signal: Option<i8>,
+    /// When the board was last asked to read the signal strength, over the open connection.
+    signal_read: Option<Timestamp>,
     /// What the board last published.
     publisher: Publisher,
 }
@@ -121,6 +132,8 @@ impl Gateway {
             link: LinkTracker::new(&driver),
             progress: CookProgress::new(),
             health: FrameHealth::new(),
+            link_signal: None,
+            signal_read: None,
             publisher: Publisher::new(),
         }
     }
@@ -168,6 +181,8 @@ impl Gateway {
         self.session = self.driver.open_session();
         self.kept = self.shown;
         self.link.on_connected(at);
+        self.link_signal = None;
+        self.signal_read = None;
         self.connection = Connection::Open { next_step: 0 };
     }
 
@@ -231,7 +246,39 @@ impl Gateway {
             }
             Connection::Connecting | Connection::Closed => {}
         }
+        self.link_signal = None;
         self.connection = Connection::Closed;
+    }
+
+    /// Whether the board reads the signal strength of the open connection at `now`: once the
+    /// connection has opened, then every [`SIGNAL_INTERVAL_MILLIS`]. The board passes the reading
+    /// to [`on_signal`](Self::on_signal).
+    pub fn signal_due(&mut self, now: Timestamp) -> bool {
+        if !matches!(self.connection, Connection::Open { .. }) {
+            return false;
+        }
+        let due =
+            self.signal_read.is_none_or(|read| now.millis_since(read) >= SIGNAL_INTERVAL_MILLIS);
+        if due {
+            self.signal_read = Some(now);
+        }
+        due
+    }
+
+    /// Takes the signal strength at which the board hears the device it connects to, over the open
+    /// connection, in dBm as its Bluetooth stack reported it: 127, "not available", reads unknown. A reading
+    /// outside an open connection is ignored.
+    pub fn on_signal(&mut self, reported_dbm: i32) {
+        if matches!(self.connection, Connection::Open { .. } | Connection::Dropping) {
+            self.link_signal = measured_rssi(reported_dbm);
+        }
+    }
+
+    /// The signal strength at which the board hears the device it connects to, over the open
+    /// connection, in dBm; `None` without a connection or a measure.
+    #[must_use]
+    pub const fn link_signal(&self) -> Option<i8> {
+        self.link_signal
     }
 
     /// What to do at `now`, asked by the board regularly: [`Action::Drop`] once, when the open
@@ -276,6 +323,8 @@ impl Gateway {
     pub fn entities(&self, now: Timestamp) -> Entities {
         Entities::new(&self.shown, self.remaining_time(now), self.link_state(now))
             .with_frame_problem(self.frame_problem())
+            .with_link_signal(self.link_signal)
+            .with_driver(Some(self.driver.key()))
     }
 
     /// The entities' values at `now`, to publish, with those that changed since the last call
@@ -309,11 +358,27 @@ pub enum Entity {
     /// Incomplete data: the frame problem's code and content, as [`incomplete_data_name`] gives
     /// them, or `none`. A diagnostic entity.
     IncompleteData,
+    /// The probe's estimate of the remaining time, in seconds, as the driver decoded it: neither
+    /// smoothed nor rounded. A diagnostic entity, so that a client rebuilds the cook progress from
+    /// the probe's own input.
+    Estimate,
+    /// Time since the cook entered the cooking state, in seconds, as the driver decoded it.
+    ElapsedCookingTime,
+    /// The probe's battery level, in percent. A diagnostic entity.
+    Battery,
+    /// The probe's signal strength as the charger hears it, in dBm. A diagnostic entity.
+    ProbeSignal,
+    /// The signal strength of the probe link: how the gateway hears the device it connects to, the
+    /// charger for the Thermomix Sensor, in dBm. A diagnostic entity.
+    LinkSignal,
+    /// The key of the driver that follows the probe, such as `thermomix-sensor`: a client reads by
+    /// it which probe the entities describe. A diagnostic entity, published once.
+    Driver,
 }
 
 impl Entity {
     /// Every entity.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 13] = [
         Self::CoreTemperature,
         Self::AmbientTemperature,
         Self::TargetTemperature,
@@ -321,11 +386,17 @@ impl Entity {
         Self::CookState,
         Self::LinkState,
         Self::IncompleteData,
+        Self::Estimate,
+        Self::ElapsedCookingTime,
+        Self::Battery,
+        Self::ProbeSignal,
+        Self::LinkSignal,
+        Self::Driver,
     ];
 
     /// The entity's bit in [`Changed::bits`].
     #[must_use]
-    pub const fn bit(self) -> u8 {
+    pub const fn bit(self) -> u16 {
         1 << match self {
             Self::CoreTemperature => 0,
             Self::AmbientTemperature => 1,
@@ -334,13 +405,53 @@ impl Entity {
             Self::CookState => 4,
             Self::LinkState => 5,
             Self::IncompleteData => 6,
+            Self::Estimate => 7,
+            Self::ElapsedCookingTime => 8,
+            Self::Battery => 9,
+            Self::ProbeSignal => 10,
+            Self::Driver => 11,
+            Self::LinkSignal => 12,
         }
+    }
+
+    /// The entity's standard name, the one the package, the example and the README give it, and
+    /// the one a client reads the gateway's entities by.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::CoreTemperature => "Core temperature",
+            Self::AmbientTemperature => "Ambient temperature",
+            Self::TargetTemperature => "Target temperature",
+            Self::RemainingTime => "Remaining time",
+            Self::CookState => "Cook state",
+            Self::LinkState => "Link state",
+            Self::IncompleteData => "Incomplete data",
+            Self::Estimate => "Estimate",
+            Self::ElapsedCookingTime => "Elapsed cooking time",
+            Self::Battery => "Probe battery",
+            Self::ProbeSignal => "Probe signal",
+            Self::LinkSignal => "Link signal",
+            Self::Driver => "Driver",
+        }
+    }
+
+    /// The entity whose standard name is `name`, exactly.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|entity| entity.name() == name)
+    }
+
+    /// Whether the entity's value is a text, published as a text sensor; the others are numbers,
+    /// published as sensors.
+    #[must_use]
+    pub const fn is_text(self) -> bool {
+        matches!(self, Self::CookState | Self::LinkState | Self::IncompleteData | Self::Driver)
     }
 }
 
 /// The entities whose value changed since the last publication.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Changed(u8);
+pub struct Changed(u16);
 
 impl Changed {
     /// Whether `entity` changed.
@@ -357,7 +468,7 @@ impl Changed {
 
     /// One bit per changed entity, [`Entity::bit`].
     #[must_use]
-    pub const fn bits(self) -> u8 {
+    pub const fn bits(self) -> u16 {
         self.0
     }
 
@@ -389,10 +500,28 @@ pub struct Entities {
     /// The frame problem, `None` without one. Its count is not published: the entity changes
     /// when the problem appears, changes code or content, or clears.
     pub frame_problem: Option<FrameProblem>,
+    /// The probe's estimate of the remaining time, in seconds, as the driver decoded it: unknown
+    /// while the probe has none.
+    pub estimate_seconds: Option<u32>,
+    /// Time since the cook entered the cooking state, in seconds, as the driver decoded it:
+    /// unknown while the probe gives none.
+    pub elapsed_cooking_seconds: Option<u32>,
+    /// The probe's battery level, in percent, unknown until the probe reports one.
+    pub battery_percent: Option<u8>,
+    /// The probe's signal strength as the charger hears it, in dBm, unknown until the probe
+    /// reports one.
+    pub signal_dbm: Option<i8>,
+    /// The signal strength of the probe link, in dBm: unknown without a connection or a measure
+    /// ([`with_link_signal`](Self::with_link_signal)).
+    pub link_signal_dbm: Option<i8>,
+    /// The key of the driver that follows the probe, unknown until given
+    /// ([`with_driver`](Self::with_driver)).
+    pub driver: Option<&'static str>,
 }
 
 impl Entities {
-    /// The entities that show `snapshot`, with `remaining` and `link`, and no frame problem.
+    /// The entities that show `snapshot`, with `remaining` and `link`, no frame problem, no
+    /// link signal and no driver.
     #[must_use]
     pub fn new(snapshot: &Snapshot, remaining: RemainingTime, link: LinkState) -> Self {
         let celsius = |kind| snapshot.channels.get(kind).map(|channel| channel.celsius);
@@ -404,6 +533,12 @@ impl Entities {
             cook_state: snapshot.cook.map(|cook| cook.state),
             link_state: link,
             frame_problem: None,
+            estimate_seconds: snapshot.cook.and_then(|cook| cook.remaining_seconds),
+            elapsed_cooking_seconds: snapshot.cook.and_then(|cook| cook.elapsed_cooking_seconds),
+            battery_percent: snapshot.battery_percent,
+            signal_dbm: snapshot.signal_dbm,
+            link_signal_dbm: None,
+            driver: None,
         }
     }
 
@@ -413,8 +548,20 @@ impl Entities {
         Self { frame_problem: problem, ..self }
     }
 
-    /// Every entity unknown, the link waiting, no frame problem: what Home Assistant shows before
-    /// any publication.
+    /// The same entities, with `dbm` as the signal strength of the probe link.
+    #[must_use]
+    pub const fn with_link_signal(self, dbm: Option<i8>) -> Self {
+        Self { link_signal_dbm: dbm, ..self }
+    }
+
+    /// The same entities, with `driver` as the key of the driver that follows the probe.
+    #[must_use]
+    pub const fn with_driver(self, driver: Option<&'static str>) -> Self {
+        Self { driver, ..self }
+    }
+
+    /// Every entity unknown, the link waiting, no frame problem, no driver: what Home Assistant
+    /// shows before any publication.
     const UNKNOWN: Self = Self {
         core_celsius: None,
         ambient_celsius: None,
@@ -423,11 +570,17 @@ impl Entities {
         cook_state: None,
         link_state: LinkState::Waiting,
         frame_problem: None,
+        estimate_seconds: None,
+        elapsed_cooking_seconds: None,
+        battery_percent: None,
+        signal_dbm: None,
+        link_signal_dbm: None,
+        driver: None,
     };
 
-    /// The entities whose published value differs from `earlier`'s. A cook state that turns
-    /// unknown is not published: a text has no unknown value.
-    fn changed_since(&self, earlier: &Self) -> Changed {
+    /// The entities whose published value differs from `earlier`'s. A cook state or a driver that
+    /// turns unknown is not published: a text has no unknown value.
+    pub fn changed_since(&self, earlier: &Self) -> Changed {
         let bits = |celsius: Option<f32>| celsius.map(f32::to_bits);
         let cook_state = self.cook_state.map(cook_state_name);
         Changed::default()
@@ -451,6 +604,15 @@ impl Entities {
                 incomplete_data_name(self.frame_problem)
                     != incomplete_data_name(earlier.frame_problem),
             )
+            .with_if(Entity::Estimate, self.estimate_seconds != earlier.estimate_seconds)
+            .with_if(
+                Entity::ElapsedCookingTime,
+                self.elapsed_cooking_seconds != earlier.elapsed_cooking_seconds,
+            )
+            .with_if(Entity::Battery, self.battery_percent != earlier.battery_percent)
+            .with_if(Entity::ProbeSignal, self.signal_dbm != earlier.signal_dbm)
+            .with_if(Entity::LinkSignal, self.link_signal_dbm != earlier.link_signal_dbm)
+            .with_if(Entity::Driver, self.driver.is_some() && self.driver != earlier.driver)
     }
 }
 
@@ -511,6 +673,26 @@ pub const fn cook_state_name(state: CookState) -> &'static CStr {
     }
 }
 
+/// The cook state that `name` gives, the reverse of [`cook_state_name`]; `None` for a name it
+/// never gives. The gateway does not publish the raw value of a state no driver mapping knows, so
+/// `unrecognized` reads back with [`UNPUBLISHED_RAW`], a value no probe sends.
+#[must_use]
+pub fn cook_state_from_name(name: &str) -> Option<CookState> {
+    Some(match name {
+        "idle" => CookState::Idle,
+        "target_set" => CookState::TargetSet,
+        "cooking" => CookState::Cooking,
+        "target_reached" => CookState::TargetReached,
+        "resting" => CookState::Resting,
+        "ended" => CookState::Ended,
+        "unrecognized" => CookState::Unknown { raw: UNPUBLISHED_RAW },
+        _ => return None,
+    })
+}
+
+/// The raw value of an unrecognized cook state read back from its name, which leaves it out.
+pub const UNPUBLISHED_RAW: u32 = u32::MAX;
+
 /// The link state's name as the link state entity reads it.
 #[must_use]
 pub const fn link_state_name(state: LinkState) -> &'static CStr {
@@ -521,6 +703,21 @@ pub const fn link_state_name(state: LinkState) -> &'static CStr {
         LinkState::Lost => c"lost",
         LinkState::Docked => c"docked",
     }
+}
+
+/// The link state that `name` gives, the reverse of [`link_state_name`]; `None` for a name it
+/// never gives. The name leaves out when a silent link was last heard: the caller gives it as
+/// `silent_since`.
+#[must_use]
+pub fn link_state_from_name(name: &str, silent_since: Timestamp) -> Option<LinkState> {
+    Some(match name {
+        "waiting" => LinkState::Waiting,
+        "connected" => LinkState::Connected,
+        "silent" => LinkState::Silent { since: silent_since },
+        "lost" => LinkState::Lost,
+        "docked" => LinkState::Docked,
+        _ => return None,
+    })
 }
 
 /// The frame problem's code and content as the incomplete data entity reads them, `F1 · status`,
@@ -539,4 +736,28 @@ pub const fn incomplete_data_name(problem: Option<FrameProblem>) -> &'static CSt
         (FrameError::BadChecksum, FrameContent::CookSetup) => c"F2 · setup",
         (FrameError::BadChecksum, FrameContent::Battery) => c"F2 · battery",
     }
+}
+
+/// The frame problem that `name` gives, the reverse of [`incomplete_data_name`]: `None` for
+/// `none` and for a name it never gives. The name leaves out the count and the lengths: the
+/// problem reads back with [`frame_problems::THRESHOLD`] rejections in a row, the count that
+/// raises one, and a wrong length of zero expected and zero received.
+///
+/// [`frame_problems::THRESHOLD`]: rotisseur_domain::frame_problems::THRESHOLD
+#[must_use]
+pub fn incomplete_data_from_name(name: &str) -> Option<FrameProblem> {
+    let (code, content) = name.split_once(" · ")?;
+    let error = match code {
+        "F1" => FrameError::WrongLength { expected: 0, actual: 0 },
+        "F2" => FrameError::BadChecksum,
+        _ => return None,
+    };
+    let content = match content {
+        "temperatures" => FrameContent::Temperatures,
+        "status" => FrameContent::CookStatus,
+        "setup" => FrameContent::CookSetup,
+        "battery" => FrameContent::Battery,
+        _ => return None,
+    };
+    Some(FrameProblem { content, error, rejected_in_a_row: THRESHOLD })
 }

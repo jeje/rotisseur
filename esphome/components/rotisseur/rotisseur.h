@@ -8,10 +8,10 @@
 #include <stdint.h>
 
 // Storage for one gateway, in 32-bit words; its contents belong to the library.
-#define ROTISSEUR_GATEWAY_WORDS 192
+#define ROTISSEUR_GATEWAY_WORDS 224
 
 // The size of [`RotisseurGateway`] in bytes, for a `static_assert` on the firmware's side.
-#define ROTISSEUR_GATEWAY_SIZE 768
+#define ROTISSEUR_GATEWAY_SIZE 896
 
 // The alignment of [`RotisseurGateway`] in bytes, for a `static_assert` on the firmware's side.
 #define ROTISSEUR_GATEWAY_ALIGN 4
@@ -36,6 +36,24 @@
 
 // Incomplete data changed: a frame problem appeared, changed code or content, or cleared.
 #define ROTISSEUR_CHANGED_INCOMPLETE_DATA 64
+
+// The probe's estimate changed.
+#define ROTISSEUR_CHANGED_ESTIMATE 128
+
+// Elapsed cooking time changed.
+#define ROTISSEUR_CHANGED_ELAPSED_COOKING_TIME 256
+
+// The probe's battery level changed.
+#define ROTISSEUR_CHANGED_PROBE_BATTERY 512
+
+// The probe's signal strength changed.
+#define ROTISSEUR_CHANGED_PROBE_SIGNAL 1024
+
+// The driver is published: on the first publication only.
+#define ROTISSEUR_CHANGED_DRIVER 2048
+
+// The link's signal strength changed.
+#define ROTISSEUR_CHANGED_LINK_SIGNAL 4096
 
 // What the firmware does next with its Bluetooth stack.
 typedef enum RotisseurActionKind {
@@ -110,8 +128,21 @@ typedef struct RotisseurEntities {
   // Incomplete data, a static string: the frame problem's code and content, as `F1 · status`,
   // or `none`.
   const char *incomplete_data;
+  // The probe's estimate of the remaining time, in seconds, as the driver decoded it.
+  float estimate_seconds;
+  // Time since the cook entered the cooking state, in seconds.
+  float elapsed_cooking_seconds;
+  // The probe's battery level, in percent.
+  float probe_battery_percent;
+  // The probe's signal strength as the device the gateway connects to hears it, in dBm.
+  float probe_signal_dbm;
+  // The signal strength at which the board hears the device it connects to, in dBm.
+  float link_signal_dbm;
+  // The key of the driver that follows the probe, a static string such as
+  // `thermomix-sensor`.
+  const char *driver;
   // The entities to publish, one `ROTISSEUR_CHANGED_*` bit each.
-  uint8_t changed;
+  uint16_t changed;
 } RotisseurEntities;
 
 #ifdef __cplusplus
@@ -187,8 +218,27 @@ void rotisseur_gateway_on_disconnected(struct RotisseurGateway *gateway, uint64_
 // `gateway` was set up by [`rotisseur_gateway_init`].
 struct RotisseurAction rotisseur_gateway_poll(struct RotisseurGateway *gateway, uint64_t now_ms);
 
+// Whether to read the signal strength of the open connection at `now_ms`: true every 5 s while it
+// lasts, asked regularly like [`rotisseur_gateway_poll`]. When true, the firmware asks its
+// Bluetooth stack for the connection's RSSI and passes the result to
+// [`rotisseur_gateway_on_signal`].
+//
+// # Safety
+//
+// `gateway` was set up by [`rotisseur_gateway_init`].
+bool rotisseur_gateway_signal_due(struct RotisseurGateway *gateway, uint64_t now_ms);
+
+// Takes the RSSI the Bluetooth stack read for the open connection, in dBm: 127, or a value out
+// of range, reads as no measure.
+//
+// # Safety
+//
+// `gateway` was set up by [`rotisseur_gateway_init`].
+void rotisseur_gateway_on_signal(struct RotisseurGateway *gateway, int32_t reported_dbm);
+
 // Writes into `entities` the values at `now_ms`, with the entities that changed since the last
-// call; on the first call, every entity with a value, the link state and incomplete data.
+// call; on the first call, every entity with a value, the link state, incomplete data and the
+// driver.
 //
 // # Safety
 //

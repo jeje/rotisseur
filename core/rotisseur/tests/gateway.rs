@@ -1,7 +1,8 @@
 //! The `gateway-component` and `gateway-home-assistant` scenarios that run on the test clock: one
 //! test per scenario, fed with the recorded advertisements and frames, from synthetic device
-//! addresses, and frames cut short from them. Coexistence with a Bluetooth proxy, the example's
-//! audit and the entity names are checked on the ESPHome build.
+//! addresses, and frames cut short from them. Coexistence with a Bluetooth proxy and the example's
+//! audit are checked on the ESPHome build; the entity names, here against the README's table and
+//! there against the package and the example.
 
 #![expect(
     clippy::unwrap_used,
@@ -11,9 +12,12 @@
 use rotisseur_core::AnyDriver;
 use rotisseur_core::cook_progress::{CookProgress, RemainingTime};
 use rotisseur_core::driver::{Driver, GattOperation, Session};
+use rotisseur_core::driver::{FrameContent, FrameError};
+use rotisseur_core::frame_problems::FrameProblem;
 use rotisseur_core::gateway::{
-    Action, DeviceAddress, Entities, Entity, Gateway, Publisher, cook_state_name,
-    incomplete_data_name, link_state_name,
+    Action, Changed, DeviceAddress, Entities, Entity, Gateway, Publisher, SIGNAL_INTERVAL_MILLIS,
+    UNPUBLISHED_RAW, cook_state_from_name, cook_state_name, incomplete_data_from_name,
+    incomplete_data_name, link_state_from_name, link_state_name,
 };
 use rotisseur_core::link::{LinkState, LinkTracker};
 use rotisseur_core::model::{ChannelKind, CookState, CookStatus, Snapshot, Timestamp};
@@ -158,7 +162,8 @@ fn fixture_suite_through_the_gateway() {
                 &reference.last,
                 reference.progress.remaining_time(at),
                 reference.link.state(at),
-            );
+            )
+            .with_driver(Some(PROBE));
             assert_eq!(gateway.entities(at), expected, "{file} at {t} ms");
         }
     }
@@ -409,9 +414,142 @@ fn before_the_first_readings() {
     assert_eq!(entities.target_celsius, None);
     assert_eq!(entities.link_state, LinkState::Waiting);
     // The first publication still sends the link state, so that Home Assistant reads waiting,
-    // and incomplete data, so that it reads none.
-    let (_, changed) = gateway.publish(T);
-    assert_eq!(changed.bits(), Entity::LinkState.bit() | Entity::IncompleteData.bit());
+    // incomplete data, so that it reads none, and the driver, which the gateway knows from the
+    // start.
+    let (entities, changed) = gateway.publish(T);
+    assert_eq!(
+        changed.bits(),
+        Entity::LinkState.bit() | Entity::IncompleteData.bit() | Entity::Driver.bit()
+    );
+    assert_eq!(entities.driver, Some(PROBE));
+    for value in [entities.estimate_seconds, entities.elapsed_cooking_seconds] {
+        assert_eq!(value, None);
+    }
+    assert_eq!(entities.battery_percent, None);
+    assert_eq!(entities.signal_dbm, None);
+}
+
+/// The raw values the recorded cook's entities read at `at`, as the snapshot gives them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Raw {
+    estimate_seconds: Option<u32>,
+    elapsed_cooking_seconds: Option<u32>,
+    battery_percent: Option<u8>,
+    signal_dbm: Option<i8>,
+}
+
+impl Raw {
+    fn of(snapshot: &Snapshot) -> Self {
+        Self {
+            estimate_seconds: snapshot.cook.and_then(|cook| cook.remaining_seconds),
+            elapsed_cooking_seconds: snapshot.cook.and_then(|cook| cook.elapsed_cooking_seconds),
+            battery_percent: snapshot.battery_percent,
+            signal_dbm: snapshot.signal_dbm,
+        }
+    }
+
+    fn read(entities: &Entities) -> Self {
+        Self {
+            estimate_seconds: entities.estimate_seconds,
+            elapsed_cooking_seconds: entities.elapsed_cooking_seconds,
+            battery_percent: entities.battery_percent,
+            signal_dbm: entities.signal_dbm,
+        }
+    }
+
+    /// The entities among the four whose value differs from `earlier`'s.
+    fn changed_since(self, earlier: Self) -> [(Entity, bool); 4] {
+        [
+            (Entity::Estimate, self.estimate_seconds != earlier.estimate_seconds),
+            (
+                Entity::ElapsedCookingTime,
+                self.elapsed_cooking_seconds != earlier.elapsed_cooking_seconds,
+            ),
+            (Entity::Battery, self.battery_percent != earlier.battery_percent),
+            (Entity::ProbeSignal, self.signal_dbm != earlier.signal_dbm),
+        ]
+    }
+}
+
+const NOTHING: Raw = Raw {
+    estimate_seconds: None,
+    elapsed_cooking_seconds: None,
+    battery_percent: None,
+    signal_dbm: None,
+};
+
+#[test]
+fn raw_values_of_the_recorded_cook() {
+    let mut last = NOTHING;
+    let mut publications = [0_usize; 4];
+    let mut drivers = 0;
+    let mut longest = 0;
+    replay(COOK, |gateway, at| {
+        let t = at.millis();
+        let expected = Raw::of(gateway.snapshot());
+        longest = longest.max(expected.elapsed_cooking_seconds.unwrap_or(0));
+        let (entities, changed) = gateway.publish(at);
+        assert_eq!(Raw::read(&entities), expected, "at {t} ms");
+        assert_eq!(entities.driver, Some(PROBE), "at {t} ms");
+        for ((entity, differs), count) in
+            expected.changed_since(last).into_iter().zip(&mut publications)
+        {
+            assert_eq!(changed.contains(entity), differs, "{entity:?} at {t} ms");
+            *count += usize::from(differs);
+        }
+        drivers += usize::from(changed.contains(Entity::Driver));
+        last = expected;
+    });
+    assert_eq!(drivers, 1, "the driver is published once, at the first publication");
+    let [estimate, elapsed, battery, signal] = publications;
+    for (count, entity) in [
+        (estimate, Entity::Estimate),
+        (elapsed, Entity::ElapsedCookingTime),
+        (signal, Entity::ProbeSignal),
+    ] {
+        assert!(count > 0, "{entity:?}: the recorded cook gives it");
+    }
+    // The Thermomix Sensor driver withholds the battery while its scale is a hypothesis, so the
+    // entity reads unknown and is never published.
+    assert_eq!((battery, last.battery_percent), (0, None));
+    assert!(longest > 60, "elapsed cooking time is in seconds, raw");
+}
+
+#[test]
+fn battery_is_published_when_its_level_changes() {
+    let at = |percent| {
+        let snapshot = Snapshot { battery_percent: percent, ..Snapshot::default() };
+        Entities::new(&snapshot, RemainingTime::Inactive, LinkState::Connected)
+    };
+    let (unknown, full, lower) = (at(None), at(Some(80)), at(Some(70)));
+    assert_eq!(full.battery_percent, Some(80));
+    assert!(full.changed_since(&unknown).contains(Entity::Battery));
+    assert!(lower.changed_since(&full).contains(Entity::Battery));
+    assert!(!lower.changed_since(&lower).contains(Entity::Battery));
+}
+
+#[test]
+fn link_signal_is_read_while_connected() {
+    let mut gateway = Gateway::new(DRIVER, None);
+    assert!(!gateway.signal_due(T), "no connection to read");
+    gateway.on_signal(-60);
+    assert_eq!(gateway.link_signal(), None, "a reading without a connection is ignored");
+    connect(&mut gateway, FIRST, T);
+    assert!(gateway.signal_due(T), "read once the connection opens");
+    assert!(!gateway.signal_due(T.plus_millis(SIGNAL_INTERVAL_MILLIS - 1)));
+    assert!(gateway.signal_due(T.plus_millis(SIGNAL_INTERVAL_MILLIS)));
+    gateway.on_signal(-60);
+    let (entities, changed) = gateway.publish(T.plus_millis(SIGNAL_INTERVAL_MILLIS));
+    assert_eq!(entities.link_signal_dbm, Some(-60));
+    assert!(changed.contains(Entity::LinkSignal));
+    gateway.on_signal(127);
+    assert_eq!(gateway.link_signal(), None, "127 means not available");
+    gateway.on_signal(-71);
+    gateway.on_disconnected(T.plus_millis(6_000));
+    let (entities, changed) = gateway.publish(T.plus_millis(6_000));
+    assert_eq!(entities.link_signal_dbm, None, "unknown once the connection has ended");
+    assert!(changed.contains(Entity::LinkSignal));
+    assert!(!gateway.signal_due(T.plus_millis(20_000)));
 }
 
 fn cooking(remaining_seconds: Option<u32>) -> CookStatus {
@@ -525,6 +663,94 @@ fn state_names() {
     ]
     .map(|state| link_state_name(state).to_str().unwrap());
     assert_eq!(link, ["waiting", "connected", "silent", "lost", "docked"]);
+}
+
+#[test]
+fn state_names_read_back() {
+    for state in [
+        CookState::Idle,
+        CookState::TargetSet,
+        CookState::Cooking,
+        CookState::TargetReached,
+        CookState::Resting,
+        CookState::Ended,
+    ] {
+        let name = cook_state_name(state).to_str().unwrap();
+        assert_eq!(cook_state_from_name(name), Some(state), "{name}");
+    }
+    assert_eq!(
+        cook_state_from_name("unrecognized"),
+        Some(CookState::Unknown { raw: UNPUBLISHED_RAW })
+    );
+    for state in [
+        LinkState::Waiting,
+        LinkState::Connected,
+        LinkState::Silent { since: T },
+        LinkState::Lost,
+        LinkState::Docked,
+    ] {
+        let name = link_state_name(state).to_str().unwrap();
+        assert_eq!(link_state_from_name(name, T), Some(state), "{name}");
+    }
+    let errors = [FrameError::WrongLength { expected: 20, actual: 3 }, FrameError::BadChecksum];
+    let contents = [
+        FrameContent::Temperatures,
+        FrameContent::CookStatus,
+        FrameContent::CookSetup,
+        FrameContent::Battery,
+    ];
+    for error in errors {
+        for content in contents {
+            let problem = FrameProblem { content, error, rejected_in_a_row: 7 };
+            let name = incomplete_data_name(Some(problem)).to_str().unwrap();
+            let read = incomplete_data_from_name(name).unwrap();
+            assert_eq!((read.content, read.error.code()), (content, error.code()), "{name}");
+        }
+    }
+    assert_eq!(incomplete_data_from_name("none"), None);
+    for unknown in ["", "Idle", "silent ", "F3 · status", "F1 · oven", "F1 status"] {
+        assert_eq!(cook_state_from_name(unknown), None, "{unknown:?}");
+        assert_eq!(link_state_from_name(unknown, T), None, "{unknown:?}");
+        assert_eq!(incomplete_data_from_name(unknown), None, "{unknown:?}");
+    }
+}
+
+/// The names in the README's entity table, the one whose header starts with `| Key`.
+fn readme_entity_names() -> Vec<String> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../esphome/README.md");
+    let readme = std::fs::read_to_string(path).unwrap();
+    readme
+        .lines()
+        .skip_while(|line| !line.starts_with("| Key "))
+        .skip(2)
+        .take_while(|line| line.starts_with('|'))
+        .map(|line| line.trim_matches('|').split('|').nth(1).unwrap().trim().to_owned())
+        .collect()
+}
+
+#[test]
+fn entity_names_are_the_readmes() {
+    let mut names = readme_entity_names();
+    names.sort();
+    let mut expected = Entity::ALL.map(|entity| entity.name().to_owned()).to_vec();
+    expected.sort();
+    assert_eq!(names, expected);
+    for entity in Entity::ALL {
+        assert_eq!(Entity::from_name(entity.name()), Some(entity), "{entity:?}");
+    }
+    for unknown in ["", "core temperature", "Core temperature ", "Oven temperature"] {
+        assert_eq!(Entity::from_name(unknown), None, "{unknown:?}");
+    }
+}
+
+#[test]
+fn entity_bits_are_distinct() {
+    let all = Entity::ALL.iter().fold(0_u16, |bits, entity| {
+        assert_eq!(bits & entity.bit(), 0, "{entity:?}");
+        bits | entity.bit()
+    });
+    assert_eq!(all.count_ones() as usize, Entity::ALL.len());
+    assert!(Changed::default().is_empty());
 }
 
 // Incomplete data

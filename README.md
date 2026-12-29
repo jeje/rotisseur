@@ -54,6 +54,7 @@ pass.
 | 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ checked on a phone · a whole cook with the phone locked: not yet |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
 | 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as seven entities, imported as a package from a release tag, on an ESP32, ESP32-S3, C3 or C6 | ✅ built and tested, the package compiled for each chip · 🚧 on a board from a release tag, and a real cook |
+| 📡 **Raw values for every client**: thirteen entities, the battery, both signals and the time since cooking started among them, one Home Assistant device per probe, and the same values on the board's event stream for a client on the local network | ✅ built and tested: the core follows a recorded cook through the stream as through Bluetooth · 🚧 on a board, and a real cook · the app's gateway mode: not yet |
 | 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later: the core on its way to the target, and when the cook will be ready | ✅ ongoing notification checked on a phone · Live Update: promoted on a phone, its text, bar and target checked on a phone without a cook · during a real cook: the notification's text checked, its promotion and bar not yet |
 | ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone, during a real cook: target reached, also on the watch, and cook ended · probe lost, and cook ended on the watch: not yet |
 | 📉 **The cool-down followed**: once the cook ends, the core goes on falling on screen and in the notification, silently, for 2 hours or until the probe is back in its charger | ✅ tested off the phone, the app started on a phone · during a real cook: not yet |
@@ -95,7 +96,8 @@ You will need a Thermomix Sensor with its charger, and an Android 12 or later ph
 1. **Android app**, now: the checks a first real cook on a phone left open, the watch's among
    them.
 2. **Gateway**: an ESPHome board monitors the probe: Home Assistant first, released as a package
-   since `esphome-1`, awaiting a trial on a board and a real cook; then MQTT and the app.
+   since `esphome-1`, awaiting a trial on a board and a real cook; its event stream, built, for the
+   app's gateway mode next; then MQTT.
 3. **Second probe**: the ThermoPro TP90x family, with Rotisseur's own time estimate.
 4. **macOS**: a menu bar app and widget, through the gateway.
 5. **Publication**: the repository is public; Google Play testing comes next. An iOS app waits
@@ -123,6 +125,7 @@ behaviour goes through an OpenSpec change, under [`openspec/`](openspec/).
 | Read a problem code, such as F1 | [`docs/PROBLEM-CODES.md`](docs/PROBLEM-CODES.md) |
 | Read the app's logs over adb, raw frames included | [`docs/DIAGNOSTICS.md`](docs/DIAGNOSTICS.md) |
 | Log the raw frames a gateway receives | [`esphome/README.md`](esphome/README.md#frame-log) |
+| Follow a gateway's event stream | [`esphome/README.md`](esphome/README.md#event-stream) |
 
 `just setup` installs the tools, then `just check` runs every check that CI runs.
 

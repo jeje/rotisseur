@@ -37,10 +37,10 @@ use rotisseur_core::gateway::{
 use rotisseur_core::model::Timestamp;
 
 /// Storage for one gateway, in 32-bit words; its contents belong to the library.
-pub const ROTISSEUR_GATEWAY_WORDS: usize = 192;
+pub const ROTISSEUR_GATEWAY_WORDS: usize = 224;
 
 /// The size of [`RotisseurGateway`] in bytes, for a `static_assert` on the firmware's side.
-pub const ROTISSEUR_GATEWAY_SIZE: usize = 768;
+pub const ROTISSEUR_GATEWAY_SIZE: usize = 896;
 
 /// The alignment of [`RotisseurGateway`] in bytes, for a `static_assert` on the firmware's side.
 pub const ROTISSEUR_GATEWAY_ALIGN: usize = 4;
@@ -141,19 +141,31 @@ pub enum RotisseurFrameStatus {
 }
 
 /// Core temperature changed: a bit of [`RotisseurEntities::changed`].
-pub const ROTISSEUR_CHANGED_CORE_TEMPERATURE: u8 = 1;
+pub const ROTISSEUR_CHANGED_CORE_TEMPERATURE: u16 = 1;
 /// Ambient temperature changed.
-pub const ROTISSEUR_CHANGED_AMBIENT_TEMPERATURE: u8 = 2;
+pub const ROTISSEUR_CHANGED_AMBIENT_TEMPERATURE: u16 = 2;
 /// Target temperature changed.
-pub const ROTISSEUR_CHANGED_TARGET_TEMPERATURE: u8 = 4;
+pub const ROTISSEUR_CHANGED_TARGET_TEMPERATURE: u16 = 4;
 /// Remaining time changed.
-pub const ROTISSEUR_CHANGED_REMAINING_TIME: u8 = 8;
+pub const ROTISSEUR_CHANGED_REMAINING_TIME: u16 = 8;
 /// Cook state changed.
-pub const ROTISSEUR_CHANGED_COOK_STATE: u8 = 16;
+pub const ROTISSEUR_CHANGED_COOK_STATE: u16 = 16;
 /// Link state changed.
-pub const ROTISSEUR_CHANGED_LINK_STATE: u8 = 32;
+pub const ROTISSEUR_CHANGED_LINK_STATE: u16 = 32;
 /// Incomplete data changed: a frame problem appeared, changed code or content, or cleared.
-pub const ROTISSEUR_CHANGED_INCOMPLETE_DATA: u8 = 64;
+pub const ROTISSEUR_CHANGED_INCOMPLETE_DATA: u16 = 64;
+/// The probe's estimate changed.
+pub const ROTISSEUR_CHANGED_ESTIMATE: u16 = 128;
+/// Elapsed cooking time changed.
+pub const ROTISSEUR_CHANGED_ELAPSED_COOKING_TIME: u16 = 256;
+/// The probe's battery level changed.
+pub const ROTISSEUR_CHANGED_PROBE_BATTERY: u16 = 512;
+/// The probe's signal strength changed.
+pub const ROTISSEUR_CHANGED_PROBE_SIGNAL: u16 = 1024;
+/// The driver is published: on the first publication only.
+pub const ROTISSEUR_CHANGED_DRIVER: u16 = 2048;
+/// The link's signal strength changed.
+pub const ROTISSEUR_CHANGED_LINK_SIGNAL: u16 = 4096;
 
 /// The values to publish, with those that changed since the last publication. A number is NaN
 /// when unknown, which ESPHome publishes as unknown.
@@ -175,8 +187,21 @@ pub struct RotisseurEntities {
     /// Incomplete data, a static string: the frame problem's code and content, as `F1 · status`,
     /// or `none`.
     pub incomplete_data: *const c_char,
+    /// The probe's estimate of the remaining time, in seconds, as the driver decoded it.
+    pub estimate_seconds: f32,
+    /// Time since the cook entered the cooking state, in seconds.
+    pub elapsed_cooking_seconds: f32,
+    /// The probe's battery level, in percent.
+    pub probe_battery_percent: f32,
+    /// The probe's signal strength as the device the gateway connects to hears it, in dBm.
+    pub probe_signal_dbm: f32,
+    /// The signal strength at which the board hears the device it connects to, in dBm.
+    pub link_signal_dbm: f32,
+    /// The key of the driver that follows the probe, a static string such as
+    /// `thermomix-sensor`.
+    pub driver: *const c_char,
     /// The entities to publish, one `ROTISSEUR_CHANGED_*` bit each.
-    pub changed: u8,
+    pub changed: u16,
 }
 
 /// Sets up `gateway` to monitor a device of the driver whose key is `driver_key`, such as
@@ -353,8 +378,44 @@ pub unsafe extern "C" fn rotisseur_gateway_poll(
     }
 }
 
+/// Whether to read the signal strength of the open connection at `now_ms`: true every 5 s while it
+/// lasts, asked regularly like [`rotisseur_gateway_poll`]. When true, the firmware asks its
+/// Bluetooth stack for the connection's RSSI and passes the result to
+/// [`rotisseur_gateway_on_signal`].
+///
+/// # Safety
+///
+/// `gateway` was set up by [`rotisseur_gateway_init`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rotisseur_gateway_signal_due(
+    gateway: *mut RotisseurGateway,
+    now_ms: u64,
+) -> bool {
+    // SAFETY: as the caller guarantees.
+    unsafe { gateway_mut(gateway) }
+        .is_some_and(|gateway| gateway.signal_due(Timestamp::from_millis(now_ms)))
+}
+
+/// Takes the RSSI the Bluetooth stack read for the open connection, in dBm: 127, or a value out
+/// of range, reads as no measure.
+///
+/// # Safety
+///
+/// `gateway` was set up by [`rotisseur_gateway_init`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rotisseur_gateway_on_signal(
+    gateway: *mut RotisseurGateway,
+    reported_dbm: i32,
+) {
+    // SAFETY: as the caller guarantees.
+    if let Some(gateway) = unsafe { gateway_mut(gateway) } {
+        gateway.on_signal(reported_dbm);
+    }
+}
+
 /// Writes into `entities` the values at `now_ms`, with the entities that changed since the last
-/// call; on the first call, every entity with a value, the link state and incomplete data.
+/// call; on the first call, every entity with a value, the link state, incomplete data and the
+/// driver.
 ///
 /// # Safety
 ///
@@ -372,6 +433,7 @@ pub unsafe extern "C" fn rotisseur_gateway_publish(
     if entities.is_null() {
         return;
     }
+    let driver = gateway.driver();
     let (values, changed) = gateway.publish(Timestamp::from_millis(now_ms));
     let published = RotisseurEntities {
         core_celsius: values.core_celsius.unwrap_or(f32::NAN),
@@ -381,6 +443,12 @@ pub unsafe extern "C" fn rotisseur_gateway_publish(
         cook_state: values.cook_state.map_or(ptr::null(), |state| cook_state_name(state).as_ptr()),
         link_state: link_state_name(values.link_state).as_ptr(),
         incomplete_data: incomplete_data_name(values.frame_problem).as_ptr(),
+        estimate_seconds: values.estimate_seconds.map_or(f32::NAN, seconds),
+        elapsed_cooking_seconds: values.elapsed_cooking_seconds.map_or(f32::NAN, seconds),
+        probe_battery_percent: values.battery_percent.map_or(f32::NAN, f32::from),
+        probe_signal_dbm: values.signal_dbm.map_or(f32::NAN, f32::from),
+        link_signal_dbm: values.link_signal_dbm.map_or(f32::NAN, f32::from),
+        driver: values.driver.map_or(ptr::null(), |_| driver.key_name().as_ptr()),
         changed: changed.bits(),
     };
     // SAFETY: the caller passes a pointer valid for writes, checked non-null above.
@@ -389,7 +457,7 @@ pub unsafe extern "C" fn rotisseur_gateway_publish(
 
 /// The `ROTISSEUR_CHANGED_*` bit of `entity`, which the header spells as a literal.
 #[must_use]
-pub const fn changed_bit(entity: Entity) -> u8 {
+pub const fn changed_bit(entity: Entity) -> u16 {
     match entity {
         Entity::CoreTemperature => ROTISSEUR_CHANGED_CORE_TEMPERATURE,
         Entity::AmbientTemperature => ROTISSEUR_CHANGED_AMBIENT_TEMPERATURE,
@@ -398,6 +466,12 @@ pub const fn changed_bit(entity: Entity) -> u8 {
         Entity::CookState => ROTISSEUR_CHANGED_COOK_STATE,
         Entity::LinkState => ROTISSEUR_CHANGED_LINK_STATE,
         Entity::IncompleteData => ROTISSEUR_CHANGED_INCOMPLETE_DATA,
+        Entity::Estimate => ROTISSEUR_CHANGED_ESTIMATE,
+        Entity::ElapsedCookingTime => ROTISSEUR_CHANGED_ELAPSED_COOKING_TIME,
+        Entity::Battery => ROTISSEUR_CHANGED_PROBE_BATTERY,
+        Entity::ProbeSignal => ROTISSEUR_CHANGED_PROBE_SIGNAL,
+        Entity::Driver => ROTISSEUR_CHANGED_DRIVER,
+        Entity::LinkSignal => ROTISSEUR_CHANGED_LINK_SIGNAL,
     }
 }
 
@@ -450,6 +524,15 @@ const fn uuid_bytes(uuid: Uuid) -> [u8; 16] {
 )]
 fn minutes(minutes: u32) -> f32 {
     minutes as f32
+}
+
+/// `seconds` as a number ESPHome publishes.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a cook's seconds stay far below 2^24, about 194 days, which an f32 holds exactly"
+)]
+fn seconds(seconds: u32) -> f32 {
+    seconds as f32
 }
 
 /// The firmware's panic handler: a panic stops the board through ESP-IDF's `abort`, which logs it

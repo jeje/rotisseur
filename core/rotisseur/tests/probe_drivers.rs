@@ -184,6 +184,14 @@ fn keys_match_the_probe_folders() {
 }
 
 #[test]
+fn key_names_are_the_keys() {
+    // The firmware reads the key as a C string.
+    for driver in DRIVERS {
+        assert_eq!(driver.key_name().to_str(), Ok(driver.key()));
+    }
+}
+
+#[test]
 fn keys_are_kebab_case() {
     for driver in DRIVERS {
         let key = driver.key();

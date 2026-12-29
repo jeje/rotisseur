@@ -32,12 +32,13 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Frame | One value of one characteristic, notified or read |
 | Frame content | What a decoded characteristic's frames carry: temperatures, status, setup or battery. Each driver names the content of the characteristics it decodes. `FrameContent` in the core |
 | Frame problem | Three frames in a row of one content that a driver rejected, until it accepts one of that content again; a new connection does not clear it. Read as a code, the content and the count, "F1 · status · 3" (`docs/PROBLEM-CODES.md`). `FrameProblem` in the core |
-| Gateway | An ESP32 running ESPHome with the Rotisseur component. It is the charger's client and shares values with everyone |
+| Gateway | An ESP32 running ESPHome with the Rotisseur component. It holds the probe link, as the charger's client for the Thermomix Sensor, and shares values with everyone: Home Assistant over the native API, any client on the local network over its event stream |
 | Gateway mode | The app receives values from a gateway and decodes nothing |
 | Heard | The probe is heard when a frame brings new readings from it: a channel measured by the probe, received again, even at the same value. A damaged frame, or one from the charger alone, does not count. The time it was last heard spans connections |
 | Incomplete data | What the person reads of a frame problem: the cook screen's chip and sheet, and the gateway's `incomplete_data` entity |
 | Last seen | The time a client last heard a saved probe, from its scan or its readings. Kept with the saved probe on the wall clock, since it outlives the app's process |
 | Launcher icon | The app's icon on the phone's home screen and in its app list: the logo on plain teal, in layers Android shapes and, from Android 13, tints for a themed icon. `ic_launcher` in the app |
+| Link signal | The signal strength of a probe link, in dBm, as the client that holds it reads it. A gateway publishes its own as the `link_signal` entity. Not the probe's signal, which the charger hears from the probe |
 | Link state | Whether a probe is heard, and why not when it is not: waiting, connected, silent, lost or docked. Computed in the core from the times the client gives. `LinkState` in the core |
 | Logo | Rotisseur's sign: a flame with a rooster inside, orange on teal. Drawn by the launcher icon, the small icon, the splash screen and the tracker. Never a vendor's logo |
 | Lost | The link state once a connection has ended without the probe reported docked, until the probe is heard again, is reported docked, or a new connection turns silent |
@@ -50,10 +51,11 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Probe | The thermometer in the food |
 | Probe found | After a probe-lost event, the cook event once the probe is heard again, docked, or its cook is over, so that clients withdraw their alert |
 | Probe label | How a client names a probe: its type's display name, followed by "(2)", "(3)"… from the second probe of a type on, saved probes first in the order of pairing, then nearby ones |
-| Probe link | The Bluetooth connection a client holds to one monitored probe's charger. `ProbeLink` in the Android app. Not the link state, which the core computes from it |
+| Probe link | The Bluetooth connection a client holds to the device that relays one monitored probe's readings: its charger for the Thermomix Sensor. `ProbeLink` in the Android app. Not the link state, which the core computes from it |
 | Probe listing | The rules every client follows to list probes: address key, probe labels, scan signal level and presence. `probe-listing` in the specs, the `listing` module of `rotisseur-core` |
 | Probe lost | The cook event once the probe has gone unheard for more than 60 s during a cook under way, counted at the earliest from the first snapshot that reported the cook and from the last time the link was found docked, not docked. Not the lost link state: out of reach, the connection stays open and the link turns silent |
 | Probe monitor | The bindings' one object per monitored probe: its session, link state, cook events and remaining time, from the frames, connections and times a client gives. `ProbeMonitor` in `rotisseur-uniffi` |
+| Relay | What rebuilds a probe's values from a gateway's event stream, one entity's state at a time: the same snapshot, link state and cook events as frames give. `Relay` in `rotisseur-core` |
 | Remaining time | What clients show of a cook: estimating, approximate display, precise display, done, or nothing. `RemainingTime` in the core |
 | Saved probe | A probe a client has paired with and keeps: its driver key, its address, its address type when the system gives it, its association and its last-seen time |
 | Scan response | A second packet a probe sends only to an active scanner that asks for it. Android and macOS merge it with the advertising packet |

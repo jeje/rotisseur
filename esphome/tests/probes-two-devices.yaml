@@ -1,0 +1,41 @@
+# Two probes under the standard names, each on an ESPHome device of its own: each entity goes to its
+# probe's device.
+# Expect: valid
+# Lacks: Rotisseur entity
+# Shows: ^ {8}device_id: first_probe_device$
+# Shows: ^ {8}device_id: second_probe_device$
+
+packages:
+  probe_devices:
+    esphome:
+      devices:
+        - id: first_probe_device
+          name: First probe
+          relation: via
+        - id: second_probe_device
+          name: Second probe
+          relation: via
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+esp32_ble:
+  max_connections: 2
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: first_probe
+      mac_address: !secret probe_a
+      device_id: first_probe_device
+      core_temperature:
+        name: Core temperature
+    - id: second_probe
+      mac_address: !secret probe_b
+      device_id: second_probe_device
+      core_temperature:
+        name: Core temperature

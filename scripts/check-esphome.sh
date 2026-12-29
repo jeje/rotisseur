@@ -9,9 +9,9 @@
 # a device importing a release tag compiles. On the ESP32, the example's blocks (esphome/example.yaml)
 # are compiled too, from the clone, and each esphome/tests/*.yaml case with an `# Expect:` line is
 # validated: `valid`, or the error ESPHome must give. A case may also name its board
-# (`# Board:`), take the component without its builds (`# Without builds`), and list what the
+# (`# Board:`), take the component without its builds (`# Without builds`), list what the
 # validated configuration shows (`# Shows:`) or lacks (`# Lacks:`), as extended regular
-# expressions matched line by line.
+# expressions matched line by line, and ask to be compiled once validated (`# Compile`).
 #
 # Usage: scripts/check-esphome.sh [chip...], chips among esp32 esp32s3 esp32c3 esp32c6 (default: all)
 set -euo pipefail
@@ -45,7 +45,8 @@ mkdir -p "$work"
 # locally administered ones, written by format so that no address sits in the repository.
 key=$(printf 'placeholder-key-for-example-only' | base64)
 {
-    printf '%s\n' 'wifi_ssid: "example"' 'wifi_password: "placeholder"' "api_encryption_key: \"$key\""
+    printf '%s\n' 'wifi_ssid: "example"' 'wifi_password: "placeholder"' "api_encryption_key: \"$key\"" \
+        'web_server_password: "placeholder"'
     printf 'probe_%s: "02:00:00:00:00:%02x"\n' a 1 b 2
 } > "$work/secrets.yaml"
 
@@ -125,5 +126,10 @@ for case in esphome/tests/*.yaml; do
     while IFS= read -r lacking; do
         ! grep -qE -- "$lacking" "$log" || { cat "$log" >&2; echo "$case: shows: $lacking" >&2; exit 1; }
     done < <(sed -n 's/^# Lacks: //p' "$case")
+    if grep -qx '# Compile' "$case"; then
+        echo "== $case: compile"
+        esphome -s board "${board:-$(board_of esp32)}" -s rotisseur_component_source "$source" \
+            compile "$config"
+    fi
     echo "$case: $expect"
 done

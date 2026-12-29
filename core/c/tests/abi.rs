@@ -15,7 +15,8 @@ use rotisseur_c::{
     RotisseurFrameStatus, RotisseurGateway, RotisseurStep, RotisseurStepKind, changed_bit,
     rotisseur_gateway_init, rotisseur_gateway_next_step, rotisseur_gateway_on_advertising_data,
     rotisseur_gateway_on_connected, rotisseur_gateway_on_disconnected, rotisseur_gateway_on_frame,
-    rotisseur_gateway_poll, rotisseur_gateway_publish,
+    rotisseur_gateway_on_signal, rotisseur_gateway_poll, rotisseur_gateway_publish,
+    rotisseur_gateway_signal_due,
 };
 use rotisseur_core::AnyDriver;
 use rotisseur_core::driver::{Driver, FrameError, GattOperation, Uuid};
@@ -122,6 +123,16 @@ impl Firmware {
         unsafe { rotisseur_gateway_poll(&raw mut *self.0, now.millis()) }
     }
 
+    fn signal_due(&mut self, now: Timestamp) -> bool {
+        // SAFETY: the gateway was set up.
+        unsafe { rotisseur_gateway_signal_due(&raw mut *self.0, now.millis()) }
+    }
+
+    fn signal(&mut self, reported_dbm: i32) {
+        // SAFETY: the gateway was set up.
+        unsafe { rotisseur_gateway_on_signal(&raw mut *self.0, reported_dbm) }
+    }
+
     fn publish(&mut self, now: Timestamp) -> RotisseurEntities {
         let mut entities = RotisseurEntities {
             core_celsius: 0.0,
@@ -131,6 +142,12 @@ impl Firmware {
             cook_state: ptr::null(),
             link_state: ptr::null(),
             incomplete_data: ptr::null(),
+            estimate_seconds: 0.0,
+            elapsed_cooking_seconds: 0.0,
+            probe_battery_percent: 0.0,
+            probe_signal_dbm: 0.0,
+            link_signal_dbm: 0.0,
+            driver: ptr::null(),
             changed: 0,
         };
         // SAFETY: the gateway was set up; the entities are valid for writes.
@@ -188,14 +205,26 @@ fn step(operation: GattOperation) -> RotisseurStep {
 }
 
 /// Checks that the firmware reads in `published` the values and changes of `expected`.
-fn assert_published(published: &RotisseurEntities, expected: (Entities, u8), context: &str) {
+fn assert_published(published: &RotisseurEntities, expected: (Entities, u16), context: &str) {
     let (values, changed) = expected;
     assert_eq!(number(published.core_celsius), values.core_celsius, "{context}");
     assert_eq!(number(published.ambient_celsius), values.ambient_celsius, "{context}");
     assert_eq!(number(published.target_celsius), values.target_celsius, "{context}");
-    #[expect(clippy::cast_precision_loss, reason = "a cook's minutes stay far below 2^24")]
-    let minutes = values.remaining_minutes.map(|minutes| minutes as f32);
+    #[expect(clippy::cast_precision_loss, reason = "a cook's minutes and seconds stay below 2^24")]
+    let float = |value: u32| value as f32;
+    let minutes = values.remaining_minutes.map(float);
     assert_eq!(number(published.remaining_minutes), minutes, "{context}");
+    let estimate = values.estimate_seconds.map(float);
+    assert_eq!(number(published.estimate_seconds), estimate, "{context}");
+    let elapsed = values.elapsed_cooking_seconds.map(float);
+    assert_eq!(number(published.elapsed_cooking_seconds), elapsed, "{context}");
+    let battery = values.battery_percent.map(f32::from);
+    assert_eq!(number(published.probe_battery_percent), battery, "{context}");
+    let signal = values.signal_dbm.map(f32::from);
+    assert_eq!(number(published.probe_signal_dbm), signal, "{context}");
+    let link_signal = values.link_signal_dbm.map(f32::from);
+    assert_eq!(number(published.link_signal_dbm), link_signal, "{context}");
+    assert_eq!(text(published.driver), values.driver, "{context}");
     let cook = values.cook_state.map(|state| cook_state_name(state).to_str().unwrap());
     assert_eq!(text(published.cook_state), cook, "{context}");
     let link = link_state_name(values.link_state).to_str().unwrap();
@@ -336,18 +365,45 @@ fn nothing_published_is_known_before_the_first_frame() {
         published.ambient_celsius,
         published.target_celsius,
         published.remaining_minutes,
+        published.estimate_seconds,
+        published.elapsed_cooking_seconds,
+        published.probe_battery_percent,
+        published.probe_signal_dbm,
+        published.link_signal_dbm,
     ] {
         assert!(value.is_nan(), "unknown reads NaN, never zero");
     }
     assert!(published.cook_state.is_null());
     assert_eq!(text(published.link_state), Some("waiting"));
     assert_eq!(text(published.incomplete_data), Some("none"));
+    assert_eq!(text(published.driver), PROBE.to_str().ok(), "the driver is known from the start");
     assert_eq!(
         published.changed,
-        changed_bit(Entity::LinkState) | changed_bit(Entity::IncompleteData)
+        changed_bit(Entity::LinkState)
+            | changed_bit(Entity::IncompleteData)
+            | changed_bit(Entity::Driver)
     );
     let again = firmware.publish(Timestamp::from_millis(2_000));
     assert_eq!(again.changed, 0, "nothing changed since");
+}
+
+#[test]
+fn link_signal_crosses_the_boundary() {
+    let mut firmware = Firmware::monitoring_any();
+    assert!(!firmware.signal_due(Timestamp::from_millis(500)), "no connection, no reading");
+    firmware.advertise(FIRST, &charger().advertising_bytes());
+    firmware.connected(Timestamp::from_millis(1_000));
+    firmware.publish(Timestamp::from_millis(1_000));
+    assert!(firmware.signal_due(Timestamp::from_millis(1_000)));
+    firmware.signal(-60);
+    let published = firmware.publish(Timestamp::from_millis(1_500));
+    assert_eq!(number(published.link_signal_dbm), Some(-60.0));
+    assert_eq!(published.changed, changed_bit(Entity::LinkSignal));
+    assert!(!firmware.signal_due(Timestamp::from_millis(2_000)), "asked at most every 5 s");
+    assert!(firmware.signal_due(Timestamp::from_millis(6_000)));
+    firmware.signal(127);
+    let published = firmware.publish(Timestamp::from_millis(6_500));
+    assert!(published.link_signal_dbm.is_nan(), "127 reads no measure");
 }
 
 #[test]
@@ -423,6 +479,8 @@ fn null_pointers_are_ignored() {
         );
         rotisseur_gateway_on_disconnected(gateway, 0);
         assert_eq!(rotisseur_gateway_poll(gateway, 0), nothing);
+        assert!(!rotisseur_gateway_signal_due(gateway, 0));
+        rotisseur_gateway_on_signal(gateway, -60);
         rotisseur_gateway_publish(gateway, 0, ptr::null_mut());
     }
     let mut firmware = Firmware::monitoring_any();

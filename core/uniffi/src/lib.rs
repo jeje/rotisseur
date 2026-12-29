@@ -7,6 +7,7 @@
 
 mod discovery;
 mod drivers;
+mod event_stream;
 mod frame_log;
 mod listing;
 mod monitor;
@@ -17,6 +18,7 @@ pub use discovery::{
     Advertisement, DiscoveryCondition, DiscoveryFilter, DiscoveryRule, ManufacturerData, claimant,
 };
 pub use drivers::{Capability, CharacteristicId, DriverInfo, GattOperation, drivers};
+pub use event_stream::{GatewayProbe, event_stream_probe};
 pub use frame_log::FrameLog;
 pub use listing::{
     Presence, ScanSignalLevel, address_key, measured_rssi, presence, probe_labels,

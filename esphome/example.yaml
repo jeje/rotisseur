@@ -56,6 +56,18 @@ rotisseur:
         name: Link state
       incomplete_data:
         name: Incomplete data
+      estimate:
+        name: Estimate
+      elapsed_cooking_time:
+        name: Elapsed cooking time
+      probe_battery:
+        name: Probe battery
+      probe_signal:
+        name: Probe signal
+      link_signal:
+        name: Link signal
+      driver:
+        name: Driver
 
 # MERGE, both blocks. Free memory, read before and during a cook: `debug:` once, and the `debug`
 # platform as one more item of the device's `sensor:` list.

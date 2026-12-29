@@ -251,11 +251,23 @@ entity names. It ships in five steps, each its own OpenSpec change and pull requ
 
 ### 4d — Event stream (`add-esphome-event-stream`)
 
-- The same values on the web server's event stream.
+- ✅ The same values on the web server's event stream, `/events`, which the device turns on with
+  its own password; the package leaves it off.
+- ✅ Thirteen entities, each a raw value: six more than step 4a's, the estimate before smoothing,
+  the elapsed cooking time, the probe's battery, the probe's and the link's signals, and the
+  driver. Their names are held in the core, the contract a client reads back.
+- ✅ Several probes on one gateway, each on an ESPHome sub-device of its own, under the standard
+  names.
+- Exit check: a board updated to the release that brings the six entities, its free memory
+  measured with the Bluetooth proxy and the web server on, and a real cook followed on its event
+  stream ([Pending checks](#pending-checks)).
 
 ### 4e — App gateway mode (`add-android-gateway-mode`)
 
 - App gateway mode: MQTT source and ESPHome event-stream source, with discovery on the local network.
+- ✅ The core half of the event-stream source, with step 4d: the probe monitor reads a gateway's
+  event stream through the relay, into the same snapshot, link state and cook events as frames
+  give.
 - Exit check: one ESP32 board serves Home Assistant, an MQTT client and the app at the same time
   during a real cook, with its free memory measured.
 
@@ -466,6 +478,17 @@ too.
   for the ESP32, ESP32-S3, ESP32-C3 and ESP32-C6 from a release tree made locally. Waits for: the
   maintainer's go-ahead for the update over the air; the probe out of its charger for the
   entities' values.
+- [ ] **Step 4d exit check**: [`add-esphome-event-stream`][event-stream], its "Event stream"
+  requirement in `gateway-component` and its new entities in `gateway-home-assistant`, on a board.
+  One of the maintainer's Bluetooth proxies, an ESP32, imports the package from the first release
+  tag after `esphome-3`, adds the `web_server` block with its password, is updated over the air,
+  keeps its proxy, and shows the thirteen entities in Home Assistant, the three disabled by default
+  among them; its free memory is measured with the proxy and the web server on, before and during
+  the cook; a client on the local network follows the cook on `/events`, its values the same as Home
+  Assistant's; then its own configuration is flashed back. Seen so far: the package with the web
+  server compiled for the ESP32, 48 KB more than without it, 34 % of its app partition and 41.8 % of
+  its static RAM left free. Waits for: a real cook, grouped with step 4a's, and the maintainer's
+  go-ahead for the update over the air.
 - [ ] **Frames logged by the gateway during a cook**: [`add-gateway-frame-log`][gateway-frame-log],
   its "Frame log" requirement. With `rotisseur_dump_frames: true` in the device's substitutions, the
   gateway logs each frame it receives, at the logger's default level, DEBUG: the characteristic by
@@ -498,6 +521,7 @@ too.
 [link-errors]: ../openspec/changes/archive/2026-12-24-surface-link-errors/tasks.md
 [frame-log]: ../openspec/changes/archive/2026-12-28-add-frame-log/tasks.md
 [package]: ../openspec/changes/archive/2026-12-24-add-esphome-package/proposal.md
+[event-stream]: ../openspec/changes/archive/2026-12-29-add-esphome-event-stream/tasks.md
 [brioche-cook]: research/2026-12-27-brioche-cook.md
 [pr-23]: https://github.com/jeje/rotisseur/pull/23
 [pr-24]: https://github.com/jeje/rotisseur/pull/24
