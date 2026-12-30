@@ -15,7 +15,7 @@ kotlinx-serialization = "1.13.0"
 # The wizard's navigation: a back stack the app owns, one entry per screen.
 navigation3 = "1.2.2"
 robolectric = "4.18.1"
-roborazzi = "1.82.0"
+roborazzi = "1.84.0"
 valkyrie = "0.5.2"
 
 [libraries]
