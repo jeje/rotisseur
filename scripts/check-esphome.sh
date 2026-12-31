@@ -79,6 +79,9 @@ done < <(git ls-files --cached --others --exclude-standard -z -- esphome)
         commit --quiet --no-gpg-sign --message "main"
     "$root/scripts/esphome-release-tree.sh" esphome-0 "$lib"
 )
+# Only the script above needs the repository, and tools that clean up worktrees keep one that
+# contains another repository.
+rm -rf "$release/.git"
 
 for chip in "${chips[@]}"; do
     board=$(board_of "$chip")
