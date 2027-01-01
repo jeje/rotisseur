@@ -53,8 +53,9 @@ lint-md:
     markdownlint-cli2 "**/*.md"
 
 # Check that links between files, and their anchors, resolve. Offline: no network flakiness.
+# Android's XML resources hold no links, and lychee warns about each XML file without one.
 check-links:
-    lychee --no-progress --offline --include-fragments --exclude-path '^\./\.(agents|claude)/' .
+    lychee --no-progress --offline --include-fragments --exclude-path '^\./\.(agents|claude)/' --exclude-path '\.xml$' .
 
 # Verify files obey .editorconfig.
 check-editorconfig:
