@@ -1,7 +1,7 @@
 # Thermomix® Sensor BLE protocol
 
-> **Version 0.5, 2026-12-27.** Everything was observed **read-only** (no characteristic write)
-> from a Mac with `bleak`, the advertising also from ESPHome Bluetooth proxies, and one real cook
+> **Version 0.6, 2026-12-31.** Everything was observed **read-only** (no characteristic write)
+> from a Mac with `bleak`, the advertising also from ESPHome Bluetooth proxies, and two real cooks
 > through what the Android app decoded and showed. Hardware: TSNP probe, firmware "1.3.17_5";
 > TSNC charger, firmware "03|00.01.05.02", hardware "01|00"; Thermomix TM7 as the other central.
 > Evidence: [`research/2026-12-16-first-analysis.md`](research/2026-12-16-first-analysis.md)
@@ -11,8 +11,9 @@
 > passive and active scans),
 > [`research/2026-12-18-out-of-reach.md`](research/2026-12-18-out-of-reach.md) (probe out of its
 > charger's reach) and
-> [`research/2026-12-27-brioche-cook.md`](research/2026-12-27-brioche-cook.md) (real oven cook
-> driven by the TM7, followed by the Android app; no frame recorded).
+> [`research/2026-12-27-brioche-cook.md`](research/2026-12-27-brioche-cook.md) and
+> [`research/2026-12-31-duck-cook.md`](research/2026-12-31-duck-cook.md) (real oven cooks driven
+> by the TM7, followed by the Android app; no frame recorded).
 >
 > Each line says whether it is **established** (measured and cross-checked) or a **hypothesis**.
 
@@ -244,6 +245,7 @@ state changed):
 | `06` | **target reached** (core 65.00 °C, remaining time 0) | T+28:43 |
 | `00` again | cook ended: total-time counter reset, target kept in `EstimatorCookSetup` bytes 1-2 | T+31:23, 2.5 min after the target. Brioche cook: about 18 s after the target, the dish still in the oven (hypothesis: the app ended the cook then, which it does only on `00`; frames not recorded). Cause to confirm |
 | `03`-`05` | not seen; probably resting phases of meat profiles | hypothesis |
+| not read | the TM7 switched off in the middle of a cook: a state other than `00`, `01`, `02` and `06`, the only kind that makes the app show no cook under way while it keeps the cook; then `00` once the TM7 is switched on again, the cook ended unreached | duck cook, for 6 to 11 min; hypothesis from what the app showed, frames not recorded |
 
 Whether the charger or the TM7 moves the state forward is not known: both characteristics
 changed within one second.
@@ -313,4 +315,15 @@ explained. Rotisseur does not use it until it is: open question 7 (§ 6) says wh
     give a comparison.
 12. What the charger sends once the TM7 switches off after a cook, and whether a client that
     stays connected keeps receiving the probe's temperatures while the dish cools. When the TM7
-    switched off after the brioche cook is not known: note it on the next cook.
+    switched off after the brioche cook is not known: note it on the next cook. Half answered in
+    the duck cook, where the maintainer switched the TM7 off on purpose in the middle of the cook,
+    before the target, following on the phone seeming enough: the charger kept the link, with no
+    disconnection, until the probe was docked about 7 minutes after the TM7 was switched on again
+    (established). Meanwhile the app showed no cook under way, and the TM7 switched on again ended
+    the cook unreached: by elimination in the app's code, an unknown state, then `00` (§ 4.7,
+    hypothesis). Hypothesis from the maintainer: switching off, the TM7 tells the probe to stop
+    following the cook. The duck cook rules it out as a `00` at the switch-off, which would have
+    ended the cook then and not at the restart; whether the unknown state is that stop, it cannot
+    tell. Not read: the state byte, and whether the temperatures kept coming. Next recorded cook:
+    the frame log on before the cook, the moments the TM7 switches off and on noted as times from
+    the cook's start, and the state sent just after the switch-off.

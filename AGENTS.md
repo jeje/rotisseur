@@ -98,10 +98,11 @@ just core-test          # the core alone: format, lints, tests on every fixture,
                         # licences and sources, build without std
 just android-check      # the core's Kotlin bindings, tested on a JDK; the theme, its screenshot
                         # tests and lint; the app, with the core built for Android: its build,
-                        # unit tests and lint
+                        # unit tests and lint; the watch app: its tests, screenshots and lint
 just esphome-check      # the gateway: the core built for every chip, its licences, the package
                         # compiled for each chip from a release tree, the example and its cases
-just ui-references <id> # make the screenshots a CI run rendered the theme's reference images
+just ui-references <id> # make the screenshots a CI run rendered the reference images of the
+                        # theme and of the watch app
 ```
 
 CI runs the same `just check` in three jobs: `repository` runs `just repository-check`, `android`

@@ -5,6 +5,9 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // The licence texts of the components inside Google Play services, into the APK's assets
+    // (docs/RELEASE.md).
+    id("rotisseur.play-services-licences")
 }
 
 // One ABI for now: 64-bit ARM.
@@ -159,6 +162,7 @@ dependencies {
     implementation(project(":monitoring"))
     implementation(project(":pairing"))
     implementation(project(":ui"))
+    implementation(project(":watch-message"))
     // The Android archive of JNA, which holds its native part: the core's bindings load through it.
     implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(platform(libs.compose.bom))
@@ -166,8 +170,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.compose.material3)
     implementation(libs.datastore)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.navigation3.runtime)
     implementation(libs.navigation3.ui)
+    implementation(libs.play.services.wearable)
 
     // The system's adapters, on Robolectric's Android: they never load the core's native library.
     testImplementation(libs.junit)

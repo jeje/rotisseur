@@ -103,6 +103,10 @@ impl Driver for ThermomixSensor {
         "Thermomix Sensor"
     }
 
+    fn short_name(&self) -> &'static str {
+        "Thermomix"
+    }
+
     fn capabilities(&self) -> Capabilities {
         CAPABILITIES
     }

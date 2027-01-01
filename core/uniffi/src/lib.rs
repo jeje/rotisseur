@@ -22,7 +22,7 @@ pub use event_stream::{GatewayProbe, event_stream_probe};
 pub use frame_log::FrameLog;
 pub use listing::{
     Presence, ScanSignalLevel, address_key, measured_rssi, presence, probe_labels,
-    scan_signal_level,
+    scan_signal_level, short_label,
 };
 pub use monitor::{
     CookEvent, CookSummary, FrameContent, FrameProblem, FrameProblemKind, LinkState, ProbeMonitor,

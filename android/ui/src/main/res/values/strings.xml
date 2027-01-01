@@ -217,4 +217,9 @@
     <!-- The licences of the Rust crates the core links, gathered into one text by the build. -->
     <string name="licence_core_crates">Rust crates</string>
     <string name="licence_core_crates_licences">Apache-2.0, MIT and others</string>
+    <string name="licence_play_services">Google Play services</string>
+    <string name="licence_play_services_licences">Apache-2.0, MIT and others</string>
+    <!-- The watch companion (docs/UX.md › On a paired watch). -->
+    <string name="watch_start_from_phone">Start one from your phone.</string>
+    <string name="watch_phone_out_of_reach">Phone out of reach</string>
 </resources>

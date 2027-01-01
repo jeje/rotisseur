@@ -7,10 +7,11 @@ export ANDROID_HOME := env("ANDROID_HOME", if path_exists(home_directory() / "Li
 # The NDK that the Android build names.
 android_ndk := `sed -nE 's/^android-ndk = "(.*)"$/\1/p' android/gradle/libs.versions.toml`
 
-# The theme's screenshot tests. Text renders a little differently on each system, and the reference
-# images are recorded on Linux, in CI: there they are verified, and a difference fails. Elsewhere
-# they are only compared, into android/ui/build/outputs/roborazzi, without failing.
-ui_screenshots := if os() == "linux" { ":ui:verifyRoborazziDebug" } else { ":ui:compareRoborazziDebug" }
+# The screenshot tests of the theme and of the watch's cook screen. Text renders a little
+# differently on each system, and the reference images are recorded on Linux, in CI: there they are
+# verified, and a difference fails. Elsewhere they are only compared, into each module's
+# build/outputs/roborazzi, without failing.
+ui_screenshots := if os() == "linux" { ":ui:verifyRoborazziDebug :wear:verifyRoborazziDebug" } else { ":ui:compareRoborazziDebug :wear:compareRoborazziDebug" }
 
 # List the recipes.
 default:
@@ -147,40 +148,49 @@ esphome-check *chips: esphome-build esphome-licences
 # against the probe fixtures (docs/decisions/0004-core-bindings.md); the pairing and monitoring
 # logic over them, tested on a JDK too; the theme, its screenshot tests and lint; then the app, with
 # the core built for Android by cargo-ndk: its build, unit tests and lint, and the licence texts of
-# the crates the core links, checked in the APK. JDK pinned in mise.toml, Gradle through its
-# wrapper. The pinned Rust is installed first: Gradle builds the core for the host and for Android
-# at once, and two rustup installs of one toolchain at once collide.
+# the crates the core links, checked in the APK; the watch companion: its store and cook screen
+# tested on Robolectric, its screenshots, build and lint, and the licence texts of Google Play
+# services, checked in both APKs. JDK pinned in mise.toml, Gradle through its wrapper. The pinned
+# Rust is installed first: Gradle builds the core for the host and for Android at once, and two
+# rustup installs of one toolchain at once collide.
 [working-directory('android')]
 android-check: android-ndk rust-toolchain
-    ./gradlew --warning-mode fail :core:test :pairing:test :monitoring:test {{ ui_screenshots }} :ui:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+    ./gradlew --warning-mode fail :core:test :pairing:test :monitoring:test :watch-message:test {{ ui_screenshots }} :ui:lintDebug :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :wear:assembleDebug :wear:lintDebug
     ../scripts/check-apk-licences.sh app/build/outputs/apk/debug/app-debug.apk
+    ../scripts/check-play-services-licences.sh wear/build/outputs/apk/debug/wear-debug.apk
 
-# The release APK, as the release workflow builds it with its run number (docs/RELEASE.md): its
-# version code is `release_number` plus the base in android/gradle.properties. Always unsigned:
-# apksigner signs it apart, without the build ever reading the key.
+# The release APKs, the phone's and the watch's, as the release workflow builds them with its run
+# number (docs/RELEASE.md): the phone's version code is `release_number` plus the base in
+# android/gradle.properties, the watch's that plus its offset. Always unsigned: apksigner signs them
+# apart, without the build ever reading the key.
 [working-directory('android')]
 android-release release_number: android-ndk rust-toolchain
-    ./gradlew --warning-mode fail -Protisseur.releaseNumber={{ release_number }} :app:assembleRelease
+    ./gradlew --warning-mode fail -Protisseur.releaseNumber={{ release_number }} :app:assembleRelease :wear:assembleRelease
     ../scripts/check-apk-licences.sh app/build/outputs/apk/release/app-release-unsigned.apk
+    ../scripts/check-play-services-licences.sh wear/build/outputs/apk/release/wear-release-unsigned.apk
 
 # Make the screenshots that a CI run rendered the new reference images. When a change alters the
-# theme's look, CI fails and keeps what it rendered as the run's `ui-screenshots` artifact: look at
-# the images, run this with the run's id (it needs the GitHub CLI), and commit
-# android/ui/src/test/screenshots.
+# look of the theme or of the watch's cook screen, CI fails and keeps what it rendered as the run's
+# `ui-screenshots` and `wear-screenshots` artifacts: look at the images, run this with the run's id
+# (it needs the GitHub CLI), and commit android/ui/src/test/screenshots and
+# android/wear/src/test/screenshots.
 ui-references run_id:
     #!/usr/bin/env bash
     set -euo pipefail
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
-    gh run download "{{ run_id }}" --name ui-screenshots --dir "$work"
-    mkdir -p android/ui/src/test/screenshots
+    # A pattern puts each artifact in a folder of its name: <module>-screenshots.
+    gh run download "{{ run_id }}" --pattern '*-screenshots' --dir "$work"
     count=0
     while IFS= read -r -d '' actual; do
+        module=${actual#"$work"/}
+        module=${module%%-screenshots/*}
         name=$(basename "$actual" _actual.png)
-        cp "$actual" "android/ui/src/test/screenshots/$name.png"
+        mkdir -p "android/$module/src/test/screenshots"
+        cp "$actual" "android/$module/src/test/screenshots/$name.png"
         count=$((count + 1))
     done < <(find "$work" -name '*_actual.png' -print0)
-    echo "$count reference images updated in android/ui/src/test/screenshots."
+    echo "$count reference images updated in android/{ui,wear}/src/test/screenshots."
 
 # Install the Rust that core/rust-toolchain.toml pins, with its targets, unless it is there.
 [working-directory('core')]

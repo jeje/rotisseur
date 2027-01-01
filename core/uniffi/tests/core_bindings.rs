@@ -399,6 +399,16 @@ fn same_listing_as_the_core() {
         assert_eq!(rotisseur_uniffi::probe_labels(&owned), core, "{keys:?}");
     }
 
+    let name = DRIVERS[0].name();
+    for (key, label) in [
+        (registered, name.to_owned()),
+        (registered, format!("{name} (2)")),
+        ("retired-probe", "retired-probe (2)".to_owned()),
+    ] {
+        let core = rotisseur_core::listing::short_label(key, &label).to_string();
+        assert_eq!(rotisseur_uniffi::short_label(key, &label), core, "{label}");
+    }
+
     for signal_dbm in [-70, -71, -85, -86] {
         let core = rotisseur_core::listing::scan_signal_level(signal_dbm);
         let bound = rotisseur_uniffi::scan_signal_level(signal_dbm);

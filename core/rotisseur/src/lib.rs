@@ -68,6 +68,12 @@ impl Driver for AnyDriver {
         }
     }
 
+    fn short_name(&self) -> &'static str {
+        match self {
+            Self::ThermomixSensor(driver) => driver.short_name(),
+        }
+    }
+
     fn capabilities(&self) -> Capabilities {
         match self {
             Self::ThermomixSensor(driver) => driver.capabilities(),
