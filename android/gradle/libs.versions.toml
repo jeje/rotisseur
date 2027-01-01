@@ -2,9 +2,9 @@
 agp = "9.5.3"
 # The NDK that cargo-ndk builds the core with. `just android-ndk` installs it.
 android-ndk = "30.0.16248370"
-androidx-activity = "1.13.0"
-# The lifecycle that Compose already brings, declared because the app uses it directly.
-androidx-lifecycle = "2.10.0"
+androidx-activity = "1.13.1"
+# Compose brings a lifecycle too, often older: declared because the app uses it directly.
+androidx-lifecycle = "2.11.1"
 compose-bom = "2026.12.00"
 datastore = "1.3.0"
 jna = "5.19.1"
@@ -17,7 +17,7 @@ navigation3 = "1.2.2"
 # The watch relay: the Data Layer's messages from the phone to a nearby watch.
 play-services-wearable = "20.0.1"
 robolectric = "4.18.1"
-roborazzi = "1.84.0"
+roborazzi = "1.85.0"
 valkyrie = "0.5.2"
 # The watch companion's screen: Wear OS's Material 3, apart from the Compose BOM.
 wear-compose = "1.7.2"

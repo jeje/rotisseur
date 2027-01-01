@@ -34,6 +34,11 @@ ignore = true
 
 [bans]
 multiple-versions = "warn"
+# Known duplicates, each with what holds the old version back. cargo-deny warns once an entry no
+# longer matches: remove it then.
+skip = [
+    { crate = "syn:2", reason = "UniFFI still brings syn 2, through its macros and goblin's scroll_derive, while serde's use syn 3: https://github.com/mozilla/uniffi-rs/issues/2948" },
+]
 # A dependency names the version it was written against.
 wildcards = "deny"
 allow-wildcard-paths = true
