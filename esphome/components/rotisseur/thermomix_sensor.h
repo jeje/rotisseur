@@ -30,6 +30,7 @@ class ThermomixSensor : public esp32_ble_client::BLEClientBase {
   bool parse_device(const espbt::ESPBTDevice &device) override;
   bool gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if,
                            esp_ble_gattc_cb_param_t *param) override;
+  void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param) override;
   void set_state(espbt::ClientState state) override;
 
   /// Monitors only the probe at `address`, as the configuration's `mac_address` gives it.
@@ -48,6 +49,12 @@ class ThermomixSensor : public esp32_ble_client::BLEClientBase {
   void set_cook_state_text_sensor(text_sensor::TextSensor *entity) { this->cook_state_ = entity; }
   void set_link_state_text_sensor(text_sensor::TextSensor *entity) { this->link_state_ = entity; }
   void set_incomplete_data_text_sensor(text_sensor::TextSensor *entity) { this->incomplete_data_ = entity; }
+  void set_estimate_sensor(sensor::Sensor *entity) { this->estimate_ = entity; }
+  void set_elapsed_cooking_time_sensor(sensor::Sensor *entity) { this->elapsed_cooking_time_ = entity; }
+  void set_probe_battery_sensor(sensor::Sensor *entity) { this->probe_battery_ = entity; }
+  void set_probe_signal_sensor(sensor::Sensor *entity) { this->probe_signal_ = entity; }
+  void set_link_signal_sensor(sensor::Sensor *entity) { this->link_signal_ = entity; }
+  void set_driver_text_sensor(text_sensor::TextSensor *entity) { this->driver_ = entity; }
 
  protected:
   /// The most characteristics a driver reads or subscribes to over one connection.
@@ -90,6 +97,12 @@ class ThermomixSensor : public esp32_ble_client::BLEClientBase {
   text_sensor::TextSensor *cook_state_{nullptr};
   text_sensor::TextSensor *link_state_{nullptr};
   text_sensor::TextSensor *incomplete_data_{nullptr};
+  sensor::Sensor *estimate_{nullptr};
+  sensor::Sensor *elapsed_cooking_time_{nullptr};
+  sensor::Sensor *probe_battery_{nullptr};
+  sensor::Sensor *probe_signal_{nullptr};
+  sensor::Sensor *link_signal_{nullptr};
+  text_sensor::TextSensor *driver_{nullptr};
 };
 
 }  // namespace esphome::rotisseur

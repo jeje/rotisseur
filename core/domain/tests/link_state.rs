@@ -1,6 +1,6 @@
 //! The link state on the test clock, fed by the Thermomix Sensor driver: one test per scenario of
 //! the `link-state` spec. Recorded frames are replayed at chosen times, or whole recordings at
-//! their own; the threshold is the driver's.
+//! their own; the threshold is the driver's, except in the scenario where the client gives it.
 
 #![expect(
     clippy::indexing_slicing,
@@ -11,7 +11,7 @@
 
 use rotisseur_domain::driver::{Driver, FrameError, Session};
 use rotisseur_domain::link::{LinkState, LinkTracker};
-use rotisseur_domain::model::{Snapshot, Timestamp};
+use rotisseur_domain::model::{Channel, ChannelKind, Snapshot, Timestamp};
 use rotisseur_testkit::{
     Event, Frame, OUT_OF_REACH, at_seconds, frames, recording, recording_fixtures,
     recordings_within_reach,
@@ -417,4 +417,28 @@ fn same_answers_on_replay() {
         };
         assert_eq!(answers(), answers(), "{file}");
     }
+}
+
+/// A snapshot whose one channel the probe measured, received at `at`.
+fn heard_at(at: Timestamp) -> Snapshot {
+    let mut snapshot = Snapshot::default();
+    snapshot.channels.set(Channel {
+        kind: ChannelKind::Core,
+        celsius: 54.5,
+        measured_by_probe: true,
+        received_at: at,
+    });
+    snapshot
+}
+
+#[test]
+fn threshold_of_30_seconds() {
+    let mut tracker = LinkTracker::with_silent_after(30_000);
+    tracker.on_connected(T);
+    tracker.update(&heard_at(T.plus_millis(5_000)));
+    assert_eq!(tracker.state(T.plus_millis(34_999)), LinkState::Connected);
+    assert_eq!(
+        tracker.state(T.plus_millis(35_000)),
+        LinkState::Silent { since: T.plus_millis(5_000) }
+    );
 }

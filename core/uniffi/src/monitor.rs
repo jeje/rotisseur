@@ -1,5 +1,6 @@
 //! A probe monitor: one object per probe a client monitors, across its connections, that holds its
-//! session, its link, its cook progress and its cook events, fed in the order the core asks for.
+//! session, its link, its cook progress and its cook events, fed in the order the core asks for,
+//! from the probe's frames or from a gateway's event stream.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -9,8 +10,10 @@ use rotisseur_core::driver::{self, Driver, Session, Uuid};
 use rotisseur_core::frame_problems::{self, FrameHealth};
 use rotisseur_core::link::{self, LinkTracker};
 use rotisseur_core::model::{self, Timestamp};
+use rotisseur_core::relay::{self, Relay};
 use rotisseur_core::{AnyDriver, AnySession, DRIVERS};
 
+use crate::event_stream::State;
 use crate::{BindingError, Disconnection, FrameError, Snapshot};
 
 /// Whether the probe is heard, and why not when it is not.
@@ -235,6 +238,9 @@ struct Monitored {
     events: CookEvents,
     /// The frames rejected in a row, by content, across connections.
     health: FrameHealth,
+    /// The gateway's stream the probe is followed through, once one has opened: from then on, the
+    /// values, the link and the frame problem are the relay's.
+    stream: Option<Stream>,
 }
 
 impl Monitored {
@@ -242,12 +248,35 @@ impl Monitored {
         self.link.on_connected(at);
         self.session.insert(self.driver.open_session())
     }
+
+    /// Takes the time `at` and returns the events it raised, on the stream's link once one has
+    /// opened.
+    fn tick(&mut self, at: Timestamp) -> Vec<CookEvent> {
+        let link = self.stream.as_ref().map_or(&self.link, |stream| stream.relay.link_tracker());
+        self.events.tick(at, link).map(Into::into).collect()
+    }
+}
+
+/// A probe followed through a gateway's event stream.
+#[derive(Debug)]
+struct Stream {
+    /// The device that carries the probe's entities, as the stream names it; `None` for the
+    /// gateway's own device.
+    device: Option<String>,
+    /// The probe's values and link, kept across the streams of that device.
+    relay: Relay,
 }
 
 /// One probe a client monitors, from the moment it starts monitoring it until it stops, across its
 /// connections: its session, the link, the cook progress and the cook events, which it feeds in
 /// the order the core asks for, so that no client repeats that order. A client may call it from
 /// any thread: calls on one probe monitor run one at a time.
+///
+/// A probe monitor follows one source: the probe's frames, from
+/// [`on_connected`](Self::on_connected), [`on_frame`](Self::on_frame) and
+/// [`on_disconnected`](Self::on_disconnected), or a gateway's event stream, from
+/// [`on_event_stream_opened`](Self::on_event_stream_opened) on. Once a stream has opened, the
+/// accessors read it, and a client gives the monitor no more frames.
 ///
 /// Every time is the client's, in milliseconds on a monotonic clock that keeps counting while the
 /// device sleeps, such as Android's `SystemClock.elapsedRealtime()`. The probe monitor reads no
@@ -289,6 +318,7 @@ impl ProbeMonitor {
                 progress: CookProgress::new(),
                 events: CookEvents::new(),
                 health: FrameHealth::new(),
+                stream: None,
             }),
         })
     }
@@ -349,36 +379,126 @@ impl ProbeMonitor {
     /// Takes the time `at_millis` from the client's timer, when no frame comes, and returns the
     /// events it raised: probe found, then probe lost.
     pub fn tick(&self, at_millis: u64) -> Vec<CookEvent> {
+        self.monitored().tick(Timestamp::from_millis(at_millis))
+    }
+
+    /// Records that a gateway's event stream opened at `at_millis`, to follow the probe whose
+    /// entities are on `device`, as the stream names it, or on the gateway's own device for
+    /// `None`; from then on, the monitor follows the stream. The probe's values and link carry on
+    /// from the last stream of the same device; another device starts them afresh. The link opens
+    /// once the gateway reads the probe connected on the stream. Returns the events the time
+    /// raised, as [`tick`](Self::tick) does.
+    pub fn on_event_stream_opened(&self, device: Option<String>, at_millis: u64) -> Vec<CookEvent> {
+        let mut monitored = self.monitored();
+        let stream = match &mut monitored.stream {
+            Some(stream) if stream.device == device => stream,
+            stream => stream.insert(Stream { device, relay: Relay::new() }),
+        };
+        stream.relay.on_stream_opened();
+        monitored.tick(Timestamp::from_millis(at_millis))
+    }
+
+    /// Reads an event of the open stream, of type `event` with `data`, received at `at_millis`, as
+    /// `ESPHome`'s web server sends it, then feeds the cook progress and the cook events, and
+    /// returns the events raised, in the order of [`on_frame`](Self::on_frame). An event of
+    /// another entity or device, a keep-alive, a log line or data the monitor cannot read changes
+    /// no value, and only says that the stream is alive. Nothing happens before a stream opened.
+    #[expect(clippy::needless_pass_by_value, reason = "UniFFI hands the text to Rust by value")]
+    pub fn on_event_stream_event(
+        &self,
+        event: String,
+        data: String,
+        at_millis: u64,
+    ) -> Vec<CookEvent> {
+        let now = Timestamp::from_millis(at_millis);
         let mut guard = self.monitored();
         let monitored = &mut *guard;
-        let now = Timestamp::from_millis(at_millis);
-        monitored.events.tick(now, &monitored.link).map(Into::into).collect()
+        let Some(stream) = &mut monitored.stream else { return Vec::new() };
+        let state = State::read(&event, &data);
+        let Some((entity, state)) = state.as_ref().and_then(|state| {
+            relay::entity_of(state.id(), stream.device.as_deref()).map(|entity| (entity, state))
+        }) else {
+            stream.relay.on_other_event(now);
+            return monitored.tick(now);
+        };
+        stream.relay.on_entity(entity, state.value(), now);
+        let snapshot = stream.relay.snapshot();
+        if let Some(status) = &snapshot.cook {
+            monitored.progress.update(status, now);
+        }
+        monitored
+            .events
+            .on_snapshot(&snapshot, now, stream.relay.link_tracker())
+            .map(Into::into)
+            .collect()
     }
 
-    /// The latest values, kept between connections.
+    /// Records that the stream closed at `at_millis`: the link turns docked if the gateway last
+    /// read the probe docked, lost otherwise, and the link signal unknown; the latest values
+    /// remain. Returns the events the time raised, as [`tick`](Self::tick) does. Nothing happens
+    /// when no stream opened.
+    pub fn on_event_stream_closed(&self, at_millis: u64) -> Vec<CookEvent> {
+        let mut monitored = self.monitored();
+        let Some(stream) = &mut monitored.stream else { return Vec::new() };
+        stream.relay.on_stream_closed();
+        monitored.tick(Timestamp::from_millis(at_millis))
+    }
+
+    /// The latest values, kept between connections, or between streams.
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
-        Snapshot::from(&self.monitored().snapshot)
+        let monitored = self.monitored();
+        match &monitored.stream {
+            Some(stream) => Snapshot::from(&stream.relay.snapshot()),
+            None => Snapshot::from(&monitored.snapshot),
+        }
     }
 
-    /// The state of the link at `now_millis`.
+    /// The state of the link at `now_millis`. On a stream, it turns silent as soon as the gateway
+    /// reads the probe silent, and after 30 s without any event while the gateway reads it
+    /// connected.
     #[must_use]
     pub fn link_state(&self, now_millis: u64) -> LinkState {
-        self.monitored().link.state(Timestamp::from_millis(now_millis)).into()
+        let now = Timestamp::from_millis(now_millis);
+        let monitored = self.monitored();
+        match &monitored.stream {
+            Some(stream) => stream.relay.link_state(now).into(),
+            None => monitored.link.state(now).into(),
+        }
     }
 
-    /// When the probe last brought new readings, on any connection; `None` if it never has.
+    /// When the probe last brought new readings, on any connection or stream; `None` if it never
+    /// has.
     #[must_use]
     pub fn last_heard_millis(&self) -> Option<u64> {
-        self.monitored().link.last_heard().map(Timestamp::millis)
+        let monitored = self.monitored();
+        match &monitored.stream {
+            Some(stream) => stream.relay.last_heard(),
+            None => monitored.link.last_heard(),
+        }
+        .map(Timestamp::millis)
+    }
+
+    /// The signal strength of the link through which a gateway follows the probe, in dBm, as the
+    /// gateway last published it on the open stream; `None` on frames, whose link the client reads
+    /// itself.
+    #[must_use]
+    pub fn link_signal(&self) -> Option<i8> {
+        self.monitored().stream.as_ref().and_then(|stream| stream.relay.link_signal())
     }
 
     /// The frames of one content that the driver keeps rejecting, three in a row at least, across
     /// connections; `None` once a frame of that content is accepted. The longest run when several
-    /// contents are rejected.
+    /// contents are rejected. On a stream, the problem the gateway reads, with the count that
+    /// raises one, since the gateway does not publish its count.
     #[must_use]
     pub fn frame_problem(&self) -> Option<FrameProblem> {
-        self.monitored().health.problem().map(Into::into)
+        let monitored = self.monitored();
+        match &monitored.stream {
+            Some(stream) => stream.relay.frame_problem(),
+            None => monitored.health.problem(),
+        }
+        .map(Into::into)
     }
 
     /// What to show for the remaining time at `now_millis`.

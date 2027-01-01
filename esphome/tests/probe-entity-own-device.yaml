@@ -1,0 +1,36 @@
+# A probe on a device, one of whose entities names another: that entity keeps the device it names,
+# with a warning that a client of the event stream will not find it.
+# Expect: valid
+# Shows: ^ {8}device_id: probe_device$
+# Shows: ^ {8}device_id: diagnostics_device$
+# Shows: Rotisseur entity 'Link state' is not on its probe's device
+# Lacks: Rotisseur entity 'Core temperature'
+
+packages:
+  probe_devices:
+    esphome:
+      devices:
+        - id: probe_device
+          name: Probe
+          relation: via
+        - id: diagnostics_device
+          name: Diagnostics
+          relation: via
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: probe
+      device_id: probe_device
+      core_temperature:
+        name: Core temperature
+      link_state:
+        name: Link state
+        device_id: diagnostics_device

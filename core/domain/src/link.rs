@@ -71,12 +71,15 @@ impl LinkTracker {
     /// A link with a probe that `driver` decodes, before its first connection.
     #[must_use]
     pub fn new(driver: &impl Driver) -> Self {
-        Self {
-            silent_after_millis: driver.silent_after_millis(),
-            last_heard: None,
-            connection: None,
-            last_ended: None,
-        }
+        Self::with_silent_after(driver.silent_after_millis())
+    }
+
+    /// A link followed without a driver's session, before its first connection, that turns
+    /// silent after `silent_after_millis` instead of the driver's threshold: a relay, whose
+    /// readings come over a stream whose own pace sets how soon silence shows.
+    #[must_use]
+    pub const fn with_silent_after(silent_after_millis: u64) -> Self {
+        Self { silent_after_millis, last_heard: None, connection: None, last_ended: None }
     }
 
     /// Records that a connection opened at `at`.
@@ -93,11 +96,18 @@ impl LinkTracker {
             .filter(|channel| channel.measured_by_probe)
             .map(|channel| channel.received_at)
             .max();
-        if latest > self.last_heard {
-            self.last_heard = latest;
+        self.on_heard(latest, snapshot.docked == Some(true));
+    }
+
+    /// Takes what is known of the probe without its frames: that it was heard at `heard`, if at
+    /// all, and whether it reads docked. A relay, which receives no frames, calls it in place of
+    /// [`update`](Self::update).
+    pub fn on_heard(&mut self, heard: Option<Timestamp>, docked: bool) {
+        if heard > self.last_heard {
+            self.last_heard = heard;
         }
         if let Some(connection) = &mut self.connection {
-            connection.docked = snapshot.docked == Some(true);
+            connection.docked = docked;
         }
     }
 

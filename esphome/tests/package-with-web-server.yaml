@@ -1,0 +1,18 @@
+# The package with the event stream: an existing device with a Bluetooth proxy that adds ESPHome's
+# web server, as esphome/README.md shows it. scripts/check-esphome.sh compiles it on the ESP32.
+# Expect: valid
+# Compile
+# Shows: ^web_server:$
+
+packages:
+  rotisseur: !include rotisseur.yaml
+
+bluetooth_proxy:
+  active: true
+  connection_slots: 3
+
+web_server:
+  auth:
+    username: rotisseur
+    password: !secret web_server_password
+    type: digest

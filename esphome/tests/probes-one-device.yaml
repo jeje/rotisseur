@@ -1,0 +1,25 @@
+# Two probes under the standard names on the gateway's own device: ESPHome refuses the second
+# entity of that name.
+# Expect: Duplicate sensor entity with name 'Core temperature'
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+esp32_ble:
+  max_connections: 2
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: first_probe
+      mac_address: !secret probe_a
+      core_temperature:
+        name: Core temperature
+    - id: second_probe
+      mac_address: !secret probe_b
+      core_temperature:
+        name: Core temperature

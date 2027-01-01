@@ -2,7 +2,8 @@
 """Check that the gateway's entities are the ones its README promises.
 
 The README's entity table must list exactly the keys the component's schema accepts, under the
-names the example configuration and the package give them, with the Home Assistant entity
+standard names the component holds and the example configuration and the package give them, with
+the Home Assistant entity
 identifiers those names produce after the `<device>` placeholder, which stands for the name of the
 device the blocks are added to; and no entity name may mention an oven, since the probe's ambient
 is not the oven's temperature (docs/PROTOCOL.md § 4.8). Standard library only: the files' few lines
@@ -21,11 +22,13 @@ README = ROOT / "esphome/README.md"
 CONFIGURATIONS = [ROOT / "esphome/example.yaml", ROOT / "esphome/rotisseur.yaml"]
 
 
-def schema_keys():
-    """The keys of the component's SENSORS and TEXT_SENSORS dicts, constants resolved."""
+def component_entities():
+    """The keys of the component's SENSORS and TEXT_SENSORS dicts, and its NAMES, constants
+    resolved."""
     tree = ast.parse(COMPONENT.read_text(), str(COMPONENT))
     constants = {}
     keys = set()
+    names = {}
     for node in tree.body:
         if not isinstance(node, ast.Assign) or len(node.targets) != 1:
             continue
@@ -37,9 +40,15 @@ def schema_keys():
         elif target.id in ("SENSORS", "TEXT_SENSORS") and isinstance(node.value, ast.Dict):
             for key in node.value.keys:
                 keys.add(constants[key.id] if isinstance(key, ast.Name) else key.value)
+        elif target.id == "NAMES" and isinstance(node.value, ast.Dict):
+            for key, value in zip(node.value.keys, node.value.values):
+                key = constants[key.id] if isinstance(key, ast.Name) else key.value
+                names[key] = value.value
     if not keys:
         sys.exit(f"{COMPONENT}: no SENSORS or TEXT_SENSORS dict found")
-    return keys
+    if not names:
+        sys.exit(f"{COMPONENT}: no NAMES dict found")
+    return keys, names
 
 
 def readme_rows():
@@ -94,11 +103,18 @@ def object_id(text):
 
 def main():
     errors = []
-    keys = schema_keys()
+    keys, standard_names = component_entities()
     rows = readme_rows()
 
     if set(rows) != keys:
         errors.append(f"README keys {sorted(rows)} differ from the schema's {sorted(keys)}")
+    if set(standard_names) != keys:
+        errors.append(
+            f"NAMES keys {sorted(standard_names)} differ from the schema's {sorted(keys)}"
+        )
+    for key, (name, _) in sorted(rows.items()):
+        if key in standard_names and standard_names[key] != name:
+            errors.append(f"{key}: README names it {name!r}, the component {standard_names[key]!r}")
     for key, (name, entity_id) in sorted(rows.items()):
         expected = f"sensor.<device>_{object_id(name)}"
         if entity_id != expected:

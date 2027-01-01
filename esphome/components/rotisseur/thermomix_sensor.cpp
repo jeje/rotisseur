@@ -50,6 +50,12 @@ void ThermomixSensor::dump_config() {
   LOG_TEXT_SENSOR("  ", "Cook state", this->cook_state_);
   LOG_TEXT_SENSOR("  ", "Link state", this->link_state_);
   LOG_TEXT_SENSOR("  ", "Incomplete data", this->incomplete_data_);
+  LOG_SENSOR("  ", "Estimate", this->estimate_);
+  LOG_SENSOR("  ", "Elapsed cooking time", this->elapsed_cooking_time_);
+  LOG_SENSOR("  ", "Probe battery", this->probe_battery_);
+  LOG_SENSOR("  ", "Probe signal", this->probe_signal_);
+  LOG_SENSOR("  ", "Link signal", this->link_signal_);
+  LOG_TEXT_SENSOR("  ", "Driver", this->driver_);
 }
 
 bool ThermomixSensor::parse_device(const espbt::ESPBTDevice &device) {
@@ -127,6 +133,16 @@ bool ThermomixSensor::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_i
   return true;
 }
 
+void ThermomixSensor::gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param) {
+  BLEClientBase::gap_event_handler(event, param);
+  // The answer to the signal reading `tick_` asked for: every client hears it, for any connection.
+  if (event != ESP_GAP_BLE_READ_RSSI_COMPLETE_EVT || !this->link_active_ ||
+      !this->check_addr(param->read_rssi_cmpl.remote_addr))
+    return;
+  if (param->read_rssi_cmpl.status == ESP_BT_STATUS_SUCCESS)
+    rotisseur_gateway_on_signal(&this->gateway_, param->read_rssi_cmpl.rssi);
+}
+
 void ThermomixSensor::run_next_step_() {
   RotisseurStep step;
   while (!this->step_pending_ && !this->steps_done_) {
@@ -195,13 +211,19 @@ void ThermomixSensor::tick_() {
     ESP_LOGI(TAG, "The probe went silent: disconnecting");
     this->disconnect();
   }
+  // The gateway's own link to the device the probe joins: its answer comes as a GAP event.
+  if (this->link_active_ && rotisseur_gateway_signal_due(&this->gateway_, now)) {
+    esp_err_t err = esp_ble_gap_read_rssi(this->get_remote_bda());
+    if (err != ESP_OK)
+      ESP_LOGW(TAG, "Signal reading failed: %s", esp_err_to_name(err));
+  }
   RotisseurEntities entities;
   rotisseur_gateway_publish(&this->gateway_, now, &entities);
   this->publish_(entities);
 }
 
 void ThermomixSensor::publish_(const RotisseurEntities &entities) {
-  const uint8_t changed = entities.changed;
+  const uint16_t changed = entities.changed;
   // A NaN number publishes as unknown.
   if ((changed & ROTISSEUR_CHANGED_CORE_TEMPERATURE) && this->core_temperature_ != nullptr)
     this->core_temperature_->publish_state(entities.core_celsius);
@@ -211,6 +233,10 @@ void ThermomixSensor::publish_(const RotisseurEntities &entities) {
     this->target_temperature_->publish_state(entities.target_celsius);
   if ((changed & ROTISSEUR_CHANGED_REMAINING_TIME) && this->remaining_time_ != nullptr)
     this->remaining_time_->publish_state(entities.remaining_minutes);
+  if ((changed & ROTISSEUR_CHANGED_ESTIMATE) && this->estimate_ != nullptr)
+    this->estimate_->publish_state(entities.estimate_seconds);
+  if ((changed & ROTISSEUR_CHANGED_ELAPSED_COOKING_TIME) && this->elapsed_cooking_time_ != nullptr)
+    this->elapsed_cooking_time_->publish_state(entities.elapsed_cooking_seconds);
   // A text entity cannot go back to having no state: "unknown" is the state Home Assistant reads
   // as unknown.
   if ((changed & ROTISSEUR_CHANGED_COOK_STATE) && this->cook_state_ != nullptr)
@@ -223,6 +249,15 @@ void ThermomixSensor::publish_(const RotisseurEntities &entities) {
     if (this->incomplete_data_ != nullptr)
       this->incomplete_data_->publish_state(entities.incomplete_data);
   }
+  if ((changed & ROTISSEUR_CHANGED_PROBE_BATTERY) && this->probe_battery_ != nullptr)
+    this->probe_battery_->publish_state(entities.probe_battery_percent);
+  if ((changed & ROTISSEUR_CHANGED_PROBE_SIGNAL) && this->probe_signal_ != nullptr)
+    this->probe_signal_->publish_state(entities.probe_signal_dbm);
+  if ((changed & ROTISSEUR_CHANGED_LINK_SIGNAL) && this->link_signal_ != nullptr)
+    this->link_signal_->publish_state(entities.link_signal_dbm);
+  // Published once, at the first call: the driver does not change while the gateway runs.
+  if ((changed & ROTISSEUR_CHANGED_DRIVER) && entities.driver != nullptr && this->driver_ != nullptr)
+    this->driver_->publish_state(entities.driver);
 }
 
 }  // namespace esphome::rotisseur

@@ -1,0 +1,21 @@
+# A probe whose core temperature carries a name of its own: still valid, with a warning that a
+# client of the event stream will not find it.
+# Expect: valid
+# Shows: Rotisseur entity 'Meat' is not named 'Core temperature'
+# Lacks: Rotisseur entity 'Ambient temperature'
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [rotisseur]
+
+esp32_ble_tracker:
+
+rotisseur:
+  thermomix_sensor:
+    - id: probe
+      core_temperature:
+        name: Meat
+      ambient_temperature:
+        name: Ambient temperature

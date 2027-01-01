@@ -1,6 +1,6 @@
 //! Rotisseur's shared core: the brand-free model, the driver contract, every driver, the cook
-//! progress rules, the link state, the cook events, the probe listing, a gateway's rules and the
-//! raw frame log.
+//! progress rules, the link state, the cook events, the probe listing, a gateway's rules, the relay
+//! that rebuilds a probe from a gateway's event stream, and the raw frame log.
 //! Clients use this crate; it is the only one that knows every driver.
 
 #![no_std]
@@ -8,11 +8,14 @@
 pub mod frame_log;
 pub mod gateway;
 pub mod listing;
+pub mod relay;
 
 pub use rotisseur_domain::{
     cook_events, cook_progress, driver, frame_problems, link, model, signal,
 };
 pub use rotisseur_thermomix_sensor as thermomix_sensor;
+
+use core::ffi::CStr;
 
 use rotisseur_domain::driver::{
     Advertisement, Disconnection, DiscoveryFilter, Driver, FrameContent, FrameError, GattOperation,
@@ -38,6 +41,17 @@ pub enum AnySession {
 
 /// Every supported probe type.
 pub static DRIVERS: [AnyDriver; 1] = [AnyDriver::ThermomixSensor(ThermomixSensor)];
+
+impl AnyDriver {
+    /// The driver's key as a nul-terminated string, for firmware in C: the text of
+    /// [`Driver::key`].
+    #[must_use]
+    pub const fn key_name(&self) -> &'static CStr {
+        match self {
+            Self::ThermomixSensor(_) => c"thermomix-sensor",
+        }
+    }
+}
 
 impl Driver for AnyDriver {
     type Session = AnySession;

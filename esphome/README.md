@@ -150,11 +150,52 @@ ESPHome refuses the configuration otherwise. `dump_frames: true` logs each frame
 ([Frame log](#frame-log)); it is off by default. Each entity is optional and takes ESPHome's usual
 sensor options.
 
+### Several probes
+
+Each probe goes on its own sub-device, so that its entities keep their standard names and Home
+Assistant shows one device per probe. `device_id` on the probe applies to all its entities; an
+entity can still name another sub-device of its own, but the [event stream](#event-stream)'s
+clients then miss it, since they look for a probe's entities on its Driver's device:
+
+```yaml
+esphome:
+  devices:
+    - id: thermomix_probe
+      name: Thermomix probe
+      relation: via
+    - id: second_probe
+      name: Second probe
+      relation: via
+
+rotisseur:
+  thermomix_sensor:
+    - id: thermomix_sensor
+      mac_address: !secret probe_mac
+      device_id: thermomix_probe
+      core_temperature:
+        name: Core temperature
+    - id: second_thermomix_sensor
+      mac_address: !secret second_probe_mac
+      device_id: second_probe
+      core_temperature:
+        name: Core temperature
+```
+
+Without sub-devices, two probes cannot both name an entity `Core temperature`: ESPHome refuses the
+configuration. Each probe also takes one connection of the budget
+([Connection budget](#connection-budget)).
+
+An entity keeps the name in the table below, which the [event stream](#event-stream) and its
+clients look for. To show another name, rename the entity in Home Assistant: ESPHome warns when
+the configuration names an entity otherwise, or puts it on another device than its probe.
+
 ## Entities
 
 Names below are the package's and the example's. Home Assistant prefixes each identifier with
-the device's own name: `<device>` stands for it, `my_proxy` for a device named `My proxy`.
-Dashboards and automations can rely on them across updates.
+the device's own name: `<device>` stands for it, `my_proxy` for a device named `My proxy`. For a
+probe on a sub-device, `<device>` stands for the sub-device's name instead, as
+`thermomix_probe` for `Thermomix probe`. Dashboards and automations can rely on them across
+updates.
 
 | Key | Name | Home Assistant entity | Reads |
 | --- | --- | --- | --- |
@@ -165,10 +206,20 @@ Dashboards and automations can rely on them across updates.
 | `cook_state` | Cook state | `sensor.<device>_cook_state` | `idle`, `target_set`, `cooking`, `target_reached`, `resting`, `ended`, `unrecognized` |
 | `link_state` | Link state | `sensor.<device>_link_state` | `waiting`, `connected`, `silent`, `lost`, `docked` (diagnostic) |
 | `incomplete_data` | Incomplete data | `sensor.<device>_incomplete_data` | `none`, or a frame problem's code and content, as `F1 · status` (diagnostic) |
+| `estimate` | Estimate | `sensor.<device>_estimate` | Seconds, the probe's own estimate before the remaining time's smoothing and rounding (diagnostic, disabled by default) |
+| `elapsed_cooking_time` | Elapsed cooking time | `sensor.<device>_elapsed_cooking_time` | Seconds since the cook started |
+| `probe_battery` | Probe battery | `sensor.<device>_probe_battery` | %, the probe's battery (diagnostic) |
+| `probe_signal` | Probe signal | `sensor.<device>_probe_signal` | dBm, the probe's signal as the device it joins hears it: the charger, for a Thermomix Sensor (diagnostic, disabled by default) |
+| `link_signal` | Link signal | `sensor.<device>_link_signal` | dBm, the gateway's own link to that device, read every 5 s while connected (diagnostic, disabled by default) |
+| `driver` | Driver | `sensor.<device>_driver` | The key of the driver that follows the probe, as `thermomix-sensor` (diagnostic) |
 
 A value the core does not have reads unknown, never zero: no temperature before the first
 reading, no target before one is set. The remaining time reads 0 once the target is reached, and
 unknown while there is no cook or no estimate yet.
+
+An entity disabled by default stays out of Home Assistant's dashboards and history until it is
+enabled there; the gateway still measures it. The estimate would show a second remaining time,
+and the two signals change every few seconds.
 
 The link state tells a finished cook from a failure: `docked` when the probe is back in its
 charger, `lost` when it went out of reach mid-cook, `waiting` before the gateway has ever been
@@ -179,6 +230,79 @@ probe's temperatures, cook status, cook setup or battery. It then reads the prob
 content, as `F1 · status` for status frames that arrive cut short, until a frame of that content
 arrives whole; a reconnection does not clear it. [`docs/PROBLEM-CODES.md`](../docs/PROBLEM-CODES.md)
 lists the codes, the same the app shows.
+
+## Event stream
+
+A client on the local network, such as the app, can follow the cook without Home Assistant,
+through ESPHome's web server. The package does not turn it on, since it opens a port to the local
+network: the device adds the block itself.
+
+```yaml
+web_server:
+  auth:
+    username: rotisseur
+    password: !secret web_server_password
+    type: digest
+```
+
+Without `auth`, anyone on the local network reads the stream, and the device's web page too. With
+it, every request asks for the password, the stream's included.
+
+The stream is `http://<device address>/events`, as server-sent events. When a client connects, a
+`ping` event carries the device's description, then a `state` event per entity gives its current
+value and its description: its `name`, its `uom`, its `entity_category`, its `device` for a probe on
+a sub-device, and `is_disabled_by_default` when it is disabled by default. Then a `state` event
+follows each value the gateway publishes, a `ping` every 10 s, and a `log` event each line of the
+device's log.
+
+```text
+event: state
+data: {"id":"sensor/Core temperature","value":54.53,"state":"54.5 °C"}
+
+event: state
+data: {"id":"text_sensor/Cook state","value":"cooking","state":"cooking"}
+```
+
+`id` names the entity: its kind, then its name, with the sub-device's name between them for a probe
+on a sub-device, as `sensor/Thermomix probe/Core temperature` in
+[Several probes](#several-probes). For a number, `value` is the raw value, and `state` the value as
+displayed, rounded, with its unit; an unknown number reads `"value":null,"state":"NA"`. For a text,
+`value` and `state` are the same, and the cook state reads `unknown` while there is none.
+
+| Name | Event id | Value |
+| --- | --- | --- |
+| Core temperature | `sensor/Core temperature` | °C |
+| Ambient temperature | `sensor/Ambient temperature` | °C |
+| Target temperature | `sensor/Target temperature` | °C |
+| Remaining time | `sensor/Remaining time` | Minutes |
+| Cook state | `text_sensor/Cook state` | A cook state, or `unknown` |
+| Link state | `text_sensor/Link state` | A link state |
+| Incomplete data | `text_sensor/Incomplete data` | `none`, or a problem's code and content |
+| Estimate | `sensor/Estimate` | Seconds |
+| Elapsed cooking time | `sensor/Elapsed cooking time` | Seconds |
+| Probe battery | `sensor/Probe battery` | % |
+| Probe signal | `sensor/Probe signal` | dBm |
+| Link signal | `sensor/Link signal` | dBm |
+| Driver | `text_sensor/Driver` | A driver's key |
+
+A client finds each entity by its standard name, the one in the table. An entity renamed in the
+configuration leaves the stream under its new name, and ESPHome warns about it when it validates
+the configuration: rename it in Home Assistant instead, which keeps the stream's name. An entity
+disabled by default in Home Assistant is still in the stream.
+
+The six entities from the estimate on come with the first release after `esphome-3`: a device on a
+tag up to `esphome-3` publishes the first seven only, without the Driver, and a client lists none
+of its probes.
+
+The elapsed cooking time changes every second while a cook runs. To keep it out of Home
+Assistant's history, exclude it from the recorder in Home Assistant's own configuration:
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - sensor.<device>_elapsed_cooking_time
+```
 
 ## Connection budget
 
