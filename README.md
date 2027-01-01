@@ -137,7 +137,8 @@ behaviour goes through an OpenSpec change, under [`openspec/`](openspec/).
 | See how the core is built | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | See the screens, their states and their words | [`docs/UX.md`](docs/UX.md) |
 | Know why a technical choice was made | [`docs/decisions/`](docs/decisions/) |
-| Contribute, as a person or a coding agent | [`AGENTS.md`](AGENTS.md), [`docs/WORKFLOW.md`](docs/WORKFLOW.md) |
+| Contribute, or ask a question | [`CONTRIBUTING.md`](CONTRIBUTING.md); for a coding agent, [`AGENTS.md`](AGENTS.md) |
+| Report a security flaw, in private | [`SECURITY.md`](SECURITY.md) |
 | Check what a word means | [`CONTEXT.md`](CONTEXT.md) |
 | Read a problem code, such as F1 | [`docs/PROBLEM-CODES.md`](docs/PROBLEM-CODES.md) |
 | Read the app's logs over adb, raw frames included | [`docs/DIAGNOSTICS.md`](docs/DIAGNOSTICS.md) |

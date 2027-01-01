@@ -44,6 +44,10 @@ request that changes the app is the decision to publish its APK. Nothing else cr
 `android-v` tag or an APK release; the gateway's releases follow the same gate
 ([The ESPHome gateway](#the-esphome-gateway)).
 
+GitHub's immutable releases are turned on for the repository: once a release is published, for the
+app or the gateway, its files and its tag can no longer change, and the tag's name can never be
+used again, even after the release is deleted. A mistake is fixed by a later release.
+
 Releases run one at a time, and a release once started is never cancelled. GitHub keeps one
 waiting run only: when a third merge lands while a release runs and another waits, the waiting one
 is cancelled, and the third merge's release carries both, so that merge gets no release of its

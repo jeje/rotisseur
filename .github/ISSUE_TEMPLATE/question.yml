@@ -1,0 +1,23 @@
+name: Question or idea
+description: Ask how something works, or suggest what Rotisseur could do.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        The [roadmap](https://github.com/jeje/rotisseur/blob/main/docs/ROADMAP.md) lists what is
+        already planned. Please remove anything personal before posting: serial numbers, device
+        addresses, network addresses, names.
+  - type: textarea
+    id: what
+    attributes:
+      label: Your question or idea
+      description: For an idea, say what you would like to do and what gets in the way today.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Probe, and phone, watch or gateway
+      description: If it matters here.
+      placeholder: Thermomix Sensor, Android 17, no gateway

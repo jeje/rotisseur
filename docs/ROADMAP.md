@@ -247,7 +247,6 @@ Then:
 
 ## Stage 7 — Publication
 
-- `SECURITY.md`, `CONTRIBUTING.md` and a code of conduct.
 - CodeRabbit's GitHub App, advisory, never blocking a merge; configured in `.coderabbit.yaml`
   ([`WORKFLOW.md`](WORKFLOW.md#coderabbit)).
 - A documentation site; Google Play closed testing.
