@@ -64,6 +64,7 @@ has to show is in the roadmap's [pending checks][pending].
 | 📲 **Pairing in a few taps**: a first-run wizard, then Android's dialog. No location permission. Saved probes in a list, nearby or not | ✅ |
 | 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ · a whole cook with the phone locked: [pending][pending] |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
+| 🌡️ **ThermoPro TP904**, a second probe: two wired probes, read after a login | ✅ decoded in the core, from recordings · in the app: not yet |
 | 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as seven entities, imported as a package from a release tag, on an ESP32, ESP32-S3, C3 or C6 | 🚧 compiled for each chip · on a board: [pending][pending] |
 | 📡 **Raw values for every client**: thirteen entities, the battery, both signals and the time since cooking started among them, one Home Assistant device per probe, and the same values on the board's event stream for a client on the local network | ✅ built and tested: the core follows a recorded cook through the stream as through Bluetooth · on a board, and a real cook: [pending][pending] · the app's gateway mode: not yet |
 | 🩺 **Problems shown, not hidden**: frames that keep arriving cut short or damaged show as "Incomplete data" with a short code to report, on screen and in Home Assistant | ✅ tested on recorded frames · on a phone and a gateway: [pending][pending] |

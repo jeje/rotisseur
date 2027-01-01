@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 rotisseur-domain.workspace = true
 rotisseur-thermomix-sensor.workspace = true
+rotisseur-thermopro-tp904.workspace = true
 
 [dev-dependencies]
 rotisseur-testkit.workspace = true

@@ -42,6 +42,9 @@ pub enum Disconnection {
     ProbeDocked,
     /// The link was lost.
     Lost,
+    /// The device refused the driver's login, and the connection ended: a failure that
+    /// reconnecting with the same login does not mend.
+    LoginRefused,
 }
 
 impl From<driver::FrameError> for FrameError {
@@ -62,6 +65,7 @@ impl From<driver::Disconnection> for Disconnection {
         match value {
             driver::Disconnection::ProbeDocked => Self::ProbeDocked,
             driver::Disconnection::Lost => Self::Lost,
+            driver::Disconnection::LoginRefused => Self::LoginRefused,
         }
     }
 }

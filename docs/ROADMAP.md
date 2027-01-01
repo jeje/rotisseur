@@ -55,7 +55,9 @@ of its own: it shows what the phone relays.
   for the next real cook.
 - 🚧 **Stage 4, the gateway**: Home Assistant, the package and the event stream built, waiting for
   a board and a real cook; MQTT and the app's gateway mode to build.
-- 🔜 **Stage 5**, a second probe, and **stage 6**, macOS.
+- 🚧 **Stage 5, a second probe**: the ThermoPro TP904 decoded in the core, with documented writes
+  in the driver contract; the app, the ESPHome platform and the estimator to build.
+- 🔜 **Stage 6**, macOS.
 - 🚧 **Stage 7, publication**: the repository is public; the rest is to do.
 
 ## Stage 3 — Android app v1, direct mode
@@ -215,8 +217,18 @@ flashed back afterwards.
 
 ## Stage 5 — Second probe
 
-- Driver and ESPHome platform for the ThermoPro TP90x family (community-documented protocol;
-  licences checked before any reuse).
+- ✅ Documented writes in the driver contract (`add-driver-writes`): a driver writes only bytes
+  its probe's README documents, audited in the tests; read-only stays the rule for any other
+  probe. The Android client carries out no write yet.
+- ✅ The ThermoPro TP904's driver in the core (`add-thermopro-tp904-driver`), written from its
+  recordings in a clean room: its login, its two probes, a refused login reported as such.
+- The TP904 in the app: its icon and screens, among them the refused login (task 5.5). Until
+  then it stays out of the app's scan, by the maintainer's choice (D-131).
+- `measured_by_probe` removed, in an OpenSpec change of its own: every channel of both drivers is
+  measured by the probe since the food and oven air kinds went (D-144, D-214). The change removes
+  the field, the filter in `LinkTracker::update` and the `probe-model` requirement "Ambient
+  measured by the probe".
+- The ESPHome platform for the ThermoPro TP90x family.
 - Remaining-time estimator in the core for probes that do not compute one.
 - Cook progress rules checked against a second source of estimates: set on the Thermomix Sensor's
   estimator alone, they replay its recorded cook and the core estimator's output, and whatever

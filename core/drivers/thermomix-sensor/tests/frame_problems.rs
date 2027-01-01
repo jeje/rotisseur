@@ -65,7 +65,9 @@ fn damaged(frame: &Frame) -> Frame {
 #[test]
 fn every_characteristic_of_the_connection_script_has_a_content() {
     for operation in ThermomixSensor.connection_script() {
-        let (GattOperation::Read(id) | GattOperation::Subscribe(id)) = operation;
+        let (GattOperation::Read(id) | GattOperation::Subscribe(id)) = operation else {
+            continue;
+        };
         assert!(ThermomixSensor.frame_content(id.characteristic).is_some(), "{operation:?}");
     }
 }

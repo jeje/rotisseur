@@ -228,6 +228,7 @@ impl Relay {
             battery_percent: self.battery_percent,
             signal_dbm: self.probe_signal_dbm,
             docked: self.gateway_link.map(|link| matches!(link, LinkState::Docked)),
+            login_refused: matches!(self.gateway_link, Some(LinkState::LoginRefused)),
         }
     }
 
@@ -281,6 +282,7 @@ impl Relay {
                 self.link.on_heard(None, true);
             }
             Some(LinkState::Lost) => self.close_connection(Disconnection::Lost),
+            Some(LinkState::LoginRefused) => self.close_connection(Disconnection::LoginRefused),
             // Waiting is lost once the gateway has read a connection: it restarted, and forgot the
             // probe. Before then, the link has never been more than waiting.
             Some(LinkState::Waiting) if self.ever_opened => {

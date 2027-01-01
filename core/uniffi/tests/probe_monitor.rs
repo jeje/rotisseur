@@ -17,7 +17,7 @@ use rotisseur_core::driver::{Driver, Session, Uuid};
 use rotisseur_core::frame_problems::FrameHealth;
 use rotisseur_core::link::{self, LinkTracker};
 use rotisseur_core::model::{Snapshot, Timestamp};
-use rotisseur_core::{AnyDriver, AnySession, DRIVERS, thermomix_sensor};
+use rotisseur_core::{AnyDriver, AnySession, DRIVERS};
 use rotisseur_testkit::{Event, at_seconds, frames, recording, recording_fixtures};
 use rotisseur_uniffi::{
     BindingError, CookEvent, FrameContent, FrameError, FrameProblem, FrameProblemKind, LinkState,
@@ -89,11 +89,10 @@ fn same_event(core: &cook_events::CookEvent, bound: &CookEvent) -> bool {
 }
 
 fn characteristic(probe: &str, name: &str) -> Uuid {
-    let uuid = match probe {
-        SENSOR => thermomix_sensor::characteristic::named(name),
-        _ => None,
-    };
-    uuid.unwrap_or_else(|| panic!("{probe}: no characteristic {name} known here"))
+    core_driver(probe).characteristic_names().iter().find(|(n, _)| *n == name).map_or_else(
+        || panic!("{probe}: its driver names no characteristic {name}"),
+        |(_, uuid)| *uuid,
+    )
 }
 
 fn core_driver(probe: &str) -> &'static AnyDriver {

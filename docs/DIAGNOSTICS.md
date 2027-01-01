@@ -85,8 +85,8 @@ One JSON object per line:
 - `t`: seconds since the link's first connection, with three decimals; it keeps counting across
   reconnections. It starts again from 0 when the app follows the probe anew, after the system
   restarted the app for instance: a new part of the capture starts there. Never a time of day.
-- `char`: the characteristic's name in [`PROTOCOL.md`](PROTOCOL.md) § 3, or its UUID when the
-  driver does not name it.
+- `char`: the characteristic's name in its probe's protocol document, [`PROTOCOL.md`](PROTOCOL.md)
+  § 3 for the Thermomix Sensor, or its UUID when the driver does not name it.
 - `len`: the frame's length in bytes, which shows at once a frame cut short by the MTU.
 - `hex`: the frame's bytes, in lowercase hexadecimal.
 - `event`: `connected`, `mtu` with the MTU granted, and `disconnected` when a connection that had
