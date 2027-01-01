@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The capability the phone's relay looks for, so that it sends its cooks only to watches
+         that run this app (WatchPaths.CAPABILITY). Read by Wear OS, not by the code. -->
+    <string-array name="android_wear_capabilities" translatable="false" tools:ignore="UnusedResources">
+        <item>rotisseur_watch</item>
+    </string-array>
+</resources>

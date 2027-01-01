@@ -37,7 +37,7 @@ jobs:
           tools='^(\.github/workflows/ci\.yml|mise\.toml|justfile)$'
           for job in android esphome; do
             case "$job" in
-              android) paths='^(core|probes|android)/|^scripts/check-(apk|crate)-licences\.sh$' ;;
+              android) paths='^(core|probes|android)/|^scripts/check-(apk|crate|play-services)-licences\.sh$' ;;
               esphome) paths='^(core|probes|esphome|scripts)/' ;;
             esac
             if grep --quiet --extended-regexp "$paths|$tools" <<< "$changed"; then
@@ -103,7 +103,8 @@ jobs:
           restore-keys: cargo-android-${{ runner.os }}-
       - run: just android-check
       - name: Keep the screenshots rendered against changed or missing references
-        # `just ui-references <run id>` makes them the new references, once looked at.
+        # `just ui-references <run id>` makes them the new references, once looked at. One
+        # artifact per module, which its name gives.
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -111,6 +112,16 @@ jobs:
           path: |
             android/ui/build/outputs/roborazzi/
             android/ui/build/reports/roborazzi/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the watch's screenshots rendered against changed or missing references
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wear-screenshots
+          path: |
+            android/wear/build/outputs/roborazzi/
+            android/wear/build/reports/roborazzi/
           if-no-files-found: ignore
           retention-days: 14
 

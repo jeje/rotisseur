@@ -45,6 +45,7 @@ import org.rotisseur.ui.probes.OpenSourceLicence
 import org.rotisseur.ui.probes.SettingsScreen
 import org.rotisseur.ui.probes.THEME_LICENCES
 import org.rotisseur.ui.probes.coreCratesLicence
+import org.rotisseur.ui.probes.playServicesLicence
 import org.rotisseur.ui.theme.RotisseurTheme
 import uniffi.rotisseur_uniffi.claimant
 import uniffi.rotisseur_uniffi.drivers
@@ -57,11 +58,12 @@ import uniffi.rotisseur_uniffi.drivers
 private enum class AppScreen { PROBES, FIRST_LAUNCH, PAIR_A_PROBE, SETTINGS, LICENCE, COOK }
 
 /**
- * The open-source licences Settings lists: the theme's, then the core's crates, whose texts the
- * build gathers into the app's assets (docs/RELEASE.md).
+ * The open-source licences Settings lists: the theme's, then the core's crates and the components
+ * inside Google Play services, whose texts the build gathers into the app's assets
+ * (docs/RELEASE.md).
  */
 @Composable
-private fun licences(): List<OpenSourceLicence> = THEME_LICENCES + coreCratesLicence()
+internal fun licences(): List<OpenSourceLicence> = THEME_LICENCES + coreCratesLicence() + playServicesLicence()
 
 /** The app: the first-run wizard, then the saved probes, over the core's drivers. */
 class MainActivity : ComponentActivity() {

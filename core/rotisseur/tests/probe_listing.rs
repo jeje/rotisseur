@@ -1,9 +1,10 @@
-//! The `probe-listing` scenarios: address key, probe labels, scan signal level and presence.
+//! The `probe-listing` scenarios: address key, probe labels, short labels, scan signal level and
+//! presence.
 
 use rotisseur_core::DRIVERS;
 use rotisseur_core::driver::Driver;
 use rotisseur_core::listing::{
-    Presence, ScanSignalLevel, address_key, presence, probe_labels, scan_signal_level,
+    Presence, ScanSignalLevel, address_key, presence, probe_labels, scan_signal_level, short_label,
 };
 
 /// A key that no registered driver has, as a saved probe keeps it once its driver is removed.
@@ -49,6 +50,31 @@ fn nearby_probe_after_the_saved_ones() {
 #[test]
 fn retired_driver() {
     assert_eq!(labels(&[RETIRED, RETIRED]), [RETIRED, "retired-probe (2)"]);
+}
+
+// Short labels
+
+/// The short label of the label `label` of a probe of the driver `key`, as a client shows it.
+fn short(key: &str, label: &str) -> String {
+    short_label(key, label).to_string()
+}
+
+#[test]
+fn second_probe_of_a_type() {
+    let driver = DRIVERS[0];
+    let name = driver.name();
+
+    assert_eq!(short(driver.key(), &format!("{name} (2)")), format!("{} (2)", driver.short_name()));
+    assert_eq!(short(driver.key(), name), driver.short_name());
+}
+
+#[test]
+fn label_without_the_drivers_name() {
+    let (key, name) = registered();
+    let renamed = format!("{name}s (2)");
+
+    assert_eq!(short(key, &renamed), renamed);
+    assert_eq!(short(RETIRED, "retired-probe (2)"), "retired-probe (2)");
 }
 
 // Address key, scan signal level and presence

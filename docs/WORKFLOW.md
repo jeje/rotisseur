@@ -29,9 +29,9 @@ with scenarios), an optional design and a task list.
    such as a real cook or a gesture on the probe months later, is never a task: it goes straight
    to the [Pending checks](ROADMAP.md#pending-checks), with a link to its change, and does not
    hold back the archive.
-5. **Roadmap and README**: the pull request that ships a feature ticks its item in
-   `docs/ROADMAP.md` and, when it ships or changes a feature of the README's status table,
-   updates that row.
+5. **Roadmap and README**: `docs/ROADMAP.md` holds what is left, the README what Rotisseur does.
+   The pull request that ships a feature takes its item out of the roadmap and, when it ships or
+   changes a feature of the README's status table, updates that row.
 
 Changes archived with tasks still open before these rules stay archived; those tasks are listed
 in the [Pending checks](ROADMAP.md#pending-checks) too.

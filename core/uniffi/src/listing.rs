@@ -65,6 +65,15 @@ pub fn probe_labels(driver_keys: &[String]) -> Vec<String> {
     listing::probe_labels(driver_keys).map(|label| label.to_string()).collect()
 }
 
+/// The short label of `label`, the probe label of a probe whose driver key is `driver_key`: the
+/// driver's short name in place of its name, the number kept, for where little room is left, as at
+/// the top of a watch's screen. Any other label stays as it is.
+#[uniffi::export]
+#[must_use]
+pub fn short_label(driver_key: &str, label: &str) -> String {
+    listing::short_label(driver_key, label).to_string()
+}
+
 /// The signal strength in `reported_dbm`, as a Bluetooth controller reports it, or null when the
 /// controller did not measure it: 127, its "not available", or any value outside -127 to 126.
 #[uniffi::export]

@@ -68,6 +68,24 @@ fun coreCratesLicence(): OpenSourceLicence = OpenSourceLicence(
 )
 
 /**
+ * The asset in which the app's build gathers the licence texts of the open-source components inside
+ * the Google Play services libraries the app links, each with the components it covers
+ * (docs/RELEASE.md). This module does not ship it: the app does.
+ */
+const val PLAY_SERVICES_LICENCE_ASSET = "licenses/Google-Play-services.txt"
+
+/**
+ * The licences of the open-source components inside Google Play services, as Settings lists them,
+ * in the phone's language.
+ */
+@Composable
+fun playServicesLicence(): OpenSourceLicence = OpenSourceLicence(
+    stringResource(R.string.licence_play_services),
+    stringResource(R.string.licence_play_services_licences),
+    PLAY_SERVICES_LICENCE_ASSET,
+)
+
+/**
  * Settings: whether to [monitorAutomatically] a probe taken out of its charger, which the whole card
  * toggles, then the app's [version], then each of [licences], which opens its text.
  */

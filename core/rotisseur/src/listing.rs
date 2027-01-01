@@ -1,7 +1,8 @@
 //! How every client lists probes, so that the Android app, the gateway and the Mac app name and
 //! describe a probe alike: when two Bluetooth addresses are one probe ([`address_key`]), how
-//! probes are named and those of one type told apart ([`probe_labels`]), how strongly a scan heard
-//! a probe ([`scan_signal_level`]), and whether a saved probe is nearby ([`presence`]).
+//! probes are named and those of one type told apart ([`probe_labels`]), how a label shortens where
+//! little room is left ([`short_label`]), how strongly a scan heard a probe
+//! ([`scan_signal_level`]), and whether a saved probe is nearby ([`presence`]).
 //!
 //! [`presence`] is the one rule of the core on the wall clock rather than a monotonic one: a
 //! probe's last-seen time is saved with it and outlives the client's process. It still reads no
@@ -74,6 +75,41 @@ pub fn probe_labels<K: AsRef<str> + PartialEq>(keys: &[K]) -> impl Iterator<Item
             DRIVERS.iter().find(|driver| driver.key() == key).map_or(key, |driver| driver.name());
         ProbeLabel { name, number }
     })
+}
+
+/// A probe label with its driver's short name in place of its name, for where little room is left,
+/// as at the top of a watch's screen: "Thermomix (2)" for "Thermomix Sensor (2)". Made by
+/// [`short_label`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ShortLabel<'a> {
+    /// The driver's short name, or the label's own start when it has none.
+    pub name: &'a str,
+    /// The rest of the label: its number, if any.
+    pub rest: &'a str,
+}
+
+impl Display for ShortLabel<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name)?;
+        f.write_str(self.rest)
+    }
+}
+
+/// The short label of `label`, the probe label of a probe whose driver key is `key`
+/// (`probe-listing` › Short labels): the registered driver's short name in place of its name, the
+/// number kept. A label that does not start with that driver's name, as one saved before the
+/// driver was renamed, or of a key that no registered driver has, stays as it is.
+#[must_use]
+pub fn short_label<'a>(key: &str, label: &'a str) -> ShortLabel<'a> {
+    DRIVERS
+        .iter()
+        .find(|driver| driver.key() == key)
+        .and_then(|driver| {
+            let rest = label.strip_prefix(driver.name())?;
+            (rest.is_empty() || rest.starts_with(" ("))
+                .then(|| ShortLabel { name: driver.short_name(), rest })
+        })
+        .unwrap_or(ShortLabel { name: label, rest: "" })
 }
 
 /// The number of each of `items` among the items equal to it, in their order, from 1: the second

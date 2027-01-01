@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Check that an APK carries the licence text of every crate the core links into it, as MIT and
-# Apache-2.0 ask (docs/decisions/0003-rust-dependencies.md).
+# Apache-2.0 ask (docs/decisions/0003-rust-dependencies.md), and those of the open-source
+# components inside Google Play services, through scripts/check-play-services-licences.sh
+# (docs/RELEASE.md).
 #
 #   check-apk-licences.sh <apk>
 #
@@ -22,6 +24,8 @@ if ! unzip -p "$apk" "$notice_path" >"$work/Rust-crates.txt"; then
   echo "$apk has no $notice_path." >&2
   exit 1
 fi
+
+"$(dirname "$0")/check-play-services-licences.sh" "$apk"
 
 NOTICE_NAME="$apk ($notice_path)" "$(dirname "$0")/check-crate-licences.sh" \
   "$work/Rust-crates.txt" rotisseur-uniffi aarch64-linux-android

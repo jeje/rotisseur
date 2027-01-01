@@ -185,6 +185,7 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
 | Settings rows | Follow automatically / Version / Open-source licences | Suivre automatiquement / Version / Licences open source |
 | Follow automatically, its line | Starts following when you take a probe out of its charger. | Le suivi démarre quand vous sortez une sonde de son chargeur. |
 | Settings, the core's licences | Rust crates, under "Apache-2.0, MIT and others" | Crates Rust, sous « Apache-2.0, MIT et autres » |
+| Settings, Google Play services' licences | Google Play services, under "Apache-2.0, MIT and others" | Services Google Play, sous « Apache-2.0, MIT et autres » |
 
 - **B1** shows once the last probe is forgotten, rather than the wizard; "Pair a probe" leads
   from it to A1. On first launch the wizard shows instead.
@@ -206,8 +207,9 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
   before, with its year when not this year; times and dates in the phone's own format.
 - **Settings** (gear) holds "Follow automatically", a switch on by default, then the app version
   and the open-source licences, each opening its text: the theme's typeface and icons, then the
-  Rust crates the core links, whose text lists, before each licence, the crates it covers. The
-  language follows the phone.
+  Rust crates the core links, whose text lists, before each licence, the crates it covers, then
+  the open-source components inside Google Play services, listed the same way. The language
+  follows the phone.
 - **Follow automatically** starts following a saved probe when it is taken out of its charger,
   even with the app closed and the phone locked: Android tells Rotisseur when the charger starts
   advertising. Turned off, a probe is followed only from the list. A probe whose following the
@@ -516,6 +518,78 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
   26 min 34 s, shown to the nearest minute as 27 min, a core peaking at 69.8 °C. A cook taken back
   to cooking after its target gives the time to the last target it reached; a cook followed from
   the target on gives none.
+
+## On a paired watch
+
+Requirements: `watch-companion`; built by
+[`add-wear-os-companion`](../openspec/changes/archive/2026-12-31-add-wear-os-companion/).
+
+The watch companion shows the cooks the phone follows, in the words of the phone's ongoing
+notification, and computes nothing of its own: the phone sends its values, the watch lays them
+out. It never reaches the probe. Its cook screen is a dial under the watch's time, one cook a
+page: a ring along the round screen's edge fills with the cook's progress, and the core sits in
+its middle. A watch has no light theme: the screen takes the watch face's colours when the watch
+offers them, Wear's default otherwise.
+
+| Screen | Shows |
+| --- | --- |
+| W1 A cook | The ring, filled with the cook's progress; inside it, the core in large figures, "52 °C", or "– °C" while the phone has none; "Target 65 °C"; the text of the ongoing notification, "13 min left · ready around 19:42"; then its details, smaller, "Ambient (probe) 162 °C" and "Elapsed 18 min" |
+| W2 Several cooks | One page a cook, in the order of the phone's notifications, swiped sideways or turned with the crown; dots at the bottom tell how many pages and which one shows. Each page is W1, its probe's short label curved before the time at the top, "Thermomix (2) · 10:09", the ring opened wider at the top to leave them room. A page never turns by itself: it stays on its probe when a cook before it ends |
+| W3 The cool-down | As W1, the ring full once the target was reached: "Cooling", then "76 °C, peak 96 °C", then the outcome, "65 °C reached in 27 min" |
+| W4 Nothing followed | The logo, "No cook under way", then "Start one from your phone.", inside an empty ring |
+| W5 Phone out of reach | The last values, the ring and the probe's name dimmed; "Phone out of reach" in the error colour takes the place of the stage under the target, on every page |
+
+- **The phone's words.** The stage's text, the cool-down and the details are those of the ongoing
+  notification, from the same strings (Ongoing notification, Alerts), in the watch's language. The
+  end time follows the watch's 12 or 24-hour setting, written as the clock at the top writes it,
+  without AM or PM: "7:42" on a 12-hour watch.
+- **No countdown of its own.** The watch shows the minutes left and the end time the phone last
+  sent; between two messages it does not count down (`watch-companion` › Minutes left between two
+  messages). The phone sends when its text changes, and every 30 seconds while it follows a cook.
+- **A name only with several cooks**, as the phone's notification names a probe only then: its
+  short label, the driver's short name, "Thermomix" for "Thermomix Sensor", with the number the
+  phone gives a second probe of the same type, "Thermomix (2)". The core makes it
+  (`probe-listing` › Short labels), so that it holds beside the time on a small round watch.
+- **Out of reach after 2 minutes** without a message, on the watch's clock, or at once when that
+  clock goes back (W5). The next message from the phone lifts it. "No cook under way" never goes
+  out of reach: the phone says it once, with nothing to keep fresh after.
+- **Alerts** reach the watch through Android's bridge, not through the companion (Notifications
+  and alerts › On a paired watch).
+
+Beside its screen, the watch shows one cook on three surfaces of its own: the first, in the
+phone's order, whose cook is under way, so that a probe at rest ahead of it does not hide it. A
+cook that has ended, cooling down, is no longer under way. With nothing under way, the tile and the
+complication show the first cook relayed, and the ongoing activity goes away. A touch on any of
+them opens the cook screen, which pages through the others.
+
+| Surface | Shows |
+| --- | --- |
+| W6 The tile | The ring along the screen's edge as on W1, opened at the top for the time and filled with the cook's progress; at the top the probe's short label with several cooks, "Rotisseur" otherwise; the core in large figures, "Target 65 °C", then the stage's text, "13 min left · ready around 19:42". Out of reach as W5: dimmed, "Phone out of reach" in the error colour in place of the stage. With nothing under way, the first cook relayed; with nothing followed, "Rotisseur", "No cook under way" and "Start one from your phone." |
+| W7 The complication | As short text, the chip of the phone's Live Update, "13 min", or the core while the chip is empty, "41 °C"; as a ranged value, the same text and the progress to the target. The logo beside it. With nothing under way, the first cook relayed. A dash with nothing followed, or with the phone out of reach |
+| W8 The ongoing activity | The logo on the watch face, W7's short text as its status, then with several cooks the probe's short label, "13 min · Thermomix (2)", the time first so that a card too narrow for both cuts the label, and in the watch's notifications the ongoing notification's title and text. Silent; gone with no cook under way, or with the phone out of reach |
+
+- **Out of reach on time, asleep.** The tile and the complication hold the stale time in their
+  timeline: at 2 minutes the tile dims and the complication turns to a dash with nothing awake on
+  the watch, and the ongoing activity times out at the same moment. The next message from the phone
+  brings all three back.
+- **The permission.** The ongoing activity needs the notification permission, which the watch
+  asks for the first time the cook screen opens. Refused, the screen, the tile and the complication
+  work without it.
+- **The tile's preview**, in the watch's list of tiles, is W6's countdown, in English or French.
+
+| Key | English | French |
+| --- | --- | --- |
+| `watch_start_from_phone` | Start one from your phone. | Démarrez-en une depuis le téléphone. |
+| `watch_phone_out_of_reach` | Phone out of reach | Téléphone hors de portée |
+| `no_cook_title`, shared with the cook screen (C1) | No cook under way | Aucune cuisson en cours |
+| `label_target`, shared with the notification | Target | Cible |
+
+The Roborazzi references in `android/wear/src/test/screenshots/` draw W1 to W5, with each page
+of two cooks and the last of three for W2, and two cooks out of reach for W5, on a large and on a
+small round watch, in English and in French; W6 fresh, out of reach, with two cooks and with
+nothing followed the same way; W7 in its two types, and W8, in English on a large watch.
+Robolectric emulates a square screen: W1 to W6 and W8 are cut to the round one, transparent
+outside it, and without a watch face they take Wear's default colours.
 
 ## Theme
 

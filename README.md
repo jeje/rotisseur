@@ -16,10 +16,10 @@
 [esphome-badge]: https://img.shields.io/github/v/release/jeje/rotisseur?filter=esphome-*&label=ESPHome%20gateway
 [licence-badge]: https://img.shields.io/github/license/jeje/rotisseur
 
-**Your roast, at a glance: follow a Thermomix® Sensor from your phone.**
+**Your roast, at a glance: follow a Thermomix® Sensor from your phone and your watch.**
 
-Core temperature, time left and when it will be ready, in a notification, while the oven does
-the work.
+Core temperature, time left and when it will be ready, in a notification and on your wrist,
+while the oven does the work.
 
 <p align="center">
   <img src="android/ui/src/test/screenshots/following-c5-light-en.png" width="280"
@@ -27,8 +27,16 @@ the work.
   <img src="android/ui/src/test/screenshots/following-c5-dark-fr.png" width="280"
     alt="The same cook screen, dark theme, in French">
 </p>
-<p align="center"><sub>The cook screen, light and dark, in English and French, as the app's
-screenshot tests render it.</sub></p>
+<p align="center"><sub>On the phone: the cook screen, light and dark, in English and French, as
+the app's screenshot tests render it.</sub></p>
+<p align="center">
+  <img src="android/wear/src/test/screenshots/watch-countdown-large-en.png" width="220"
+    alt="On a watch, in English: a ring filling on the way to the target, core at 52 °C of 65 °C">
+  <img src="android/wear/src/test/screenshots/watch-tile-countdown-large-fr.png" width="220"
+    alt="The watch's tile, in French: core at 52 °C, target 65 °C, 13 min left">
+</p>
+<p align="center"><sub>On a paired Wear OS watch: the cook screen, in English, and its tile, in
+French.</sub></p>
 
 ## Why Rotisseur
 
@@ -42,29 +50,31 @@ to your Thermomix.
 
 ✅ built and tested · 🚧 being built · 🔜 planned
 
-Tested on frames recorded during real cooks, and on a phone where the table says so. The app has
-followed one whole real cook on a phone; the Android stage closes once the checks it left open
-pass.
+Tested on frames recorded during real cooks, and on a phone and a watch. What a real cook still
+has to show is in the roadmap's [pending checks][pending].
 
 | Feature | Status |
 | --- | --- |
-| 🌡️ **Core and ambient temperatures**, and the target you set on the Thermomix | ✅ on screen and in the notification |
-| ⏱️ **Honest time left**: "Estimating…", then "about 15 min", then a countdown and the time it will be ready | ✅ decided in the core, shown on screen and in the notification · on a phone: seen during a real cook |
-| 📲 **Pairing in a few taps**: a first-run wizard, then Android's dialog. No location permission. Saved probes in a list, nearby or not | ✅ checked on a phone |
-| 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ checked on a phone · a whole cook with the phone locked: not yet |
+| 🌡️ **Core and ambient temperatures**, and the target you set on the Thermomix | ✅ |
+| ⏱️ **Honest time left**: "Estimating…", then "about 15 min", then a countdown and the time it will be ready | ✅ seen during a real cook |
+| 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later: the core on its way to the target, and when the cook will be ready | ✅ its text seen during a real cook · its promotion and bar: [pending][pending] |
+| ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ target reached and cook ended seen during a real cook · probe lost: [pending][pending] |
+| ⌚ **On your watch**: the cooks your phone follows, on a Wear OS watch paired with it, as a dial whose ring fills on the way to the target, one cook a page, in the phone's words, and "Phone out of reach" when the phone goes; a tile, a complication and an icon on the watch face | 🚧 seen at the start of a real cook · a whole cook: [pending][pending] |
+| 📉 **The cool-down followed**: once the cook ends, the core goes on falling on screen and in the notification, silently, for 2 hours or until the probe is back in its charger | ✅ · during a real cook: [pending][pending] |
+| 📲 **Pairing in a few taps**: a first-run wizard, then Android's dialog. No location permission. Saved probes in a list, nearby or not | ✅ |
+| 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ · a whole cook with the phone locked: [pending][pending] |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
-| 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as seven entities, imported as a package from a release tag, on an ESP32, ESP32-S3, C3 or C6 | ✅ built and tested, the package compiled for each chip · 🚧 on a board from a release tag, and a real cook |
-| 📡 **Raw values for every client**: thirteen entities, the battery, both signals and the time since cooking started among them, one Home Assistant device per probe, and the same values on the board's event stream for a client on the local network | ✅ built and tested: the core follows a recorded cook through the stream as through Bluetooth · 🚧 on a board, and a real cook · the app's gateway mode: not yet |
-| 🔔 **Live notification** on the lock screen, a Live Update on Android 16 and later: the core on its way to the target, and when the cook will be ready | ✅ ongoing notification checked on a phone · Live Update: promoted on a phone, its text, bar and target checked on a phone without a cook · during a real cook: the notification's text checked, its promotion and bar not yet |
-| ⏰ **Alerts**: target reached, probe lost, cook ended | ✅ · on a phone, during a real cook: target reached, also on the watch, and cook ended · probe lost, and cook ended on the watch: not yet |
-| 📉 **The cool-down followed**: once the cook ends, the core goes on falling on screen and in the notification, silently, for 2 hours or until the probe is back in its charger | ✅ tested off the phone, the app started on a phone · during a real cook: not yet |
-| 🩺 **Problems shown, not hidden**: frames that keep arriving cut short or damaged show as "Incomplete data" with a short code to report, on screen and in Home Assistant | ✅ tested on recorded frames · on a phone and a gateway: not yet |
+| 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as seven entities, imported as a package from a release tag, on an ESP32, ESP32-S3, C3 or C6 | 🚧 compiled for each chip · on a board: [pending][pending] |
+| 📡 **Raw values for every client**: thirteen entities, the battery, both signals and the time since cooking started among them, one Home Assistant device per probe, and the same values on the board's event stream for a client on the local network | ✅ built and tested: the core follows a recorded cook through the stream as through Bluetooth · on a board, and a real cook: [pending][pending] · the app's gateway mode: not yet |
+| 🩺 **Problems shown, not hidden**: frames that keep arriving cut short or damaged show as "Incomplete data" with a short code to report, on screen and in Home Assistant | ✅ tested on recorded frames · on a phone and a gateway: [pending][pending] |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
-| 🌗 **Light and dark, English and French**, following the phone's settings | ✅ |
-| 🔥 **Its own logo**, a flame with a rooster inside: on the home screen, themed with the phone's colours, at the head of each notification, lighting up at launch, and riding the Live Update's bar | ✅ icon, themed icon and launch checked on a phone · in the notifications during a cook: not yet |
-| 📏 **Readable across the kitchen**, on a folded or unfolded phone, and with large text | ✅ folded, checked on a phone · unfolded: not yet |
-| 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one | ✅ checked on a phone: the second release over the first, its paired probe kept |
+| 🌗 **Light and dark, English and French**, following the phone's settings; the watch in English and French too, in its own language, always dark as watches are | ✅ |
+| 🔥 **Its own logo**, a flame with a rooster inside: on the home screen, themed with the phone's colours, at the head of each notification, lighting up at launch, and riding the Live Update's bar | ✅ · in the notifications during a cook: [pending][pending] |
+| 📏 **Readable across the kitchen**, on a folded or unfolded phone, and with large text | ✅ folded · unfolded: [pending][pending] |
+| 📦 **A signed APK after each merge**, in the project's releases, installing over the previous one, with the watch's beside it | ✅ · the watch's: [pending][pending] |
 | 📜 **Version and licences in Settings**, the Rust crates' included | ✅ |
+
+[pending]: docs/ROADMAP.md#pending-checks
 
 ## How it works
 
@@ -74,27 +84,33 @@ flowchart LR
   charger["Charger<br/>relays the readings"]
   tm7["Thermomix TM7"]
   phone["Your phone<br/>Rotisseur"]
+  watch["Your watch<br/>Wear OS"]
 
   probe --> charger
   charger -- "Bluetooth LE" --> tm7
   charger -- "Bluetooth LE" --> phone
+  phone -- "Wear OS Data Layer" --> watch
 ```
 
 The charger accepts two Bluetooth clients at once: the Thermomix keeps one, Rotisseur takes the
-other. An ESPHome gateway can take that second place instead and share the cook with Home
-Assistant; later, with every phone and Mac in the house too.
+other. Your phone passes the cook on to a paired watch, which opens no link of its own. An
+ESPHome gateway can take the phone's place instead and share the cook with Home Assistant; later,
+with every phone and Mac in the house too.
 
 ## Get the app
 
 Each merge that changes the app attaches a signed APK to the project's releases, which installs
-over the previous one; [`docs/RELEASE.md`](docs/RELEASE.md#installing) says how.
+over the previous one; [`docs/RELEASE.md`](docs/RELEASE.md#installing) says how. The watch's APK
+sits beside it, installed over the watch's wireless debugging
+([`docs/RELEASE.md`](docs/RELEASE.md#on-a-watch)).
 
-You will need a Thermomix Sensor with its charger, and an Android 12 or later phone.
+You will need a Thermomix Sensor with its charger, and an Android 12 or later phone; for the
+watch, a Wear OS 4 or later watch paired with it.
 
 ## What's next
 
-1. **Android app**, now: the checks a first real cook on a phone left open, the watch's among
-   them.
+1. **Android app and watch**, now: what the next real cook still has to show, on the phone and
+   on the watch.
 2. **Gateway**: an ESPHome board monitors the probe: Home Assistant first, released as a package
    since `esphome-1`, awaiting a trial on a board and a real cook; its event stream, built, for the
    app's gateway mode next; then MQTT.
@@ -103,7 +119,8 @@ You will need a Thermomix Sensor with its charger, and an Android 12 or later ph
 5. **Publication**: the repository is public; Google Play testing comes next. An iOS app waits
    for a contributor with an iPhone.
 
-Stages and their exit checks: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+What is left, stage by stage, and the checks waiting for a real cook:
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Under the hood
 

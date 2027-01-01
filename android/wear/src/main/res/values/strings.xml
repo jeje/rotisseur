@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The watch app's own strings. The words of its surfaces live in the ui module, with the phone's,
+  so that both say the same thing in the same words (docs/UX.md, On a paired watch).
+-->
+<resources>
+    <string name="app_name" translatable="false">Rotisseur</string>
+</resources>

@@ -52,7 +52,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Probe found | After a probe-lost event, the cook event once the probe is heard again, docked, or its cook is over, so that clients withdraw their alert |
 | Probe label | How a client names a probe: its type's display name, followed by "(2)", "(3)"… from the second probe of a type on, saved probes first in the order of pairing, then nearby ones |
 | Probe link | The Bluetooth connection a client holds to the device that relays one monitored probe's readings: its charger for the Thermomix Sensor. `ProbeLink` in the Android app. Not the link state, which the core computes from it |
-| Probe listing | The rules every client follows to list probes: address key, probe labels, scan signal level and presence. `probe-listing` in the specs, the `listing` module of `rotisseur-core` |
+| Probe listing | The rules every client follows to list probes: address key, probe labels and their short labels, scan signal level and presence. `probe-listing` in the specs, the `listing` module of `rotisseur-core` |
 | Probe lost | The cook event once the probe has gone unheard for more than 60 s during a cook under way, counted at the earliest from the first snapshot that reported the cook and from the last time the link was found docked, not docked. Not the lost link state: out of reach, the connection stays open and the link turns silent |
 | Probe monitor | The bindings' one object per monitored probe: its session, link state, cook events and remaining time, from the frames, connections and times a client gives. `ProbeMonitor` in `rotisseur-uniffi` |
 | Relay | What rebuilds a probe's values from a gateway's event stream, one entity's state at a time: the same snapshot, link state and cook events as frames give. `Relay` in `rotisseur-core` |
@@ -61,6 +61,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Scan response | A second packet a probe sends only to an active scanner that asks for it. Android and macOS merge it with the advertising packet |
 | Scan signal level | Good, Fair or Weak, from the signal strength of a probe's advertisement as a scan received it, by thresholds held in the core. A client without a reading shows None |
 | Session | One connection to a charger, in a driver: frames in, snapshot out |
+| Short label | A probe label with its driver's short name in place of its display name, the number kept: "Thermomix (2)" for "Thermomix Sensor (2)". Made by the core for where little room is left, as at the top of a watch's screen; a driver with no shorter name keeps its display name |
 | Silence threshold | How long a connection may go without new readings before it is silent. Each driver declares its own: 10 s for the Thermomix Sensor |
 | Silent | The link state of an open connection that has brought no new readings for its driver's silence threshold, the probe not reported docked. A client may drop it |
 | Slot | One of the charger's two simultaneous client connections |
@@ -74,3 +75,5 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Thermomix | The kitchen appliance that sets up and drives a Sensor cook |
 | Time to target | The probe's elapsed cooking time when the cook reached its target, the last time it did. Known only when the change from cooking to target reached was seen, since the count goes on after the target |
 | Tracker | The icon that rides the Live Update's bar at the core: the logo, its flame white on an aubergine disc, the theme's accent. `ic_live_update_tracker` in the app |
+| Watch companion | The app on a Wear OS watch paired with the phone, of the phone's package: it shows the cooks the watch relay sends, one a page under its short label, in the phone's words, and "Phone out of reach" once the last message is 2 minutes old. It computes nothing and never opens Bluetooth. The `:wear` module |
+| Watch relay | What the phone sends a nearby watch of the followed cooks, through the Wear OS Data Layer: the values its core already computed, never a Bluetooth link from the watch. `WatchRelay` in the app, its messages in the `:watch-message` module |

@@ -115,6 +115,13 @@ pub trait Driver {
     /// The probe's name, for people. Unlike the key, it may change.
     fn name(&self) -> &'static str;
 
+    /// The probe's name where little room is left, as at the top of a watch's screen: the word a
+    /// person knows the probe by, such as "Thermomix" for the Thermomix Sensor. The name itself by
+    /// default.
+    fn short_name(&self) -> &'static str {
+        self.name()
+    }
+
     /// The values this probe provides.
     fn capabilities(&self) -> Capabilities;
 
