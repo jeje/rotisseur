@@ -48,11 +48,13 @@ in the [Pending checks](ROADMAP.md#pending-checks) too.
 
 ## CodeRabbit
 
-[CodeRabbit](https://www.coderabbit.ai/) reviews a contributor's pull request on its own, once
-it is ready for review, then again on each push, pausing after five. The pull requests the
-maintainer and the coding agents open under the maintainer's account, and Dependabot's, are
-reviewed only when asked, with a `@coderabbitai review` comment
+[CodeRabbit](https://www.coderabbit.ai/) reviews a pull request when asked, with a
+`@coderabbitai review` comment
 ([decision 0001](decisions/0001-repository-practices.md#documentation-and-community-files)).
+Once the repository has ten stars, its open-source plan also reviews a contributor's pull request
+on its own, when it is ready for review, then again on each push, pausing after five. The pull
+requests the maintainer and the coding agents open under the maintainer's account, and
+Dependabot's, still wait to be asked for.
 Its review is advisory: it adds to the review each pull request already gets and replaces none,
 it posts no status or check, so it never becomes a required one, and it never pushes to a branch.
 Its pre-merge checks repeat the pull request template's checklist for whoever skips it: a title
@@ -71,9 +73,8 @@ The maintainer installs its GitHub App once, and only for this repository:
 2. Install the app on the account that owns the repository, choose **Only select repositories**
    and pick `rotisseur`, then **Install & Authorize**.
 
-Public repositories are reviewed under CodeRabbit's open-source plan, within its hourly limits.
-Below ten stars, the plan can still wait for a `@coderabbitai review` comment on a contributor's
-pull request.
+Public repositories are reviewed under CodeRabbit's open-source plan, within its
+[hourly limits](https://docs.coderabbit.ai/management/rate-limits).
 Its [privacy policy](https://www.coderabbit.ai/privacy-policy) says it uses open-source projects
 to train its systems, and no setting turns that off: what it reads here is public already, and
 hard rule 1 of [`AGENTS.md`](../AGENTS.md) keeps personal data out of the repository.
