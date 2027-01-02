@@ -1,4 +1,5 @@
-// The cook screen (docs/UX.md, Following a cook: C1 to C7, and the link's states D1, D3, D5, D6 and D8).
+// The cook screen (docs/UX.md, Following a cook: C1 to C7, and the link's states D1, D3, D5, D6, D8
+// and D16), for a probe followed by the phone itself or through a gateway.
 // It draws what it is given and reports the person's choices: the app monitors the probe, and
 // formats the times of day in the phone's own format.
 package org.rotisseur.ui.cook
@@ -42,14 +43,18 @@ import org.rotisseur.ui.icons.BluetoothOff
 import org.rotisseur.ui.icons.BluetoothSearching
 import org.rotisseur.ui.icons.Charger
 import org.rotisseur.ui.icons.LinkOff
+import org.rotisseur.ui.icons.Lock
 import org.rotisseur.ui.icons.Probe
 import org.rotisseur.ui.icons.RotateCw
 import org.rotisseur.ui.icons.RotisseurIcons
+import org.rotisseur.ui.icons.Router
 import org.rotisseur.ui.icons.SignalHigh
 import org.rotisseur.ui.icons.SignalLow
 import org.rotisseur.ui.icons.SignalMedium
 import org.rotisseur.ui.icons.SignalZero
 import org.rotisseur.ui.icons.TriangleExclamationPoint
+import org.rotisseur.ui.icons.Wifi
+import org.rotisseur.ui.icons.WifiOff
 import org.rotisseur.ui.theme.RotisseurDimensions
 import org.rotisseur.ui.theme.RotisseurTheme
 import org.rotisseur.ui.wizard.WizardScaffold
@@ -102,16 +107,29 @@ sealed interface CookScreenLink {
     data object BluetoothOff : CookScreenLink
 }
 
+/** Whether the phone reaches the gateway it follows a probe through: the state of its stream. */
+enum class GatewayLink {
+    /** The stream is open: the gateway says what it hears. */
+    Reached,
+
+    /** The stream is closed, and the app keeps trying to open it. */
+    Unreachable,
+
+    /** D16: the gateway refused the password, and the app waits for the person to type it again. */
+    PasswordRefused,
+}
+
 /** The signal levels of the cook screen, from the core's thresholds, weakest first. */
 enum class SignalLevel { Weak, Fair, Good }
 
 /**
  * What the cook screen shows: the probe's [probeName], drawn by its [driverKey], where the cook
  * stands, the link, and the values in whole degrees, the last known while the probe is unheard.
- * [phoneSignal], how well the phone hears the charger, and [probeSignal], how well the charger
- * hears the probe, are null while the probe is not heard or the level is not known. [startCelsius]
- * is the core at the start of cooking, where the progress starts. [incompleteData] is the core's
- * frame problem, null while the probe's frames arrive whole.
+ * [linkSignal], how well the phone hears the charger, or the gateway when the probe is followed
+ * through one, and [probeSignal], how well the charger hears the probe, are null while the probe is
+ * not heard or the level is not known. [gateway] is null for a probe the phone follows itself.
+ * [startCelsius] is the core at the start of cooking, where the progress starts. [incompleteData] is
+ * the core's frame problem, null while the probe's frames arrive whole.
  */
 data class CookScreenState(
     val probeName: String,
@@ -123,18 +141,19 @@ data class CookScreenState(
     val startCelsius: Int?,
     val ambientCelsius: Int?,
     val elapsedMinutes: Int?,
-    val phoneSignal: SignalLevel?,
+    val linkSignal: SignalLevel?,
     val probeSignal: SignalLevel?,
     val incompleteData: IncompleteData? = null,
+    val gateway: GatewayLink? = null,
 )
 
 /**
  * C, the cook screen: the link's banner when the probe is not heard, the chip, the core and the
  * target, the progress, the remaining time or what replaces it, the ambient and elapsed tiles,
- * which scroll, and "Stop following", pinned at the bottom. The top bar shows the signal of both
- * links. [onAboutGateway] is null while no page explains the gateway, and D8 then offers only
+ * which scroll, and "Stop following", pinned at the bottom. The top bar shows the signal of each
+ * link: two, or three through a gateway. [onAboutGateway] is null while no page explains the gateway, and D8 then offers only
  * "Try again".
- * [onTurnOnBluetooth] is D1's "Turn on". D3 sits on top while [notificationsOff]: "Turn on" calls
+ * [onTurnOnBluetooth] is D1's "Turn on", [onTypePassword] is D16's "Type the password". D3 sits on top while [notificationsOff]: "Turn on" calls
  * [onTurnOnNotifications]. The incomplete data chip, under the state chip, calls [onIncompleteData].
  * While [codeCopied], "Code copied" shows over "Stop following", where the system confirms no copy.
  */
@@ -153,6 +172,7 @@ fun CookScreen(
     onTurnOnNotifications: () -> Unit = {},
     onIncompleteData: () -> Unit = {},
     codeCopied: Boolean = false,
+    onTypePassword: () -> Unit = {},
 ) {
     val heard = state.link == CookScreenLink.Heard
     WizardScaffold(modifier) {
@@ -176,7 +196,11 @@ fun CookScreen(
                     onAction = onTurnOnNotifications,
                 )
             }
-            LinkBanner(state.link, onRetry, onAboutGateway, onTurnOnBluetooth)
+            if (state.gateway == null || state.gateway == GatewayLink.Reached) {
+                LinkBanner(state.link, state.gateway != null, onRetry, onAboutGateway, onTurnOnBluetooth)
+            } else {
+                GatewayBanner(state.link, state.gateway, onTypePassword)
+            }
             val tone = when {
                 !heard -> ValueTone.Dimmed
                 state.stage is CookScreenStage.TargetReached -> ValueTone.Reached
@@ -224,10 +248,14 @@ fun CookScreen(
     }
 }
 
-/** D1, D5, D6 or D8, over the values, while the probe is not heard. */
+/**
+ * D1, D5, D6 or D8, over the values, while the probe is not heard: by the phone, or by the gateway
+ * that it reaches, [throughGateway].
+ */
 @Composable
 private fun LinkBanner(
     link: CookScreenLink,
+    throughGateway: Boolean,
     onRetry: () -> Unit,
     onAboutGateway: (() -> Unit)?,
     onTurnOnBluetooth: () -> Unit,
@@ -251,10 +279,10 @@ private fun LinkBanner(
             tabularFigures = true,
         )
         is CookScreenLink.Lost -> {
-            val text = stringResource(R.string.probe_lost_text)
+            val text = stringResource(if (throughGateway) R.string.probe_lost_gateway_text else R.string.probe_lost_text)
             Banner(
                 stringResource(R.string.probe_lost_title),
-                link.lastReadingAt?.let { text + " " + stringResource(R.string.probe_lost_last_reading, it) } ?: text,
+                lostText(text, link),
                 StateTone.Alert,
                 RotisseurIcons.TriangleExclamationPoint,
                 tabularFigures = true,
@@ -280,6 +308,44 @@ private fun LinkBanner(
         }
     }
 }
+
+/**
+ * D5, D6 or D16 while the phone does not reach the gateway: the link that broke is that one, whatever
+ * the gateway last said of the probe.
+ */
+@Composable
+private fun GatewayBanner(link: CookScreenLink, gateway: GatewayLink, onTypePassword: () -> Unit) {
+    when {
+        gateway == GatewayLink.PasswordRefused -> Banner(
+            stringResource(R.string.password_refused_title),
+            stringResource(R.string.password_refused_text),
+            StateTone.Alert,
+            RotisseurIcons.Lock,
+            action = stringResource(R.string.action_type_password),
+            onAction = onTypePassword,
+        )
+        link is CookScreenLink.Lost -> Banner(
+            stringResource(R.string.gateway_unreachable_title),
+            lostText(stringResource(R.string.gateway_unreachable_text), link),
+            StateTone.Alert,
+            RotisseurIcons.WifiOff,
+            tabularFigures = true,
+        )
+        else -> Banner(
+            stringResource(R.string.gateway_waiting_title),
+            (link as? CookScreenLink.Waiting)?.secondsAgo
+                ?.let { stringResource(R.string.reconnecting_text, ageText(it)) }.orEmpty(),
+            StateTone.Warn,
+            RotisseurIcons.WifiOff,
+            tabularFigures = true,
+        )
+    }
+}
+
+/** [text], then the time of the last reading when there was one. */
+@Composable
+private fun lostText(text: String, link: CookScreenLink.Lost): String =
+    link.lastReadingAt?.let { text + " " + stringResource(R.string.probe_lost_last_reading, it) } ?: text
 
 /** The core, and the target on the right when one is set. */
 @Composable
@@ -417,23 +483,29 @@ private fun Ended(stage: CookScreenStage.Ended, onDone: () -> Unit) {
 
 /**
  * The signal of each link, in the top bar: the charger's icon with how well the phone hears it,
- * then the probe's with how well the charger hears it; TalkBack reads both links in one sentence.
+ * then the probe's with how well the charger hears it. Through a gateway, that gateway's icon comes
+ * first with whether the phone reaches it, and the charger's says how well the gateway hears it.
+ * TalkBack reads every link in one sentence.
  */
 @Composable
 private fun SignalLinks(state: CookScreenState, heard: Boolean, modifier: Modifier = Modifier) {
     val colors = RotisseurTheme.colors
     val tone = if (heard) ValueTone.Normal else ValueTone.Dimmed
     val description = stringResource(
-        R.string.cd_signal_links,
-        signalText(state.phoneSignal),
+        when (state.gateway) {
+            null -> R.string.cd_signal_links
+            GatewayLink.Reached -> R.string.cd_signal_links_gateway
+            GatewayLink.Unreachable, GatewayLink.PasswordRefused -> R.string.cd_signal_links_gateway_unreachable
+        },
+        signalText(state.linkSignal),
         signalText(state.probeSignal),
     )
 
     @Composable
-    fun Link(device: ImageVector, level: SignalLevel?) {
+    fun Link(device: ImageVector, signal: ImageVector) {
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(device, null, tint = tone.color(colors.text2), size = 20.dp)
-            Icon(signalIcon(level), null, tint = tone.color(colors.text), size = 20.dp)
+            Icon(signal, null, tint = tone.color(colors.text), size = 20.dp)
         }
     }
     Row(
@@ -441,8 +513,11 @@ private fun SignalLinks(state: CookScreenState, heard: Boolean, modifier: Modifi
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Link(RotisseurIcons.Charger, state.phoneSignal)
-        Link(RotisseurIcons.Probe, state.probeSignal)
+        state.gateway?.let {
+            Link(RotisseurIcons.Router, if (it == GatewayLink.Reached) RotisseurIcons.Wifi else RotisseurIcons.WifiOff)
+        }
+        Link(RotisseurIcons.Charger, signalIcon(state.linkSignal))
+        Link(RotisseurIcons.Probe, signalIcon(state.probeSignal))
     }
 }
 

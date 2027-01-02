@@ -22,9 +22,12 @@ interface Associations {
 /** The first screen at start. */
 enum class FirstScreen { WIZARD, PROBES }
 
-/** The first screen when [saved] are the saved probes: the wizard while none is. */
-fun firstScreen(saved: List<SavedProbe>): FirstScreen =
-    if (saved.isEmpty()) FirstScreen.WIZARD else FirstScreen.PROBES
+/**
+ * The first screen when [saved] are the probes paired with the phone, and [throughGateways] those
+ * followed through a gateway: the wizard while there is neither.
+ */
+fun firstScreen(saved: List<SavedProbe>, throughGateways: List<SavedGatewayProbe> = emptyList()): FirstScreen =
+    if (saved.isEmpty() && throughGateways.isEmpty()) FirstScreen.WIZARD else FirstScreen.PROBES
 
 /**
  * The saved probes, in [dataStore], kept in step with [associations]. Addresses compare by

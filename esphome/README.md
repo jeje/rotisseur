@@ -246,7 +246,8 @@ web_server:
 ```
 
 Without `auth`, anyone on the local network reads the stream, and the device's web page too. With
-it, every request asks for the password, the stream's included.
+it, every request asks for the password, the stream's included. Keep `type: digest`: with basic
+authentication, the password would cross the network in clear, and the app refuses to send it.
 
 The stream is `http://<device address>/events`, as server-sent events. When a client connects, a
 `ping` event carries the device's description, then a `state` event per entity gives its current
@@ -302,6 +303,40 @@ recorder:
   exclude:
     entities:
       - sensor.<device>_elapsed_cooking_time
+```
+
+### Following from the app
+
+The Android app is a client of this stream. In the app, **Follow through a gateway** lists the
+ESPHome devices of the local network, or takes an address typed by hand, asks for the user name and
+password above, and shows the probes the gateway follows. Several phones can follow the same cook.
+The phone must be on the gateway's local network: the app connects to no other address.
+
+The app decodes nothing: it shows the values above, and raises its own alerts from them. Renamed
+entities and a tag up to `esphome-3` leave it without a probe to show.
+
+### One alert, not two
+
+The app alerts when the target is reached, the probe is lost or the cook ends. An automation in
+Home Assistant on the same entities alerts a second time. Either leave the alerts to the app, with
+no such automation, or have the automation skip its own while the phone follows the cook. Home
+Assistant does not know what the app follows, but the app follows only from the home network: an
+alert kept for when the phone's owner is away does not double the app's.
+
+```yaml
+alias: "Target reached, nobody to hear the phone"
+triggers:
+  - trigger: state
+    entity_id: sensor.<device>_cook_state
+    to: "target_reached"
+conditions:
+  - condition: state
+    entity_id: person.<name>
+    state: "not_home"
+actions:
+  - action: notify.notify
+    data:
+      message: "The core reached its target."
 ```
 
 ## Connection budget

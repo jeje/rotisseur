@@ -16,13 +16,16 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.rotisseur.ui.cook.CookScreenStage
 import org.rotisseur.ui.probes.ForgetSheet
+import org.rotisseur.ui.probes.HTTP_LICENCES
 import org.rotisseur.ui.probes.LicenceScreen
 import org.rotisseur.ui.probes.ListNotice
 import org.rotisseur.ui.probes.ProbeListRow
 import org.rotisseur.ui.probes.ProbePresence
 import org.rotisseur.ui.probes.ProbesNotice
 import org.rotisseur.ui.probes.ProbesScreen
+import org.rotisseur.ui.probes.RowCook
 import org.rotisseur.ui.probes.SettingsScreen
 import org.rotisseur.ui.probes.THEME_LICENCES
 import org.rotisseur.ui.probes.coreCratesLicence
@@ -30,6 +33,8 @@ import org.rotisseur.ui.theme.RotisseurTheme
 
 /** A phone's screen, as for the wizard. */
 private const val PHONE = "w411dp-h891dp-xhdpi"
+
+private const val GATEWAY = "Rotisseur gateway"
 
 // A made-up address, in the range kept for documentation (RFC 7042).
 private fun madeUpAddress(n: Int): String = "00:00:5E:00:53:%02X".format(n)
@@ -104,6 +109,34 @@ class ProbeListScreenshotTest(private val theme: String, private val language: S
         )
     }
 
+    // B2 and B3: a probe followed through a gateway says so, with when it was last followed, or its cook.
+    @Test
+    fun gatewayRow() = capture("probes-gateway") {
+        Probes(
+            listOf(
+                ROWS[0],
+                ProbeListRow("gateway-1", "Second probe", "thermomix-sensor", ProbePresence.Today("18:05"), gateway = GATEWAY),
+                ProbeListRow(
+                    "gateway-2",
+                    GATEWAY,
+                    "thermomix-sensor",
+                    presence = null,
+                    cook = RowCook(CookScreenStage.Countdown(754, "19:42"), 52),
+                    gateway = GATEWAY,
+                ),
+            ),
+            onGateway = {},
+        )
+    }
+
+    // B4 of a gateway's probe, whose password goes with it.
+    @Test
+    fun forgetGatewayProbe() = capture("probes-forget-gateway") {
+        Box(Modifier.fillMaxSize()) {
+            ForgetSheet("Second probe", {}, {}, Modifier.align(Alignment.BottomCenter), throughGateway = true)
+        }
+    }
+
     // While the list cannot scan, no probe is said to be nearby.
     @Test
     fun bluetoothOff() = capture("probes-bluetooth-off") { Probes(UNHEARD, ListNotice.BluetoothOff) }
@@ -139,17 +172,24 @@ class ProbeListScreenshotTest(private val theme: String, private val language: S
 
     @Test
     fun settings() = capture("settings") {
-        SettingsScreen(true, {}, "0.1.0 (1)", THEME_LICENCES + coreCratesLicence(), onLicence = {}, onBack = {})
+        SettingsScreen(true, {}, "0.1.0 (1)", THEME_LICENCES + HTTP_LICENCES + coreCratesLicence(), onLicence = {}, onBack = {})
     }
 
     @Test
     fun settingsManual() = capture("settings-manual") {
-        SettingsScreen(false, {}, "0.1.0 (1)", THEME_LICENCES + coreCratesLicence(), onLicence = {}, onBack = {})
+        SettingsScreen(false, {}, "0.1.0 (1)", THEME_LICENCES + HTTP_LICENCES + coreCratesLicence(), onLicence = {}, onBack = {})
     }
 
     @Test
     fun licence() = capture("settings-licence") {
         LicenceScreen("Lucide", File("src/main/assets/licenses/Lucide-LICENSE.txt").readText(), onBack = {})
+    }
+
+    // Settings, which has no identifier: a licence of the HTTP libraries gateway mode brings.
+    @Test
+    fun httpLicence() = capture("settings-licence-http") {
+        val okHttp = HTTP_LICENCES.first()
+        LicenceScreen(okHttp.name, File("src/main/assets", okHttp.assetPath).readText(), onBack = {})
     }
 
     @Test
@@ -173,5 +213,18 @@ class ProbeListScreenshotTest(private val theme: String, private val language: S
 private val UNHEARD = ROWS.map { if (it.presence == ProbePresence.Nearby) it.copy(presence = ProbePresence.MinutesAgo(1)) else it }
 
 @Composable
-private fun Probes(rows: List<ProbeListRow>, notice: ListNotice? = null, message: ProbesNotice? = null) =
-    ProbesScreen(rows, onPair = {}, onOpen = {}, onForget = {}, onSettings = {}, notice = notice, message = message)
+private fun Probes(
+    rows: List<ProbeListRow>,
+    notice: ListNotice? = null,
+    message: ProbesNotice? = null,
+    onGateway: (() -> Unit)? = null,
+) = ProbesScreen(
+    rows,
+    onPair = {},
+    onOpen = {},
+    onForget = {},
+    onSettings = {},
+    notice = notice,
+    message = message,
+    onGateway = onGateway,
+)

@@ -10,17 +10,26 @@ import org.rotisseur.monitoring.AlertChange
 import org.rotisseur.monitoring.Ending
 import org.rotisseur.monitoring.MonitorState
 import org.rotisseur.pairing.SavedProbe
+import org.rotisseur.pairing.isGatewayProbeKey
 import org.rotisseur.pairing.sameAddress
 import org.rotisseur.pairing.savedProbeLabels
 
-/** A saved probe to monitor: its [address], its [label] for people and its driver's key. */
-data class MonitoredProbe(val address: String, val label: String, val driverKey: String)
+/**
+ * A saved probe to monitor: its [address], its [label] for people and its driver's key. The address
+ * of a probe saved through a gateway is its key among the saved gateway probes.
+ */
+data class MonitoredProbe(val address: String, val label: String, val driverKey: String) {
+    /** Whether the probe is followed through its gateway's event stream, without Bluetooth. */
+    val throughGateway: Boolean
+        get() = isGatewayProbeKey(address)
+}
 
 /**
  * The probe saved at [address], among [saved], to monitor when its charger appears, under the label
  * the list gives it; null when no probe is saved there. Addresses compare by [sameAddress], the
  * core's address key, and labels come from [labels], the core's: tests on Robolectric's Android,
- * which never load the core's native library, give others.
+ * which never load the core's native library, give others. A probe saved through a gateway is never
+ * among them: it starts only when the person opens it.
  */
 fun probeToMonitor(
     address: String,
@@ -35,14 +44,14 @@ fun probeToMonitor(
 }
 
 /**
- * One probe monitored, as the service drives it: the connection on Android's side, and the
- * monitoring of `:monitoring` that decides what to do with it. Times are on the monotonic clock
- * that keeps counting in deep sleep.
+ * One probe monitored, as the service drives it: on Android's side the Bluetooth connection to its
+ * charger or the event stream of its gateway, and the monitoring of `:monitoring` that decides what
+ * to do with it. Times are on the monotonic clock that keeps counting in deep sleep.
  */
 interface ProbeLink : AutoCloseable {
     val probe: MonitoredProbe
 
-    /** Opens the connection; Android connects once the charger is in reach. */
+    /** Opens the connection: Android connects once the charger is in reach, or to the gateway. */
     fun start()
 
     /** The timer's second, at [atMillis]. */
@@ -62,7 +71,8 @@ interface ProbeLink : AutoCloseable {
 
     /**
      * Bluetooth is on again: a connection asked for while it was off went with it, so a link
-     * that still wants its probe asks again. One that waits for the person (D8) or has ended does not.
+     * that still wants its probe asks again. One that waits for the person (D8) or has ended does
+     * not, and a gateway's stream goes on without Bluetooth.
      */
     fun bluetoothOn()
 
@@ -70,6 +80,7 @@ interface ProbeLink : AutoCloseable {
      * The probe is asked for again: the person opened it, or its charger appeared. A link that
      * waits for the person (D8) tries again, as "Try again" would; one that wants its probe without
      * having asked Android for it asks now. One whose connection is asked for or open stays as it is.
+     * A gateway that refused the password (D16) is asked again with the one the person entered since.
      */
     fun wake()
 

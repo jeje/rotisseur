@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -38,8 +39,10 @@ import org.rotisseur.system.CompanionAssociations
 import org.rotisseur.system.MonitorAutomatically
 import org.rotisseur.system.MonitoredProbesFile
 import org.rotisseur.system.PermissionRefusals
+import org.rotisseur.system.gatewayProbeStore
 import org.rotisseur.system.observeProbes
 import org.rotisseur.system.savedProbes
+import org.rotisseur.ui.probes.HTTP_LICENCES
 import org.rotisseur.ui.probes.LicenceScreen
 import org.rotisseur.ui.probes.OpenSourceLicence
 import org.rotisseur.ui.probes.SettingsScreen
@@ -51,19 +54,20 @@ import uniffi.rotisseur_uniffi.claimant
 import uniffi.rotisseur_uniffi.drivers
 
 /**
- * What the app shows: the saved probes, the wizard, opened at start or by "Pair a probe", a
- * monitored probe's cook screen, or
- * Settings and one of its licences.
+ * What the app shows: the saved probes, the wizard, opened at start or by "Pair a probe", the
+ * gateway's own, opened by "Follow through a gateway", what a saved gateway probe still asks before
+ * it is followed, a monitored probe's cook screen, or Settings and one of its licences.
  */
-private enum class AppScreen { PROBES, FIRST_LAUNCH, PAIR_A_PROBE, SETTINGS, LICENCE, COOK }
+private enum class AppScreen { PROBES, FIRST_LAUNCH, PAIR_A_PROBE, GATEWAY, GATEWAY_PROBE, SETTINGS, LICENCE, COOK }
 
 /**
- * The open-source licences Settings lists: the theme's, then the core's crates and the components
- * inside Google Play services, whose texts the build gathers into the app's assets
- * (docs/RELEASE.md).
+ * The open-source licences Settings lists: the theme's, the HTTP libraries', then the core's
+ * crates and the components inside Google Play services, whose texts the build gathers into the
+ * app's assets (docs/RELEASE.md).
  */
 @Composable
-internal fun licences(): List<OpenSourceLicence> = THEME_LICENCES + coreCratesLicence() + playServicesLicence()
+internal fun licences(): List<OpenSourceLicence> =
+    THEME_LICENCES + HTTP_LICENCES + coreCratesLicence() + playServicesLicence()
 
 /** The app: the first-run wizard, then the saved probes, over the core's drivers. */
 class MainActivity : ComponentActivity() {
@@ -83,6 +87,7 @@ class MainActivity : ComponentActivity() {
             "The manifest requires Bluetooth LE"
         }
         val store = SavedProbeStore(savedProbes, CompanionAssociations(manager))
+        val gatewayStore = gatewayProbeStore()
         val refusals = PermissionRefusals(this)
         val monitorAutomatically = MonitorAutomatically(this)
         val version = versionName()
@@ -95,13 +100,20 @@ class MainActivity : ComponentActivity() {
                     var licencePath by rememberSaveable { mutableStateOf<String?>(null) }
                     // The probe whose cook screen shows, by its address.
                     var cookAddress by rememberSaveable { mutableStateOf<String?>(null) }
+                    // Where the gateway's wizard was opened from, which Back returns to.
+                    var gatewayFrom by rememberSaveable { mutableStateOf(AppScreen.PROBES) }
+                    // The gateway probe being opened, by its key.
+                    var gatewayProbe by rememberSaveable { mutableStateOf<String?>(null) }
+                    // Whether its cook screen sent there, for a password the gateway no longer accepts.
+                    var passwordRefused by rememberSaveable { mutableStateOf(false) }
                     // Settings' "Follow automatically", as saved.
                     var monitorsAutomatically by remember { mutableStateOf(monitorAutomatically.on) }
                     LaunchedEffect(Unit) {
                         // Forgets the probes whose association went outside the app, every start.
-                        val first = store.firstScreenAtStart()
+                        val throughGateways = gatewayStore.probes.first()
+                        val first = store.firstScreenAtStart(throughGateways)
                         // Nor are they monitored any more, as a probe forgotten from the list.
-                        val saved = store.probes.first().map { it.address }.toSet()
+                        val saved = store.probes.first().map { it.address } + throughGateways.map { it.key }
                         MonitoredProbesFile(this@MainActivity).read().map { it.probe.address }
                             .filter { it !in saved }
                             .forEach { MonitorService.forgotten(this@MainActivity, it) }
@@ -121,20 +133,35 @@ class MainActivity : ComponentActivity() {
                     // Every time the list shows, after a pairing too: Android watches every probe
                     // paired, so that monitoring starts when one is taken out of its charger.
                     if (screen == AppScreen.PROBES) LaunchedEffect(Unit) { manager.observeProbes() }
+                    fun follow(probe: MonitoredProbe) {
+                        if (MonitorService.monitor(this@MainActivity, probe)) {
+                            cookAddress = probe.address
+                            screen = AppScreen.COOK
+                        } else {
+                            screen = AppScreen.PROBES
+                        }
+                    }
                     when (val shown = screen) {
                         null -> Unit
                         AppScreen.PROBES -> SavedProbesList(
                             store = store,
+                            gatewayStore = gatewayStore,
                             drivers = drivers,
                             bluetooth = bluetooth,
                             refusals = refusals,
                             showsRationale = ::shouldShowRequestPermissionRationale,
                             onPair = { screen = AppScreen.PAIR_A_PROBE },
+                            onGateway = {
+                                gatewayFrom = AppScreen.PROBES
+                                screen = AppScreen.GATEWAY
+                            },
                             onOpen = { row ->
-                                val probe = MonitoredProbe(row.address, row.label, row.driverKey)
-                                if (MonitorService.monitor(this@MainActivity, probe)) {
-                                    cookAddress = row.address
-                                    screen = AppScreen.COOK
+                                if (row.gateway != null && row.cook == null) {
+                                    gatewayProbe = row.address
+                                    passwordRefused = false
+                                    screen = AppScreen.GATEWAY_PROBE
+                                } else {
+                                    follow(MonitoredProbe(row.address, row.label, row.driverKey))
                                 }
                             },
                             onSettings = { screen = AppScreen.SETTINGS },
@@ -143,7 +170,20 @@ class MainActivity : ComponentActivity() {
                             val leave = { screen = AppScreen.PROBES }
                             BackHandler(onBack = leave)
                             val address = cookAddress
-                            if (address == null) LaunchedEffect(Unit) { leave() } else MonitoredCook(address, bluetooth, onLeave = leave)
+                            if (address == null) {
+                                LaunchedEffect(Unit) { leave() }
+                            } else {
+                                MonitoredCook(
+                                    address = address,
+                                    bluetooth = bluetooth,
+                                    onTypePassword = {
+                                        gatewayProbe = address
+                                        passwordRefused = true
+                                        screen = AppScreen.GATEWAY_PROBE
+                                    },
+                                    onLeave = leave,
+                                )
+                            }
                         }
                         AppScreen.SETTINGS -> {
                             BackHandler { screen = AppScreen.PROBES }
@@ -181,9 +221,38 @@ class MainActivity : ComponentActivity() {
                             manager = manager,
                             bluetooth = bluetooth,
                             showsRationale = ::shouldShowRequestPermissionRationale,
+                            onGateway = {
+                                gatewayFrom = AppScreen.FIRST_LAUNCH
+                                screen = AppScreen.GATEWAY
+                            },
                             onLeave = { if (shown == AppScreen.FIRST_LAUNCH) finish() else screen = AppScreen.PROBES },
                             onDone = { screen = AppScreen.PROBES },
                         )
+                        AppScreen.GATEWAY -> GatewayWizard(
+                            store = gatewayStore,
+                            drivers = drivers,
+                            refusals = refusals,
+                            showsRationale = ::shouldShowRequestPermissionRationale,
+                            onLeave = { screen = gatewayFrom },
+                            onDone = { screen = AppScreen.PROBES },
+                        )
+                        AppScreen.GATEWAY_PROBE -> {
+                            val saved by gatewayStore.probes.collectAsStateWithLifecycle(null)
+                            val probe = saved?.firstOrNull { it.key == gatewayProbe }
+                            if (probe != null) {
+                                GatewayProbeOpening(
+                                    probe = probe,
+                                    refused = passwordRefused,
+                                    store = gatewayStore,
+                                    refusals = refusals,
+                                    showsRationale = ::shouldShowRequestPermissionRationale,
+                                    onLeave = { screen = if (passwordRefused) AppScreen.COOK else AppScreen.PROBES },
+                                    onReady = { follow(MonitoredProbe(probe.key, probe.label, probe.driverKey)) },
+                                )
+                            } else if (saved != null) {
+                                LaunchedEffect(Unit) { screen = AppScreen.PROBES }
+                            }
+                        }
                     }
                 }
             }

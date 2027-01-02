@@ -1,5 +1,6 @@
 // One probe monitored, without Android: the app hands it the connection's frames, its opening and
-// end, the phone's signal strength and the time on its timer; it feeds the core's probe monitor, says
+// end, the phone's signal strength and the time on its timer, or the events of a gateway's stream
+// (`cook-monitoring` › Monitoring through a gateway); it feeds the core's probe monitor, says
 // what to do next with the connection, and gives the cook screen's state (`cook-monitoring`,
 // docs/UX.md C1 to C7 and D5 to D8), with the frames the driver keeps rejecting (`cook-screen` ›
 // Incomplete data chip). It decides nothing about a cook: the core does.
@@ -44,6 +45,8 @@ sealed interface NextStep {
  * core, started again, raises target reached once more, and the screen does not ask again.
  * [startCoreCelsius] restores the core the cook started from, which the progress bar counts from:
  * the cook the probe reports first takes it if it has already started cooking.
+ * [throughGateway] tells a probe followed through a gateway: it is fed by [streamOpened],
+ * [streamEvent] and [streamClosed] alone, and its state says how the phone's link to the gateway does.
  * [onRejected] hears of each frame the driver rejects, for the app's log: it is called with the
  * monitor's lock held, and must return at once.
  */
@@ -51,6 +54,7 @@ class CookMonitor(
     val driverKey: String,
     acknowledged: Boolean = false,
     startCoreCelsius: Float? = null,
+    throughGateway: Boolean = false,
     private val onRejected: (RejectedFrame) -> Unit = {},
 ) : AutoCloseable {
     private val monitored = ProbeMonitor(driverKey).also { monitor ->
@@ -59,6 +63,7 @@ class CookMonitor(
     private var lostAlert = false
     private var busy = false
     private var phoneDbm: Int? = null
+    private var stream: StreamState? = StreamState.CLOSED.takeIf { throughGateway }
     private var summary: CookEvent.CookEnded? = null
     private var cookEndedAtMillis: Long? = null
     private var nothingSinceMillis: Long? = null
@@ -68,6 +73,12 @@ class CookMonitor(
     /** The restored starting core, until the probe reports a cook: kept as it was until then. */
     private var restoredStartCore = startCoreCelsius
     private var ending: Ending? = null
+
+    /**
+     * Whether the probe was out of its charger during this monitoring. Only a gateway tells of a
+     * probe that has not left its charger yet: a closed charger is silent to the phone.
+     */
+    private var out = !throughGateway || startCoreCelsius != null || acknowledged
     private val alerts = mutableListOf<AlertChange>()
 
     /** Whether monitoring has ended, and why; null while it goes on. */
@@ -147,6 +158,50 @@ class CookMonitor(
     }
 
     /**
+     * The gateway's event stream opened, and its listing follows. [device] is the probe's device on
+     * the gateway, null for the gateway's own. Returns the cook events it raised.
+     */
+    @Synchronized
+    fun streamOpened(device: String?, atMillis: Long): List<CookEvent> {
+        if (ending != null) return emptyList()
+        stream = StreamState.OPEN
+        return streamed(monitored.onEventStreamOpened(device, atMillis.toULong()), atMillis)
+    }
+
+    /** An event of the gateway's stream, of any of its probes. Returns the cook events it raised. */
+    @Synchronized
+    fun streamEvent(event: String, data: String, atMillis: Long): List<CookEvent> {
+        if (ending != null) return emptyList()
+        return streamed(monitored.onEventStreamEvent(event, data, atMillis.toULong()), atMillis)
+    }
+
+    /**
+     * The gateway's event stream closed, or could not be opened: [state] says whether the app asks
+     * again on its own. Returns the cook events it raised.
+     */
+    @Synchronized
+    fun streamClosed(state: StreamState, atMillis: Long): List<CookEvent> {
+        if (ending != null) return emptyList()
+        stream = state
+        return streamed(monitored.onEventStreamClosed(atMillis.toULong()), atMillis)
+    }
+
+    /**
+     * Monitoring ends once the gateway reads the probe back in its charger, as it does at the
+     * charger's own word. A probe opened before the person takes it out is waited for.
+     */
+    private fun streamed(events: List<CookEvent>, atMillis: Long): List<CookEvent> {
+        observe(events, atMillis)
+        if (monitored.cookUnderWay()) summary = null
+        when (monitored.linkState(atMillis.toULong())) {
+            LinkState.Docked -> if (out) end(Ending.DOCKED)
+            LinkState.Connected, is LinkState.Silent -> out = true
+            LinkState.Waiting, LinkState.Lost -> Unit
+        }
+        return events
+    }
+
+    /**
      * The time on the app's timer, every second. Returns the cook events it raised. Monitoring ends
      * once [COOL_DOWN_MILLIS] have passed since the cook ended, whatever the core reads, or once it
      * has had nothing to follow for [NOTHING_TO_MONITOR_MILLIS].
@@ -204,6 +259,8 @@ class CookMonitor(
             probeSignal = signalLevel(snapshot.signalDbm?.toInt()).takeIf { heard },
             ended = ending,
             frameProblem = monitored.frameProblem(),
+            stream = stream,
+            gatewaySignal = signalLevel(monitored.linkSignal()?.toInt()).takeIf { stream == StreamState.OPEN },
         )
     }
 
@@ -224,10 +281,11 @@ class CookMonitor(
 
     /**
      * No cook under way and no target set, or the probe unheard or lost, at [atMillis]. A cook that
-     * ended has its own delay, its cool-down's [COOL_DOWN_MILLIS].
+     * ended has its own delay, its cool-down's [COOL_DOWN_MILLIS], and a cook whose gateway refuses
+     * the password waits for the person to enter it or to stop.
      */
     private fun nothingToMonitor(atMillis: Long): Boolean {
-        if (summary != null) return false
+        if (summary != null || stream == StreamState.PASSWORD_REFUSED && monitored.cookUnderWay()) return false
         val now = atMillis.toULong()
         return lostAlert || monitored.linkState(now) != LinkState.Connected ||
             !monitored.cookUnderWay() && stage(monitored.snapshot(), monitored.remainingTime(now)) == CookStage.NoCook
@@ -258,7 +316,7 @@ class CookMonitor(
         val lastHeard = monitored.lastHeardMillis()?.toLong()
         return when {
             busy -> LinkView.Busy
-            state == LinkState.Docked -> LinkView.Docked
+            state == LinkState.Docked && out -> LinkView.Docked
             lostAlert -> LinkView.Lost(lastHeard)
             state == LinkState.Connected -> LinkView.Heard
             else -> LinkView.Unheard(lastHeard)
@@ -348,7 +406,23 @@ data class MonitorState(
      * the link.
      */
     val frameProblem: FrameProblem? = null,
+    /** How the phone's link to the gateway does; null for a probe the phone connects to itself. */
+    val stream: StreamState? = null,
+    /** How well the gateway hears the charger, while the phone hears the gateway; null otherwise. */
+    val gatewaySignal: ScanSignalLevel? = null,
 )
+
+/** The phone's link to a gateway: its event stream. */
+enum class StreamState {
+    /** The gateway streams its values. */
+    OPEN,
+
+    /** The gateway is out of reach, and the app asks again on its own. */
+    CLOSED,
+
+    /** The gateway refuses the stored password, or wants one: the app waits for the person (D16). */
+    PASSWORD_REFUSED,
+}
 
 /**
  * A frame the driver rejected: from [characteristic], [length] bytes long, why, and the frame

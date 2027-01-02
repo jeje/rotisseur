@@ -8,100 +8,26 @@
     reason = "test code: a failure stops the test, which is how a test fails"
 )]
 
-use rotisseur_core::AnyDriver;
+#[path = "event_stream/gateway.rs"]
+mod gateway;
+#[path = "event_stream/listing.rs"]
+mod listing;
+#[path = "event_stream/two_probes.rs"]
+mod two_probes;
+
 use rotisseur_core::driver::Driver;
-use rotisseur_core::gateway::{
-    Action, DeviceAddress, Entities, Entity, Gateway, UNPUBLISHED_RAW, cook_state_name,
-    incomplete_data_name, link_state_name,
-};
-use rotisseur_core::model::Timestamp;
-use rotisseur_core::thermomix_sensor::{ThermomixSensor, characteristic};
-use rotisseur_testkit::{AdvertisementFixture, Event, Scan, at_seconds, frames, recording};
+use rotisseur_core::gateway::{Entity, UNPUBLISHED_RAW};
+use rotisseur_core::thermomix_sensor::characteristic;
+use rotisseur_testkit::frames;
 use rotisseur_uniffi::{
     ChannelKind, CookEvent, CookState, CookStatus, GatewayProbe, LinkState, ProbeMonitor, Snapshot,
     event_stream_probe,
 };
 
-const PROBE: &str = "thermomix-sensor";
-const COOK: &str = "2026-12-16-tm7-cook.jsonl";
-
-/// A synthetic address, locally administered: no device's.
-const FIRST: DeviceAddress = DeviceAddress::new(0x02_00_00_00_00_01);
-
-const DRIVER: AnyDriver = AnyDriver::ThermomixSensor(ThermomixSensor);
-
-/// The order in which the component publishes the entities that changed.
-const PUBLISH_ORDER: [Entity; 13] = [
-    Entity::CoreTemperature,
-    Entity::AmbientTemperature,
-    Entity::TargetTemperature,
-    Entity::RemainingTime,
-    Entity::Estimate,
-    Entity::ElapsedCookingTime,
-    Entity::CookState,
-    Entity::LinkState,
-    Entity::IncompleteData,
-    Entity::Battery,
-    Entity::ProbeSignal,
-    Entity::LinkSignal,
-    Entity::Driver,
-];
-
-/// How often the board publishes and both clients take their timer.
-const TIMER_MILLIS: u64 = 1_000;
-
-/// How often `ESPHome`'s web server sends a keep-alive on the stream.
-const PING_MILLIS: u64 = 10_000;
-
-/// How long the replay runs on the timers after the recording ends: past the time after which a
-/// probe not heard during a cook counts as lost.
-const AFTER_END_MILLIS: u64 = 120_000;
+use crate::gateway::{COOK, DRIVER, Heard, Moment, PING_MILLIS, PROBE, replayed_cook, state_data};
 
 /// The tolerance of the spec on temperatures, in °C.
 const TOLERANCE_CELSIUS: f32 = 0.005;
-
-/// The data of the event that carries `entity` with `value`, a JSON number or string, `null` for
-/// none, on the gateway's own device or on `device`.
-fn state_data(device: Option<&str>, entity: Entity, value: Option<&str>) -> String {
-    let domain = if entity.is_text() { "text_sensor" } else { "sensor" };
-    let name = entity.name();
-    let id = device.map_or_else(|| format!("{domain}/{name}"), |d| format!("{domain}/{d}/{name}"));
-    match (value, entity.is_text()) {
-        (Some(text), true) => format!(r#"{{"id":"{id}","value":"{text}","state":"{text}"}}"#),
-        (Some(number), false) => format!(r#"{{"id":"{id}","value":{number},"state":"{number}"}}"#),
-        (None, _) => format!(r#"{{"id":"{id}","value":null,"state":"NA"}}"#),
-    }
-}
-
-/// The value of `entity` among `entities` as the web server writes it, `None` for a sensor without
-/// a state. The component publishes `unknown` while the probe has reported no cook state.
-fn written(entities: &Entities, entity: Entity) -> Option<String> {
-    fn text(value: Option<impl ToString>) -> Option<String> {
-        value.map(|value| value.to_string())
-    }
-    match entity {
-        Entity::CoreTemperature => text(entities.core_celsius),
-        Entity::AmbientTemperature => text(entities.ambient_celsius),
-        Entity::TargetTemperature => text(entities.target_celsius),
-        Entity::RemainingTime => text(entities.remaining_minutes),
-        Entity::Estimate => text(entities.estimate_seconds),
-        Entity::ElapsedCookingTime => text(entities.elapsed_cooking_seconds),
-        Entity::Battery => text(entities.battery_percent),
-        Entity::ProbeSignal => text(entities.signal_dbm),
-        Entity::LinkSignal => text(entities.link_signal_dbm),
-        Entity::CookState => Some(
-            entities
-                .cook_state
-                .map_or("unknown", |state| cook_state_name(state).to_str().unwrap())
-                .to_owned(),
-        ),
-        Entity::LinkState => Some(link_state_name(entities.link_state).to_str().unwrap().into()),
-        Entity::IncompleteData => {
-            Some(incomplete_data_name(entities.frame_problem).to_str().unwrap().into())
-        }
-        Entity::Driver => text(entities.driver),
-    }
-}
 
 /// A probe monitor and the events it raised, with their time.
 struct Client {
@@ -118,28 +44,48 @@ impl Client {
         self.raised.extend(events.into_iter().map(|event| (at, event)));
     }
 
-    fn state(&mut self, data: String, at: u64) {
-        let events = self.monitor.on_event_stream_event("state".to_owned(), data, at);
+    /// Opens the stream of the probe on `device`.
+    fn open_stream(&mut self, device: Option<&str>, at: u64) {
+        let events = self.monitor.on_event_stream_opened(device.map(ToOwned::to_owned), at);
         self.record(at, events);
     }
 
-    fn ping(&mut self, at: u64) {
-        let events = self.monitor.on_event_stream_event("ping".to_owned(), String::new(), at);
-        self.record(at, events);
+    /// What the gateway sends at `at` for the probe on `device`, then the client's timer.
+    fn follow_stream(&mut self, moment: &Moment, device: Option<&str>, at: u64) {
+        if matches!(moment.heard, Heard::Timer) && moment.at_millis.is_multiple_of(PING_MILLIS) {
+            let events = self.monitor.on_event_stream_event("ping".to_owned(), String::new(), at);
+            self.record(at, events);
+        }
+        for (entity, value) in &moment.published {
+            let data = state_data(device, *entity, value.as_deref());
+            let events = self.monitor.on_event_stream_event("state".to_owned(), data, at);
+            self.record(at, events);
+        }
+        self.tick(moment, at);
     }
 
-    fn tick(&mut self, at: u64) {
-        let events = self.monitor.tick(at);
-        self.record(at, events);
+    /// What the probe itself sends at `at`, then the client's timer.
+    fn follow_frames(&mut self, moment: &Moment, at: u64) {
+        match &moment.heard {
+            Heard::Frame { characteristic, value } => {
+                // A rejected frame changes nothing but the frame problem.
+                if let Ok(events) = self.monitor.on_frame(*characteristic, value.clone(), at) {
+                    self.record(at, events);
+                }
+            }
+            Heard::Disconnected => {
+                self.monitor.on_disconnected(at);
+            }
+            Heard::Timer => {}
+        }
+        self.tick(moment, at);
     }
-}
 
-/// Publishes what changed at `at`, in the component's order, to `streamed`.
-fn publish(gateway: &mut Gateway, streamed: &mut Client, at: Timestamp) {
-    let (entities, changed) = gateway.publish(at);
-    for entity in PUBLISH_ORDER.into_iter().filter(|entity| changed.contains(*entity)) {
-        let data = state_data(None, entity, written(&entities, entity).as_deref());
-        streamed.state(data, at.millis());
+    fn tick(&mut self, moment: &Moment, at: u64) {
+        if matches!(moment.heard, Heard::Timer) {
+            let events = self.monitor.tick(at);
+            self.record(at, events);
+        }
     }
 }
 
@@ -206,82 +152,131 @@ fn assert_same_events(streamed: &[(u64, CookEvent)], framed: &[(u64, CookEvent)]
     }
 }
 
-/// One instant of the replay: a line of the recording, or the timer, which runs after the lines
-/// of its instant.
-enum Step<'a> {
-    Recorded(&'a Event),
-    Timer,
-}
-
 #[test]
 fn recorded_cook_through_a_gateways_stream() {
-    let lines = recording(PROBE, COOK);
-    let time_of = |event: &Event| match event {
-        Event::Frame(frame) => frame.at(),
-        Event::Disconnected { t } => at_seconds(*t),
-    };
-    let end = time_of(lines.last().unwrap()).plus_millis(AFTER_END_MILLIS);
-    let mut steps: Vec<(Timestamp, Step<'_>)> =
-        lines.iter().map(|event| (time_of(event), Step::Recorded(event))).collect();
-    steps.extend(
-        (0..=end.millis() / TIMER_MILLIS)
-            .map(|n| (Timestamp::from_millis(n * TIMER_MILLIS), Step::Timer)),
-    );
-    // A stable sort: the lines of an instant stay in order, before its timer.
-    steps.sort_by_key(|(at, step)| (*at, matches!(step, Step::Timer)));
-
-    let charger = AdvertisementFixture::read(PROBE, "advertisement-charger.json");
-    let mut gateway = Gateway::new(DRIVER, None);
-    let mut connected = false;
     let mut framed = Client::new();
     let mut streamed = Client::new();
-    let opened = streamed.monitor.on_event_stream_opened(None, 0);
-    streamed.record(0, opened);
-
-    for (at, step) in steps {
-        let millis = at.millis();
-        match step {
-            Step::Recorded(Event::Frame(frame)) => {
-                if !connected {
-                    let action = charger.with(Scan::Passive, |advertisement| {
-                        gateway.on_advertisement(FIRST, advertisement)
-                    });
-                    assert_eq!(action, Action::Connect(FIRST));
-                    gateway.on_connected(at);
-                    connected = true;
-                }
-                let uuid = characteristic::named(&frame.characteristic).unwrap();
-                // A rejected frame changes nothing but the frame problem, on either side.
-                if let Ok(events) = framed.monitor.on_frame(uuid, frame.value.clone(), millis) {
-                    framed.record(millis, events);
-                }
-                let _ = gateway.on_frame(uuid, &frame.value, at);
-            }
-            Step::Recorded(Event::Disconnected { .. }) => {
-                framed.monitor.on_disconnected(millis);
-                gateway.on_disconnected(at);
-                connected = false;
-            }
-            Step::Timer => {
-                // The recording has no silence long enough for the gateway to drop the link.
-                assert_eq!(gateway.poll(at), Action::None, "at {millis} ms");
-                if millis.is_multiple_of(PING_MILLIS) {
-                    streamed.ping(millis);
-                }
-            }
-        }
-        publish(&mut gateway, &mut streamed, at);
-        if matches!(step, Step::Timer) {
-            framed.tick(millis);
-            streamed.tick(millis);
-        }
-        assert_same_values(&streamed.monitor, &framed.monitor, millis);
+    streamed.open_stream(None, 0);
+    for moment in replayed_cook() {
+        let at = moment.at_millis;
+        framed.follow_frames(&moment, at);
+        streamed.follow_stream(&moment, None, at);
+        assert_same_values(&streamed.monitor, &framed.monitor, at);
     }
 
     assert_same_events(&streamed.raised, &framed.raised);
     assert!(
         framed.raised.iter().any(|(_, event)| matches!(event, CookEvent::CookEnded { .. })),
         "the recorded cook ends"
+    );
+}
+
+/// The recorded cook cut in two at half of its time, its cook under way.
+fn half_cooks() -> (Vec<Moment>, Vec<Moment>) {
+    let mut first = replayed_cook();
+    let half = first.last().unwrap().at_millis / 2;
+    let rest = first.split_off(first.partition_point(|moment| moment.at_millis < half));
+    (first, rest)
+}
+
+/// What a client reads of a monitor at `now`, in full.
+fn everything(monitor: &ProbeMonitor, now: u64) -> impl PartialEq + core::fmt::Debug {
+    (
+        monitor.snapshot(),
+        monitor.remaining_time(now),
+        monitor.link_state(now),
+        monitor.link_signal(),
+        monitor.frame_problem(),
+        monitor.start_core_celsius(),
+    )
+}
+
+#[test]
+fn frames_after_a_stream() {
+    let (first, rest) = half_cooks();
+    let mut client = Client::new();
+    client.open_stream(None, 0);
+    for moment in &first {
+        client.follow_stream(moment, None, moment.at_millis);
+    }
+    let opened = rest.first().unwrap().at_millis;
+    let monitor = client.monitor;
+    let _ = monitor.on_event_stream_closed(opened);
+    assert!(monitor.cook_under_way());
+    let end = rest.last().unwrap().at_millis;
+    let left = everything(&monitor, end);
+
+    monitor.on_connected(opened);
+    for moment in &rest {
+        match &moment.heard {
+            Heard::Frame { characteristic, value } => {
+                let raised =
+                    monitor.on_frame(*characteristic, value.clone(), moment.at_millis).unwrap();
+                assert_eq!(raised, Vec::new());
+            }
+            Heard::Disconnected => assert_eq!(monitor.on_disconnected(moment.at_millis), None),
+            Heard::Timer => {}
+        }
+        assert_eq!(monitor.link_state(moment.at_millis), LinkState::Lost);
+    }
+    assert_eq!(everything(&monitor, end), left);
+}
+
+#[test]
+fn stream_after_frames() {
+    let (first, rest) = half_cooks();
+    let mut client = Client::new();
+    for moment in &first {
+        client.follow_frames(moment, moment.at_millis);
+    }
+    let monitor = client.monitor;
+    assert!(monitor.cook_under_way());
+    let end = rest.last().unwrap().at_millis;
+    let left = everything(&monitor, end);
+
+    let opened = rest.first().unwrap().at_millis;
+    assert_eq!(monitor.on_event_stream_opened(None, opened), Vec::new());
+    for moment in &rest {
+        for (entity, value) in &moment.published {
+            let data = state_data(None, *entity, value.as_deref());
+            let raised = monitor.on_event_stream_event("state".to_owned(), data, moment.at_millis);
+            assert_eq!(raised, Vec::new(), "{entity:?}");
+        }
+        assert_eq!(monitor.link_signal(), None);
+    }
+    assert_eq!(monitor.on_event_stream_closed(end), Vec::new());
+    assert_eq!(everything(&monitor, end), left);
+}
+
+#[test]
+fn stream_of_another_device() {
+    let second = Some("Second probe");
+    let (first, _) = half_cooks();
+    let mut moved = Client::new();
+    moved.open_stream(None, 0);
+    for moment in &first {
+        moved.follow_stream(moment, None, moment.at_millis);
+    }
+    assert!(moved.monitor.cook_under_way());
+    moved.raised.clear();
+
+    // The second probe's cook starts once the first one's is under way.
+    let opened = first.last().unwrap().at_millis;
+    let mut new = Client::new();
+    for client in [&mut moved, &mut new] {
+        client.open_stream(second, opened);
+    }
+    for moment in replayed_cook() {
+        let at = opened + moment.at_millis;
+        for client in [&mut moved, &mut new] {
+            client.follow_stream(&moment, second, at);
+        }
+        assert_eq!(everything(&moved.monitor, at), everything(&new.monitor, at), "at {at} ms");
+    }
+    assert_eq!(moved.raised, new.raised);
+    assert!(
+        new.raised.iter().any(|(_, event)| matches!(event, CookEvent::CookEnded { .. })),
+        "the second probe's cook ends"
     );
 }
 

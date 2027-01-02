@@ -19,6 +19,7 @@ import org.rotisseur.ui.cook.CookScreen
 import org.rotisseur.ui.cook.CookScreenLink
 import org.rotisseur.ui.cook.CookScreenStage
 import org.rotisseur.ui.cook.CookScreenState
+import org.rotisseur.ui.cook.GatewayLink
 import org.rotisseur.ui.cook.IncompleteData
 import org.rotisseur.ui.cook.IncompleteDataSheet
 import org.rotisseur.ui.cook.MissingData
@@ -47,7 +48,7 @@ internal val COOK_UNDER_WAY = CookScreenState(
     startCelsius = 6,
     ambientCelsius = 182,
     elapsedMinutes = 38,
-    phoneSignal = SignalLevel.Good,
+    linkSignal = SignalLevel.Good,
     probeSignal = SignalLevel.Fair,
 )
 
@@ -56,7 +57,8 @@ private val CUT_STATUS = IncompleteData("F1", "F1 · status · 122", damaged = f
 
 /**
  * The cook screen (docs/UX.md C1 to C7, D1, D3, D5, D6 and D8), with incomplete data, its sheet
- * and "Code copied", and the list while a probe is monitored (B3, D7), in the light and the dark
+ * and "Code copied", the same through a gateway (C5, D5 and D6 with its three links, and D16),
+ * and the list while a probe is monitored (B3, D7), in the light and the dark
  * theme, in English and in French; the ambient tile's hint, with the ambient equal to the core and
  * for a probe without it. References are recorded on CI only, as for [ScreenshotTest].
  */
@@ -109,7 +111,7 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
             stage = CookScreenStage.Ended(minutesToTarget = 27, peakCoreCelsius = 67),
             coreCelsius = 61,
             link = CookScreenLink.Lost(lastReadingAt = "19:31"),
-            phoneSignal = null,
+            linkSignal = null,
             probeSignal = null,
         )
     }
@@ -132,18 +134,42 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
     fun otherProbe() = cook("following-c5-other-probe") { copy(probeName = "Probe", driverKey = "other-probe") }
 
     @Test
-    fun bluetoothOff() = cook("following-d1") { copy(link = CookScreenLink.BluetoothOff, phoneSignal = null, probeSignal = null) }
+    fun bluetoothOff() = cook("following-d1") { copy(link = CookScreenLink.BluetoothOff, linkSignal = null, probeSignal = null) }
 
     @Test
-    fun waiting() = cook("following-d5") { copy(link = CookScreenLink.Waiting(secondsAgo = 18), phoneSignal = null, probeSignal = null) }
+    fun waiting() = cook("following-d5") { copy(link = CookScreenLink.Waiting(secondsAgo = 18), linkSignal = null, probeSignal = null) }
 
     @Test
-    fun lost() = cook("following-d6") { copy(link = CookScreenLink.Lost(lastReadingAt = "19:31"), phoneSignal = null, probeSignal = null) }
+    fun lost() = cook("following-d6") { copy(link = CookScreenLink.Lost(lastReadingAt = "19:31"), linkSignal = null, probeSignal = null) }
 
     @Test
     fun busy() = cook("following-d8") {
-        copy(stage = CookScreenStage.NoCook, link = CookScreenLink.Busy, coreCelsius = null, phoneSignal = null, probeSignal = null)
+        copy(stage = CookScreenStage.NoCook, link = CookScreenLink.Busy, coreCelsius = null, linkSignal = null, probeSignal = null)
     }
+
+    /** C5 through a gateway: the three links, its stream open. */
+    @Test
+    fun gatewayHeard() = cook("following-c5-gateway") { copy(gateway = GatewayLink.Reached) }
+
+    /** D5 through a gateway whose stream has just closed. */
+    @Test
+    fun gatewayWaiting() = cook("following-d5-gateway") { throughGateway(GatewayLink.Unreachable, CookScreenLink.Waiting(secondsAgo = 18)) }
+
+    /** D6 through a gateway whose stream stays closed: the gateway is what the phone lost. */
+    @Test
+    fun gatewayUnreachable() = cook("following-d6-gateway-unreachable") {
+        throughGateway(GatewayLink.Unreachable, CookScreenLink.Lost(lastReadingAt = "19:31"))
+    }
+
+    /** D6 through a gateway the phone hears, which hears the probe no more. */
+    @Test
+    fun probeLostByGateway() = cook("following-d6-gateway") {
+        throughGateway(GatewayLink.Reached, CookScreenLink.Lost(lastReadingAt = "19:31")).copy(linkSignal = SignalLevel.Weak)
+    }
+
+    /** D16: the gateway's password changed during the cook. */
+    @Test
+    fun passwordRefused() = cook("following-d16") { throughGateway(GatewayLink.PasswordRefused, CookScreenLink.Waiting(secondsAgo = 18)) }
 
     @Test
     fun notificationsOff() = capture("following-d3") {
@@ -205,6 +231,10 @@ class CookScreenScreenshotTest(private val theme: String, private val language: 
         }
     }
 }
+
+/** This cook followed through a gateway, nothing heard: neither the charger's signal nor the probe's. */
+internal fun CookScreenState.throughGateway(gateway: GatewayLink, link: CookScreenLink) =
+    copy(link = link, linkSignal = null, probeSignal = null, gateway = gateway)
 
 /** The list while two of three probes are monitored (docs/UX.md B3). */
 @Composable

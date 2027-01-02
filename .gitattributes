@@ -1,0 +1,3 @@
+# A recorded event stream keeps the line endings of the web server that writes it, whatever a
+# contributor's git settings: the core's tests compare it byte for byte.
+*.sse -text

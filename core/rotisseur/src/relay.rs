@@ -5,7 +5,8 @@
 //!
 //! The relay takes typed inputs, an [`Entity`] and its [`Value`]; reading an event's text, such as
 //! the JSON of `ESPHome`'s web server, is the client's part. [`entity_of`] says which entity an
-//! event's id names for one probe, and [`probe_of`] which probe a Driver event lists.
+//! event's id names for one probe, [`probe_of`] which probe a Driver event lists, and [`device_of`]
+//! what an event tells of the device it names, the ones a client cannot follow among them.
 
 use rotisseur_domain::driver::{Disconnection, Driver};
 use rotisseur_domain::frame_problems::FrameProblem;
@@ -41,13 +42,8 @@ pub enum Value<'a> {
 /// entity, device or domain.
 #[must_use]
 pub fn entity_of(id: &str, device: Option<&str>) -> Option<Entity> {
-    let (domain, on_device, name) = split_id(id)?;
-    if on_device != device {
-        return None;
-    }
-    let entity = Entity::from_name(name)?;
-    let expected = if entity.is_text() { "text_sensor" } else { "sensor" };
-    (domain == expected).then_some(entity)
+    let (on_device, entity) = standard_entity(id)?;
+    (on_device == device).then_some(entity)
 }
 
 /// A probe that a gateway follows, as a Driver event lists it.
@@ -63,14 +59,60 @@ pub struct GatewayProbe<'a> {
 /// the device it names and that driver. `None` for any other event, and for a key that no driver
 /// has.
 #[must_use]
-pub fn probe_of<'a>(id: &'a str, value: Value<'_>) -> Option<GatewayProbe<'a>> {
-    let (domain, device, name) = split_id(id)?;
-    if domain != "text_sensor" || Entity::from_name(name)? != Entity::Driver {
-        return None;
+pub fn probe_of<'a>(id: &'a str, value: Value<'a>) -> Option<GatewayProbe<'a>> {
+    let GatewayDevice { device, sign } = device_of(id, value)?;
+    match sign {
+        ProbeSign::Driver(driver) => Some(GatewayProbe { device, driver }),
+        ProbeSign::UnknownDriver(_) | ProbeSign::StandardEntity => None,
     }
-    let Value::Text(key) = value else { return None };
-    let driver = DRIVERS.iter().find(|driver| driver.key() == key)?;
-    Some(GatewayProbe { device, driver })
+}
+
+/// A device that carries a probe's entities, as one event tells it.
+#[derive(Debug, Clone, Copy)]
+pub struct GatewayDevice<'a> {
+    /// The `ESPHome` device that the event names, `None` for the gateway's own.
+    pub device: Option<&'a str>,
+    /// What the event tells of the probe the device carries.
+    pub sign: ProbeSign<'a>,
+}
+
+/// What one event tells of the probe that a device carries. A client can follow the probe of a
+/// device that gave a [`Driver`](Self::Driver), and none of the others: a device that gave an
+/// [`UnknownDriver`](Self::UnknownDriver), or once the gateway has sent every state, nothing but
+/// [`StandardEntity`](Self::StandardEntity).
+#[derive(Debug, Clone, Copy)]
+pub enum ProbeSign<'a> {
+    /// A driver entity, whose key names this driver of the core.
+    Driver(&'static AnyDriver),
+    /// A driver entity, whose key no driver of the core has.
+    UnknownDriver(&'a str),
+    /// Another of a probe's standard entities, or a driver entity without a value: the device
+    /// carries a probe, whose driver this event does not give.
+    StandardEntity,
+}
+
+/// The device that an event names and what it tells of its probe, if the event is of one of a
+/// probe's standard entities. `None` for any other event.
+#[must_use]
+pub fn device_of<'a>(id: &'a str, value: Value<'a>) -> Option<GatewayDevice<'a>> {
+    let (device, entity) = standard_entity(id)?;
+    let key = if entity == Entity::Driver { text(value) } else { None };
+    let sign = key.map_or(ProbeSign::StandardEntity, |key| {
+        DRIVERS
+            .iter()
+            .find(|driver| driver.key() == key)
+            .map_or(ProbeSign::UnknownDriver(key), ProbeSign::Driver)
+    });
+    Some(GatewayDevice { device, sign })
+}
+
+/// The device that an entity's id names and the standard entity it is, `None` unless it bears a
+/// standard name in the domain the entity belongs to.
+fn standard_entity(id: &str) -> Option<(Option<&str>, Entity)> {
+    let (domain, device, name) = split_id(id)?;
+    let entity = Entity::from_name(name)?;
+    let expected = if entity.is_text() { "text_sensor" } else { "sensor" };
+    (domain == expected).then_some((device, entity))
 }
 
 /// An entity's id split into its domain, its device if it names one, and its name.
@@ -280,13 +322,13 @@ impl Relay {
                 self.open_connection(at);
                 self.link.on_heard(None, true);
             }
-            Some(LinkState::Lost) => self.close_connection(Disconnection::Lost),
             // Waiting is lost once the gateway has read a connection: it restarted, and forgot the
-            // probe. Before then, the link has never been more than waiting.
-            Some(LinkState::Waiting) if self.ever_opened => {
+            // probe. Before then, the link has never been more than waiting, and the gateway, which
+            // may have lost its probe before the stream opened, loses nothing of the client's.
+            Some(LinkState::Lost | LinkState::Waiting) if self.ever_opened => {
                 self.close_connection(Disconnection::Lost);
             }
-            Some(LinkState::Waiting) | None => {}
+            Some(LinkState::Lost | LinkState::Waiting) | None => {}
         }
     }
 

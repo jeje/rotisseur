@@ -17,6 +17,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.rotisseur.ui.cook.GatewayLink
 import org.rotisseur.ui.notification.EndedNotification
 import org.rotisseur.ui.notification.NotificationPreview
 import org.rotisseur.ui.notification.NotificationStage
@@ -87,6 +88,18 @@ class NotificationScreenshotTest(private val theme: String, private val language
 
     @Test
     fun probeLost() = capture("notification-e7", probeName = PROBE, action = R.string.action_open) { probeLostText() }
+
+    /** E7 in gateway mode: the phone no longer reaches the gateway. */
+    @Test
+    fun gatewayUnreachable() = capture("notification-e7-gateway-unreachable", probeName = PROBE, action = R.string.action_open) {
+        probeLostText(GatewayLink.Unreachable)
+    }
+
+    /** E7 in gateway mode: the gateway, still reached, no longer hears the probe. */
+    @Test
+    fun probeLostByGateway() = capture("notification-e7-gateway", probeName = PROBE, action = R.string.action_open) {
+        probeLostText(GatewayLink.Reached)
+    }
 
     @Test
     fun ended() = capture("notification-e8", probeName = PROBE) {

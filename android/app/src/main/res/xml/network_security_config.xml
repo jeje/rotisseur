@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A gateway serves its event stream over plain HTTP, at an address no configuration can name
+     ahead: a local host name, or whatever its router gave it. Plain HTTP is thus permitted for every
+     host, and `GatewayClient` refuses, before it connects, any address outside the local network. The
+     app sends no other request. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration" />
+</network-security-config>

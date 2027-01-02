@@ -15,6 +15,9 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 const val MIN_SDK = 31
 const val RECENT_SDK = 36
 
+/** The first Android that asks for the local network, Android 17. */
+const val LOCAL_NETWORK_SDK = 37
+
 /** A made-up address, from the range RFC 7042 reserves for documentation. */
 fun madeUpAddress(n: Int): String = "00:00:5E:00:53:%02X".format(n)
 

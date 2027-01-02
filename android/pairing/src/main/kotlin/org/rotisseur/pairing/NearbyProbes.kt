@@ -131,7 +131,8 @@ fun nearbyProbes(
  * The probe labels of the [saved] probes, in their order, as [nearbyProbes] numbers them. A probe
  * whose driver the core no longer knows goes by its driver's key.
  */
-fun savedProbeLabels(saved: List<SavedProbe>): List<String> = probeLabels(saved.map { it.driverKey })
+fun savedProbeLabels(saved: List<SavedProbe>): List<String> =
+    if (saved.isEmpty()) emptyList() else probeLabels(saved.map { it.driverKey })
 
 /**
  * The probe label of the probe saved at [address] among [saved], as the list of saved probes shows

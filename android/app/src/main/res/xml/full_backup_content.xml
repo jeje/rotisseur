@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The exclusion of `data_extraction_rules.xml`, in the format that came before it. -->
+<full-backup-content>
+    <exclude
+        domain="file"
+        path="datastore/gateway-passwords.json" />
+</full-backup-content>

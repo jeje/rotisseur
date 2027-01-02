@@ -1,5 +1,6 @@
 // `probe-pairing` › Permissions without location: what the merged manifest declares, and the
-// refusals the app records to lead the person to its settings once Android no longer asks.
+// refusals the app records to lead the person to its settings once Android no longer asks. And
+// `gateway-pairing` › Local network permission, which a phone may refuse and still pair.
 package org.rotisseur.system
 
 import android.Manifest
@@ -44,6 +45,16 @@ class NearbyPermissionsTest {
         shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_SCAN)
 
         assertEquals(listOf(Manifest.permission.BLUETOOTH_CONNECT), context.missingNearbyDevices())
+    }
+
+    @Test
+    @Config(sdk = [MIN_SDK, RECENT_SDK, LOCAL_NETWORK_SDK])
+    fun `the local network refused leaves Bluetooth pairing alone`() {
+        shadowOf(context).grantPermissions(*NEARBY_DEVICES.toTypedArray())
+
+        assertEquals(emptyList(), context.missingNearbyDevices())
+        assertEquals(listOfNotNull(LOCAL_NETWORK), context.missingLocalNetwork())
+        assertEquals(NEARBY_DEVICES + context.missingLocalNetwork(), NEARBY_DEVICES_REQUEST)
     }
 
     @Test

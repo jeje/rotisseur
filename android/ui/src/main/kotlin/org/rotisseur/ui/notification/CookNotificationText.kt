@@ -6,6 +6,7 @@ package org.rotisseur.ui.notification
 
 import android.content.res.Resources
 import org.rotisseur.ui.R
+import org.rotisseur.ui.cook.GatewayLink
 
 /** The ongoing notification's text, by stage, or by link when the probe is not heard. */
 sealed interface NotificationStage {
@@ -87,9 +88,20 @@ fun Resources.targetReachedText(targetCelsius: Int?): NotificationText = Notific
     getString(R.string.target_reached_text),
 )
 
-/** E7: "Probe lost", and where to bring the phone. */
-fun Resources.probeLostText(): NotificationText =
-    NotificationText(getString(R.string.probe_lost_title), getString(R.string.alert_probe_lost_text))
+/**
+ * E7: "Probe lost", and where to bring the phone. Through a [gateway], the link that broke: the
+ * gateway out of reach, or the probe the gateway no longer hears.
+ */
+fun Resources.probeLostText(gateway: GatewayLink? = null): NotificationText {
+    val (title, text) = when (gateway) {
+        null -> R.string.probe_lost_title to R.string.alert_probe_lost_text
+        GatewayLink.Reached -> R.string.probe_lost_title to R.string.probe_lost_gateway_text
+        GatewayLink.Unreachable -> R.string.gateway_unreachable_title to R.string.gateway_unreachable_text
+        // Rotisseur stopped trying: saying otherwise would leave the person waiting.
+        GatewayLink.PasswordRefused -> R.string.gateway_unreachable_title to R.string.password_refused_text
+    }
+    return NotificationText(getString(title), getString(text))
+}
 
 /** E8: "Cook ended", "65 °C reached in 27 min · peak core 70 °C" and its variants, without a core. */
 fun Resources.endedText(notification: EndedNotification): NotificationText {

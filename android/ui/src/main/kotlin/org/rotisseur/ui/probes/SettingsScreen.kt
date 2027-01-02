@@ -54,6 +54,15 @@ val THEME_LICENCES: List<OpenSourceLicence> = listOf(
 )
 
 /**
+ * The licences of the HTTP libraries that reach a gateway, OkHttp's text covering Okio, which comes
+ * with it. Their jars hold no licence text, so this module ships them beside the theme's.
+ */
+val HTTP_LICENCES: List<OpenSourceLicence> = listOf(
+    OpenSourceLicence("OkHttp", "Apache License 2.0", "licenses/OkHttp-LICENSE.txt"),
+    OpenSourceLicence("okhttp-digest", "Apache License 2.0", "licenses/okhttp-digest-LICENSE.txt"),
+)
+
+/**
  * The asset in which the app's build gathers the licence texts of the Rust crates the core links,
  * each with the crates it covers (docs/RELEASE.md). This module does not ship it: the app does.
  */

@@ -1,11 +1,15 @@
 // Pairing without Android: the drivers' discovery filters as scan filter specifications, scan
 // results sorted by the core, the saved probes and their clean-up, and the permission route
-// (openspec/changes/archive/2026-12-21-add-android-direct-mode/design.md). Tested on a JDK
-// against the host build of the core and the probe fixtures, like `core`.
+// (openspec/changes/archive/2026-12-21-add-android-direct-mode/design.md); and the same through a
+// gateway: its address, its event stream and its password
+// (openspec/changes/add-android-gateway-mode/design.md). Tested on a JDK against the host build of
+// the core and the probe fixtures, like `core`; the test fixtures hold a mock gateway, which other
+// modules' tests follow too.
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    `java-test-fixtures`
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -30,7 +34,11 @@ kotlin {
 dependencies {
     api(project(":core"))
     api(libs.datastore.core)
+    api(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp.digest)
+    implementation(libs.okhttp.sse)
+    testFixturesApi(libs.okhttp.mockwebserver)
     testImplementation(libs.jna)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)

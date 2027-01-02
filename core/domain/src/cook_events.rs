@@ -325,10 +325,14 @@ impl CookEvents {
     /// [`PROBE_LOST_AFTER_MILLIS`] at `now` during the cook under way, and is not docked. The
     /// silence counts from the latest of when the probe was last heard, when the cook was first
     /// reported, and when the link was last found docked: a probe heard before the cook began,
-    /// or taken out of its charger, is not lost at once.
+    /// or taken out of its charger, is not lost at once. A probe that no connection has reached yet
+    /// is not lost either: a gateway still gives the last cook of a probe it lost long ago.
     fn probe_lost(&mut self, now: Timestamp, link: &LinkTracker) -> Option<CookEvent> {
         if link.state(now) == LinkState::Docked {
             self.docked_at = self.docked_at.max(Some(now));
+            return None;
+        }
+        if link.is_before_first_connection() {
             return None;
         }
         let seen_at = self.cook.as_ref()?.seen_at;

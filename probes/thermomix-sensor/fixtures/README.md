@@ -10,6 +10,7 @@ described in `docs/research/`.
 | `2026-12-18-out-of-reach.jsonl` | Probe taken out of its charger's reach for about 5 min with the connection open, brought back, then docked. 783 frames. Named in `rotisseur-testkit` (`OUT_OF_REACH`), so that the tests of a probe within reach leave it out |
 | `advertisement-charger.json` | The charger's advertisement, each packet apart, its unit identifier masked with zeros |
 | `advertisement-unrelated.json` | Synthetic, not recorded: a device no driver supports, advertising the standard Battery service. Listed in `UNRELATED` in `core/rotisseur/tests/probe_drivers.rs`, since every other advertisement here must be claimed by this probe's driver |
+| `gateway-two-probes.sse` | Generated, not recorded: the event stream of a gateway that follows two probes, read for 90 s. Both probes replay the TM7 cook above, the second about 17 min behind; the first reaches its target 33 s after the connection |
 | `expected.json` | Values that key frames must decode to |
 
 ## Format
@@ -41,6 +42,13 @@ keep.
 
 Tests receive the advertising packet alone, as a passive scanner does, or both packets merged, as
 an active one does.
+
+A gateway's stream (`gateway-*.sse`) holds the body that ESPHome's web server writes on `/events`,
+byte for byte, its lines ended by CR and LF: a `ping` that describes the gateway, a `state` with a
+`name` for each entity, then a `state` at each value published and a `ping` every 10 s, whose `id`
+is the gateway's clock in milliseconds. No gateway was recorded: the core's tests write it from a
+recorded cook, with names made up for the gateway and its second probe, and
+`just gateway-stream-fixture` writes it again.
 
 ## What was removed
 

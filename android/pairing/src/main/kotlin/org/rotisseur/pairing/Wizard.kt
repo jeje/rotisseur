@@ -69,9 +69,11 @@ fun supportedProbes(drivers: List<DriverInfo>): List<String> = drivers.map { it.
 
 /**
  * The first screen at start, after forgetting the probes whose system association was removed
- * outside the app (`probe-pairing` › Saved probes): the wizard once the last one is gone.
+ * outside the app (`probe-pairing` › Saved probes): the wizard once the last one is gone, and none
+ * is left [throughGateways] (`gateway-pairing` › Gateway probes in the list).
  */
-suspend fun SavedProbeStore.firstScreenAtStart(): FirstScreen = firstScreen(cleanUp())
+suspend fun SavedProbeStore.firstScreenAtStart(throughGateways: List<SavedGatewayProbe> = emptyList()): FirstScreen =
+    firstScreen(cleanUp(), throughGateways)
 
 /** Where the search stands. */
 enum class SearchPhase {

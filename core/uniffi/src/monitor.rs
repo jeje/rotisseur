@@ -238,12 +238,18 @@ struct Monitored {
     events: CookEvents,
     /// The frames rejected in a row, by content, across connections.
     health: FrameHealth,
-    /// The gateway's stream the probe is followed through, once one has opened: from then on, the
-    /// values, the link and the frame problem are the relay's.
-    stream: Option<Stream>,
+    source: Source,
 }
 
 impl Monitored {
+    /// Whether the monitor follows the probe's frames, which the first of them settles.
+    fn follows_frames(&mut self) -> bool {
+        if matches!(self.source, Source::Unsettled) {
+            self.source = Source::Frames;
+        }
+        matches!(self.source, Source::Frames)
+    }
+
     fn open(&mut self, at: Timestamp) -> &mut AnySession {
         self.link.on_connected(at);
         self.session.insert(self.driver.open_session())
@@ -252,8 +258,35 @@ impl Monitored {
     /// Takes the time `at` and returns the events it raised, on the stream's link once one has
     /// opened.
     fn tick(&mut self, at: Timestamp) -> Vec<CookEvent> {
-        let link = self.stream.as_ref().map_or(&self.link, |stream| stream.relay.link_tracker());
+        let link = self.source.stream().map_or(&self.link, |stream| stream.relay.link_tracker());
         self.events.tick(at, link).map(Into::into).collect()
+    }
+}
+
+/// What a probe monitor follows: the first input settles it, for as long as the monitor lives.
+#[derive(Debug)]
+enum Source {
+    /// Neither a frame nor a stream has come yet.
+    Unsettled,
+    /// The probe's frames: the values, the link and the frame problem are the monitor's own.
+    Frames,
+    /// A gateway's event stream: the values, the link and the frame problem are the relay's.
+    Stream(Stream),
+}
+
+impl Source {
+    const fn stream(&self) -> Option<&Stream> {
+        match self {
+            Self::Stream(stream) => Some(stream),
+            Self::Unsettled | Self::Frames => None,
+        }
+    }
+
+    const fn stream_mut(&mut self) -> Option<&mut Stream> {
+        match self {
+            Self::Stream(stream) => Some(stream),
+            Self::Unsettled | Self::Frames => None,
+        }
     }
 }
 
@@ -275,8 +308,9 @@ struct Stream {
 /// A probe monitor follows one source: the probe's frames, from
 /// [`on_connected`](Self::on_connected), [`on_frame`](Self::on_frame) and
 /// [`on_disconnected`](Self::on_disconnected), or a gateway's event stream, from
-/// [`on_event_stream_opened`](Self::on_event_stream_opened) on. Once a stream has opened, the
-/// accessors read it, and a client gives the monitor no more frames.
+/// [`on_event_stream_opened`](Self::on_event_stream_opened) on. The first of them settles the
+/// source for as long as the monitor lives, and a call that brings the other changes nothing: a
+/// client that turns to another source starts another monitor.
 ///
 /// Every time is the client's, in milliseconds on a monotonic clock that keeps counting while the
 /// device sleeps, such as Android's `SystemClock.elapsedRealtime()`. The probe monitor reads no
@@ -318,21 +352,26 @@ impl ProbeMonitor {
                 progress: CookProgress::new(),
                 events: CookEvents::new(),
                 health: FrameHealth::new(),
-                stream: None,
+                source: Source::Unsettled,
             }),
         })
     }
 
     /// Records that a connection opened at `at_millis`, before its connection script runs: a new
-    /// session decodes it. The probe's silence on it counts from then.
+    /// session decodes it. The probe's silence on it counts from then. Nothing happens once the
+    /// monitor follows a gateway's stream.
     pub fn on_connected(&self, at_millis: u64) {
-        self.monitored().open(Timestamp::from_millis(at_millis));
+        let mut monitored = self.monitored();
+        if monitored.follows_frames() {
+            monitored.open(Timestamp::from_millis(at_millis));
+        }
     }
 
     /// Decodes a frame received from `characteristic` at `at_millis`, then feeds the link, the
     /// cook progress and the cook events, and returns the events it raised, in this order: probe
     /// found, target reached, cook ended, probe lost. A client hands on each one: no later call
     /// returns it again. A frame that comes with no connection recorded opens one at its time.
+    /// Once the monitor follows a gateway's stream, a frame changes nothing and raises no event.
     ///
     /// # Errors
     ///
@@ -348,6 +387,9 @@ impl ProbeMonitor {
         let now = Timestamp::from_millis(at_millis);
         let mut guard = self.monitored();
         let monitored = &mut *guard;
+        if !monitored.follows_frames() {
+            return Ok(Vec::new());
+        }
         let session = match &mut monitored.session {
             Some(session) => session,
             None => monitored.open(now),
@@ -384,17 +426,29 @@ impl ProbeMonitor {
 
     /// Records that a gateway's event stream opened at `at_millis`, to follow the probe whose
     /// entities are on `device`, as the stream names it, or on the gateway's own device for
-    /// `None`; from then on, the monitor follows the stream. The probe's values and link carry on
-    /// from the last stream of the same device; another device starts them afresh. The link opens
-    /// once the gateway reads the probe connected on the stream. Returns the events the time
-    /// raised, as [`tick`](Self::tick) does.
+    /// `None`; from then on, the monitor follows the stream. What it knows of the probe carries on
+    /// from the last stream of the same device; another device starts everything afresh, the cook,
+    /// its remaining time and its events included, as a new monitor does. The link opens once the
+    /// gateway reads the probe connected on the stream. Returns the events the time raised, as
+    /// [`tick`](Self::tick) does. Nothing happens once the monitor follows the probe's frames.
     pub fn on_event_stream_opened(&self, device: Option<String>, at_millis: u64) -> Vec<CookEvent> {
-        let mut monitored = self.monitored();
-        let stream = match &mut monitored.stream {
-            Some(stream) if stream.device == device => stream,
-            stream => stream.insert(Stream { device, relay: Relay::new() }),
-        };
-        stream.relay.on_stream_opened();
+        let mut guard = self.monitored();
+        let monitored = &mut *guard;
+        match &mut monitored.source {
+            Source::Frames => return Vec::new(),
+            Source::Stream(stream) if stream.device == device => stream.relay.on_stream_opened(),
+            source => {
+                // What was restored before the first stream is its probe's: only the cook of
+                // another device goes.
+                if matches!(source, Source::Stream(_)) {
+                    monitored.progress = CookProgress::new();
+                    monitored.events = CookEvents::new();
+                }
+                let mut relay = Relay::new();
+                relay.on_stream_opened();
+                *source = Source::Stream(Stream { device, relay });
+            }
+        }
         monitored.tick(Timestamp::from_millis(at_millis))
     }
 
@@ -413,7 +467,7 @@ impl ProbeMonitor {
         let now = Timestamp::from_millis(at_millis);
         let mut guard = self.monitored();
         let monitored = &mut *guard;
-        let Some(stream) = &mut monitored.stream else { return Vec::new() };
+        let Some(stream) = monitored.source.stream_mut() else { return Vec::new() };
         let state = State::read(&event, &data);
         let Some((entity, state)) = state.as_ref().and_then(|state| {
             relay::entity_of(state.id(), stream.device.as_deref()).map(|entity| (entity, state))
@@ -439,7 +493,7 @@ impl ProbeMonitor {
     /// when no stream opened.
     pub fn on_event_stream_closed(&self, at_millis: u64) -> Vec<CookEvent> {
         let mut monitored = self.monitored();
-        let Some(stream) = &mut monitored.stream else { return Vec::new() };
+        let Some(stream) = monitored.source.stream_mut() else { return Vec::new() };
         stream.relay.on_stream_closed();
         monitored.tick(Timestamp::from_millis(at_millis))
     }
@@ -448,7 +502,7 @@ impl ProbeMonitor {
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
         let monitored = self.monitored();
-        match &monitored.stream {
+        match monitored.source.stream() {
             Some(stream) => Snapshot::from(&stream.relay.snapshot()),
             None => Snapshot::from(&monitored.snapshot),
         }
@@ -461,7 +515,7 @@ impl ProbeMonitor {
     pub fn link_state(&self, now_millis: u64) -> LinkState {
         let now = Timestamp::from_millis(now_millis);
         let monitored = self.monitored();
-        match &monitored.stream {
+        match monitored.source.stream() {
             Some(stream) => stream.relay.link_state(now).into(),
             None => monitored.link.state(now).into(),
         }
@@ -472,7 +526,7 @@ impl ProbeMonitor {
     #[must_use]
     pub fn last_heard_millis(&self) -> Option<u64> {
         let monitored = self.monitored();
-        match &monitored.stream {
+        match monitored.source.stream() {
             Some(stream) => stream.relay.last_heard(),
             None => monitored.link.last_heard(),
         }
@@ -484,7 +538,7 @@ impl ProbeMonitor {
     /// itself.
     #[must_use]
     pub fn link_signal(&self) -> Option<i8> {
-        self.monitored().stream.as_ref().and_then(|stream| stream.relay.link_signal())
+        self.monitored().source.stream().and_then(|stream| stream.relay.link_signal())
     }
 
     /// The frames of one content that the driver keeps rejecting, three in a row at least, across
@@ -494,7 +548,7 @@ impl ProbeMonitor {
     #[must_use]
     pub fn frame_problem(&self) -> Option<FrameProblem> {
         let monitored = self.monitored();
-        match &monitored.stream {
+        match monitored.source.stream() {
             Some(stream) => stream.relay.frame_problem(),
             None => monitored.health.problem(),
         }

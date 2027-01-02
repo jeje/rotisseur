@@ -1,0 +1,1605 @@
+
+retry: 30000
+id: 1690000
+event: ping
+data: {"title":"Rotisseur gateway","comment":"","ota":false,"log":true,"lang":"en","uptime":1690}
+
+event: state
+data: {"id":"sensor/Core temperature","domain":"sensor","name":"Core temperature","icon":"","entity_category":0,"value":63.4375,"state":"63.4 °C","uom":"°C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","domain":"sensor","name":"Ambient temperature","icon":"","entity_category":0,"value":177.5,"state":"177.5 °C","uom":"°C"}
+
+event: state
+data: {"id":"sensor/Target temperature","domain":"sensor","name":"Target temperature","icon":"","entity_category":0,"value":65,"state":"65.0 °C","uom":"°C"}
+
+event: state
+data: {"id":"sensor/Remaining time","domain":"sensor","name":"Remaining time","icon":"mdi:timer","entity_category":0,"value":1,"state":"1 min","uom":"min"}
+
+event: state
+data: {"id":"sensor/Estimate","domain":"sensor","name":"Estimate","icon":"","entity_category":2,"is_disabled_by_default":true,"value":48,"state":"48 s","uom":"s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","domain":"sensor","name":"Elapsed cooking time","icon":"","entity_category":0,"value":1560,"state":"1560 s","uom":"s"}
+
+event: state
+data: {"id":"sensor/Probe battery","domain":"sensor","name":"Probe battery","icon":"","entity_category":2,"value":null,"state":"NA","uom":"%"}
+
+event: state
+data: {"id":"sensor/Probe signal","domain":"sensor","name":"Probe signal","icon":"","entity_category":2,"is_disabled_by_default":true,"value":-70,"state":"-70 dBm","uom":"dBm"}
+
+event: state
+data: {"id":"sensor/Link signal","domain":"sensor","name":"Link signal","icon":"","entity_category":2,"is_disabled_by_default":true,"value":null,"state":"NA","uom":"dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","domain":"sensor","name":"Core temperature","device":"Second probe","icon":"","entity_category":0,"value":17.9375,"state":"17.9 °C","uom":"°C"}
+
+retry: 30000
+id: 1690040
+event: ping
+data: {"uptime":1690}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","domain":"sensor","name":"Ambient temperature","device":"Second probe","icon":"","entity_category":0,"value":139.5,"state":"139.5 °C","uom":"°C"}
+
+event: state
+data: {"id":"sensor/Second probe/Target temperature","domain":"sensor","name":"Target temperature","device":"Second probe","icon":"","entity_category":0,"value":65,"state":"65.0 °C","uom":"°C"}
+
+event: state
+data: {"id":"sensor/Second probe/Remaining time","domain":"sensor","name":"Remaining time","device":"Second probe","icon":"mdi:timer","entity_category":0,"value":30,"state":"30 min","uom":"min"}
+
+event: state
+data: {"id":"sensor/Second probe/Estimate","domain":"sensor","name":"Estimate","device":"Second probe","icon":"","entity_category":2,"is_disabled_by_default":true,"value":1848,"state":"1848 s","uom":"s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","domain":"sensor","name":"Elapsed cooking time","device":"Second probe","icon":"","entity_category":0,"value":560,"state":"560 s","uom":"s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe battery","domain":"sensor","name":"Probe battery","device":"Second probe","icon":"","entity_category":2,"value":null,"state":"NA","uom":"%"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","domain":"sensor","name":"Probe signal","device":"Second probe","icon":"","entity_category":2,"is_disabled_by_default":true,"value":-68,"state":"-68 dBm","uom":"dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Link signal","domain":"sensor","name":"Link signal","device":"Second probe","icon":"","entity_category":2,"is_disabled_by_default":true,"value":null,"state":"NA","uom":"dBm"}
+
+event: state
+data: {"id":"text_sensor/Cook state","domain":"text_sensor","name":"Cook state","icon":"","entity_category":0,"value":"cooking","state":"cooking"}
+
+event: state
+data: {"id":"text_sensor/Link state","domain":"text_sensor","name":"Link state","icon":"","entity_category":2,"value":"connected","state":"connected"}
+
+event: state
+data: {"id":"text_sensor/Incomplete data","domain":"text_sensor","name":"Incomplete data","icon":"","entity_category":2,"value":"none","state":"none"}
+
+event: state
+data: {"id":"text_sensor/Driver","domain":"text_sensor","name":"Driver","icon":"","entity_category":2,"value":"thermomix-sensor","state":"thermomix-sensor"}
+
+event: state
+data: {"id":"text_sensor/Second probe/Cook state","domain":"text_sensor","name":"Cook state","device":"Second probe","icon":"","entity_category":0,"value":"cooking","state":"cooking"}
+
+event: state
+data: {"id":"text_sensor/Second probe/Link state","domain":"text_sensor","name":"Link state","device":"Second probe","icon":"","entity_category":2,"value":"connected","state":"connected"}
+
+event: state
+data: {"id":"text_sensor/Second probe/Incomplete data","domain":"text_sensor","name":"Incomplete data","device":"Second probe","icon":"","entity_category":2,"value":"none","state":"none"}
+
+event: state
+data: {"id":"text_sensor/Second probe/Driver","domain":"text_sensor","name":"Driver","device":"Second probe","icon":"","entity_category":2,"value":"thermomix-sensor","state":"thermomix-sensor"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1561,"state":"1561 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":561,"state":"561 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-74,"state":"-74 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1562,"state":"1562 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":562,"state":"562 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":63.5,"state":"63.5 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":177.9375,"state":"177.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":563,"state":"563 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1563,"state":"1563 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1564,"state":"1564 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-74,"state":"-74 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":63.625,"state":"63.6 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":177.6875,"state":"177.7 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":564,"state":"564 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-67,"state":"-67 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.125,"state":"18.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":140.0625,"state":"140.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1565,"state":"1565 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":565,"state":"565 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":63.6875,"state":"63.7 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":177.75,"state":"177.8 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1566,"state":"1566 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-73,"state":"-73 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.1875,"state":"18.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":140.125,"state":"140.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":566,"state":"566 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-67,"state":"-67 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1567,"state":"1567 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":567,"state":"567 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-73,"state":"-73 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":568,"state":"568 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-74,"state":"-74 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1568,"state":"1568 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-72,"state":"-72 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":63.8125,"state":"63.8 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":177.4375,"state":"177.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.25,"state":"18.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":140.625,"state":"140.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":569,"state":"569 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1569,"state":"1569 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1570,"state":"1570 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.3125,"state":"18.3 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":140.6875,"state":"140.7 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":570,"state":"570 s"}
+
+retry: 30000
+id: 1700040
+event: ping
+data: {"uptime":1700}
+
+event: state
+data: {"id":"sensor/Core temperature","value":63.875,"state":"63.9 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":177.9375,"state":"177.9 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1571,"state":"1571 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-72,"state":"-72 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":571,"state":"571 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-72,"state":"-72 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1572,"state":"1572 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-67,"state":"-67 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":572,"state":"572 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.375,"state":"18.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":140.75,"state":"140.8 °C"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":63.9375,"state":"63.9 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178,"state":"178.0 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1573,"state":"1573 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":573,"state":"573 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-73,"state":"-73 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.0625,"state":"64.1 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":177.6875,"state":"177.7 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1574,"state":"1574 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":574,"state":"574 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.4375,"state":"18.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":141.5625,"state":"141.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-77,"state":"-77 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1575,"state":"1575 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":575,"state":"575 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.5625,"state":"18.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":140.9375,"state":"140.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":576,"state":"576 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1576,"state":"1576 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-79,"state":"-79 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.125,"state":"64.1 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.1875,"state":"178.2 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1577,"state":"1577 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":577,"state":"577 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.25,"state":"64.2 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.3125,"state":"178.3 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1578,"state":"1578 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":578,"state":"578 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.625,"state":"18.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":141.375,"state":"141.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Estimate","value":1666,"state":"1666 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":579,"state":"579 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1579,"state":"1579 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.6875,"state":"18.7 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":141.8125,"state":"141.8 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":580,"state":"580 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1580,"state":"1580 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-72,"state":"-72 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.375,"state":"64.4 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":177.625,"state":"177.6 °C"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+retry: 30000
+id: 1710040
+event: ping
+data: {"uptime":1710}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":581,"state":"581 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1581,"state":"1581 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":582,"state":"582 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1582,"state":"1582 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.75,"state":"18.8 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":141.5,"state":"141.5 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1583,"state":"1583 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":583,"state":"583 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.5625,"state":"64.6 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179,"state":"179.0 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1584,"state":"1584 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.8125,"state":"18.8 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":141.5625,"state":"141.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":584,"state":"584 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1585,"state":"1585 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-72,"state":"-72 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":585,"state":"585 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1586,"state":"1586 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":586,"state":"586 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":18.9375,"state":"18.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":142.0625,"state":"142.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.625,"state":"64.6 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.0625,"state":"179.1 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1587,"state":"1587 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-72,"state":"-72 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":587,"state":"587 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.75,"state":"64.8 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.8125,"state":"178.8 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1588,"state":"1588 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19,"state":"19.0 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":142.5625,"state":"142.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":588,"state":"588 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":589,"state":"589 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1589,"state":"1589 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1590,"state":"1590 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":590,"state":"590 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-73,"state":"-73 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.8125,"state":"64.8 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.875,"state":"178.9 °C"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.0625,"state":"19.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":142.1875,"state":"142.2 °C"}
+
+retry: 30000
+id: 1720040
+event: ping
+data: {"uptime":1720}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":591,"state":"591 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1591,"state":"1591 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":64.875,"state":"64.9 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.125,"state":"178.1 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1592,"state":"1592 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":592,"state":"592 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-73,"state":"-73 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1593,"state":"1593 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":593,"state":"593 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.1875,"state":"19.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":143.125,"state":"143.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":594,"state":"594 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1594,"state":"1594 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65,"state":"65.0 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.625,"state":"178.6 °C"}
+
+event: state
+data: {"id":"sensor/Remaining time","value":0,"state":"0 min"}
+
+event: state
+data: {"id":"sensor/Estimate","value":0,"state":"0 s"}
+
+event: state
+data: {"id":"text_sensor/Cook state","value":"target_reached","state":"target_reached"}
+
+event: state
+data: {"id":"sensor/Second probe/Remaining time","value":25,"state":"25 min"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":595,"state":"595 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1595,"state":"1595 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.0625,"state":"65.1 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.6875,"state":"178.7 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1596,"state":"1596 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":596,"state":"596 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.25,"state":"19.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":143.1875,"state":"143.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":597,"state":"597 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-67,"state":"-67 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1597,"state":"1597 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.3125,"state":"19.3 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":143.25,"state":"143.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":598,"state":"598 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1598,"state":"1598 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.1875,"state":"65.2 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.8125,"state":"178.8 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1599,"state":"1599 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":599,"state":"599 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-74,"state":"-74 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":600,"state":"600 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1600,"state":"1600 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.25,"state":"65.2 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.5,"state":"178.5 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.4375,"state":"19.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":143.375,"state":"143.4 °C"}
+
+retry: 30000
+id: 1730040
+event: ping
+data: {"uptime":1730}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1601,"state":"1601 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-73,"state":"-73 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":601,"state":"601 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-74,"state":"-74 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.5,"state":"19.5 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":143.4375,"state":"143.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":602,"state":"602 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1602,"state":"1602 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.375,"state":"65.4 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179,"state":"179.0 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1603,"state":"1603 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-74,"state":"-74 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":603,"state":"603 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1604,"state":"1604 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":604,"state":"604 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-67,"state":"-67 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.4375,"state":"65.4 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.0625,"state":"179.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.5625,"state":"19.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":143.5,"state":"143.5 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1605,"state":"1605 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":605,"state":"605 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.5625,"state":"65.6 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.8125,"state":"178.8 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1606,"state":"1606 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.625,"state":"19.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":144,"state":"144.0 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":606,"state":"606 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":607,"state":"607 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1607,"state":"1607 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-77,"state":"-77 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1608,"state":"1608 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":608,"state":"608 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.75,"state":"19.8 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":143.6875,"state":"143.7 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-73,"state":"-73 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.625,"state":"65.6 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.25,"state":"179.2 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1609,"state":"1609 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":609,"state":"609 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.6875,"state":"65.7 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.9375,"state":"178.9 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1610,"state":"1610 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":610,"state":"610 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.8125,"state":"19.8 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":144.5625,"state":"144.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Remaining time","value":28,"state":"28 min"}
+
+event: state
+data: {"id":"sensor/Second probe/Estimate","value":1538,"state":"1538 s"}
+
+retry: 30000
+id: 1740040
+event: ping
+data: {"uptime":1740}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1611,"state":"1611 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":611,"state":"611 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.875,"state":"19.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":144.625,"state":"144.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":612,"state":"612 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1612,"state":"1612 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":613,"state":"613 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1613,"state":"1613 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Remaining time","value":27,"state":"27 min"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":65.9375,"state":"65.9 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.5625,"state":"179.6 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1614,"state":"1614 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":614,"state":"614 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-66,"state":"-66 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":19.9375,"state":"19.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":144.6875,"state":"144.7 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1615,"state":"1615 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":615,"state":"615 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.0625,"state":"20.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":144.4375,"state":"144.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":616,"state":"616 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1616,"state":"1616 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66,"state":"66.0 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.25,"state":"179.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":617,"state":"617 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1617,"state":"1617 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1618,"state":"1618 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-72,"state":"-72 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.0625,"state":"66.1 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":178.9375,"state":"178.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":618,"state":"618 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.125,"state":"20.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":145.25,"state":"145.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-67,"state":"-67 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1619,"state":"1619 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":619,"state":"619 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.1875,"state":"66.2 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.4375,"state":"179.4 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1620,"state":"1620 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-74,"state":"-74 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.1875,"state":"20.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":145.3125,"state":"145.3 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":620,"state":"620 s"}
+
+retry: 30000
+id: 1750040
+event: ping
+data: {"uptime":1750}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":621,"state":"621 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-65,"state":"-65 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1621,"state":"1621 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1622,"state":"1622 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":622,"state":"622 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-67,"state":"-67 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.25,"state":"66.2 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.5,"state":"179.5 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1623,"state":"1623 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":623,"state":"623 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-66,"state":"-66 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.375,"state":"66.4 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.625,"state":"179.6 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1624,"state":"1624 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.375,"state":"20.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":145.5,"state":"145.5 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":624,"state":"624 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":625,"state":"625 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1625,"state":"1625 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1626,"state":"1626 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":626,"state":"626 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-67,"state":"-67 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.4375,"state":"66.4 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.3125,"state":"179.3 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.4375,"state":"20.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":145.5625,"state":"145.6 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1627,"state":"1627 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":627,"state":"627 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.5625,"state":"66.6 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.8125,"state":"179.8 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1628,"state":"1628 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Remaining time","value":26,"state":"26 min"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":628,"state":"628 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-78,"state":"-78 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.5,"state":"20.5 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":146.0625,"state":"146.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":629,"state":"629 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1629,"state":"1629 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1630,"state":"1630 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":630,"state":"630 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.625,"state":"66.6 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.5,"state":"179.5 °C"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.5625,"state":"20.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":146.125,"state":"146.1 °C"}
+
+retry: 30000
+id: 1760040
+event: ping
+data: {"uptime":1760}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1631,"state":"1631 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":631,"state":"631 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1632,"state":"1632 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":632,"state":"632 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-78,"state":"-78 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.75,"state":"66.8 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.625,"state":"179.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.625,"state":"20.6 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":145.75,"state":"145.8 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":633,"state":"633 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1633,"state":"1633 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1634,"state":"1634 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":634,"state":"634 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-73,"state":"-73 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.8125,"state":"66.8 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.6875,"state":"179.7 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.75,"state":"20.8 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":146.6875,"state":"146.7 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":635,"state":"635 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1635,"state":"1635 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":636,"state":"636 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1636,"state":"1636 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":66.9375,"state":"66.9 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.8125,"state":"179.8 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1637,"state":"1637 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-71,"state":"-71 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":637,"state":"637 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-65,"state":"-65 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.8125,"state":"20.8 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":145.9375,"state":"145.9 °C"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":67,"state":"67.0 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.875,"state":"179.9 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1638,"state":"1638 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-79,"state":"-79 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":638,"state":"638 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.875,"state":"20.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":147.1875,"state":"147.2 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1639,"state":"1639 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":639,"state":"639 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1640,"state":"1640 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":640,"state":"640 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":67.0625,"state":"67.1 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.9375,"state":"179.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":20.9375,"state":"20.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":146.875,"state":"146.9 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":641,"state":"641 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-73,"state":"-73 dBm"}
+
+retry: 30000
+id: 1770040
+event: ping
+data: {"uptime":1770}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1641,"state":"1641 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":21.0625,"state":"21.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":147,"state":"147.0 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Estimate","value":1451,"state":"1451 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":642,"state":"642 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1642,"state":"1642 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":643,"state":"643 s"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1643,"state":"1643 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1644,"state":"1644 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":644,"state":"644 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":67.3125,"state":"67.3 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":180.1875,"state":"180.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Remaining time","value":25,"state":"25 min"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":21.125,"state":"21.1 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":147.4375,"state":"147.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1645,"state":"1645 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":645,"state":"645 s"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":67.375,"state":"67.4 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.8125,"state":"179.8 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1646,"state":"1646 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":646,"state":"646 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":21.1875,"state":"21.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":147.5,"state":"147.5 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1647,"state":"1647 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-75,"state":"-75 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":647,"state":"647 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-69,"state":"-69 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":21.25,"state":"21.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":147.1875,"state":"147.2 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":648,"state":"648 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-76,"state":"-76 dBm"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1648,"state":"1648 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-72,"state":"-72 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":67.4375,"state":"67.4 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":180.3125,"state":"180.3 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1649,"state":"1649 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":649,"state":"649 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Core temperature","value":67.5625,"state":"67.6 °C"}
+
+event: state
+data: {"id":"sensor/Ambient temperature","value":179.625,"state":"179.6 °C"}
+
+event: state
+data: {"id":"sensor/Elapsed cooking time","value":1650,"state":"1650 s"}
+
+event: state
+data: {"id":"sensor/Probe signal","value":-70,"state":"-70 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Elapsed cooking time","value":650,"state":"650 s"}
+
+event: state
+data: {"id":"sensor/Second probe/Probe signal","value":-68,"state":"-68 dBm"}
+
+event: state
+data: {"id":"sensor/Second probe/Core temperature","value":21.375,"state":"21.4 °C"}
+
+event: state
+data: {"id":"sensor/Second probe/Ambient temperature","value":147.6875,"state":"147.7 °C"}
+

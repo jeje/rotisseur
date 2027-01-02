@@ -37,6 +37,9 @@
     <string name="cd_signal">Signal: %1$s</string>
     <!-- The cook screen's top bar: the signal of each link, %1$s and %2$s are levels. -->
     <string name="cd_signal_links">Signal from the phone to the charger: %1$s. From the charger to the probe: %2$s.</string>
+    <!-- The same, through a gateway, whose stream the phone has open or not. -->
+    <string name="cd_signal_links_gateway">The phone reaches the gateway; signal from the gateway to the charger: %1$s, from the charger to the probe: %2$s.</string>
+    <string name="cd_signal_links_gateway_unreachable">The phone does not reach the gateway; signal from the gateway to the charger: %1$s, from the charger to the probe: %2$s.</string>
 
     <!-- The cook screen. -->
     <string name="remaining_ready_around">Ready around %1$s</string>
@@ -129,6 +132,13 @@
     <string name="probe_lost_text">No signal from the probe. Bring the phone closer to the charger; Rotisseur keeps trying.</string>
     <!-- The argument is a time in the phone's format. -->
     <string name="probe_lost_last_reading">Last reading at %1$s</string>
+    <string name="probe_lost_gateway_text">The gateway hears nothing from the probe. Bring the gateway closer to the charger.</string>
+    <string name="gateway_waiting_title">Waiting for the gateway…</string>
+    <string name="gateway_unreachable_title">Gateway unreachable</string>
+    <string name="gateway_unreachable_text">Rotisseur keeps trying to reach it.</string>
+    <string name="password_refused_title">Password refused</string>
+    <string name="password_refused_text">The gateway no longer accepts the password kept on this phone.</string>
+    <string name="action_type_password">Type the password</string>
     <string name="charger_busy_title">The charger is busy</string>
     <string name="charger_busy_text">It serves two devices at once. A Thermomix and another phone may already use both places. Disconnect one of them and try again.</string>
     <string name="no_probe_title">No probe found</string>
@@ -187,6 +197,46 @@
     <string name="action_not_now">Not now</string>
     <string name="action_open_settings">Open settings</string>
 
+    <!-- Following through a gateway (G1 and G2, with D13, D14 and D15). -->
+    <string name="gateway_title">Follow through a gateway</string>
+    <string name="gateway_searching">On this network · searching…</string>
+    <string name="gateway_on_network">On this network</string>
+    <string name="gateway_web_server_off">Web server off</string>
+    <string name="gateway_web_server_off_note">Add web_server: to its configuration to follow its probes.</string>
+    <string name="gateway_none_title">No gateway found</string>
+    <string name="gateway_none_text">Is it on the same network as this phone?</string>
+    <string name="local_network_title">Local network access</string>
+    <string name="local_network_text">Rotisseur needs it to reach a gateway. Nothing is browsed or reached without it.</string>
+    <string name="action_type_address">Type an address</string>
+    <string name="gateway_address_title">Gateway address</string>
+    <string name="gateway_address_label">Address</string>
+    <string name="gateway_address_hint">A name or an IP address, with :port when it is not 80.</string>
+    <string name="gateway_address_not_one">This is neither a name nor an IP address.</string>
+    <string name="gateway_address_outside">A gateway must be on the local network.</string>
+    <string name="gateway_address_name_not_found">This phone cannot find that name. Type the gateway\'s IP address.</string>
+    <string name="gateway_address_unreachable">Nothing answers at this address. Is the gateway on, and on this network?</string>
+    <string name="gateway_address_no_gateway">What answers at this address is not a gateway.</string>
+    <string name="action_connect">Connect</string>
+    <string name="gateway_connecting">Connecting…</string>
+    <string name="gateway_password_label">Password</string>
+    <string name="gateway_password_asked">This gateway asks for a password.</string>
+    <string name="gateway_user_label">User name</string>
+    <string name="gateway_password_refused">The gateway refused this password.</string>
+    <string name="gateway_password_kept">Kept encrypted on this phone, never in a backup.</string>
+    <string name="gateway_basic_title">Password in clear</string>
+    <string name="gateway_basic_text">This gateway would receive the password in clear. Nothing was sent.</string>
+    <string name="gateway_basic_fix">Add type: digest to its web server\'s auth block, then update the gateway:</string>
+    <string name="gateway_open_title">No password</string>
+    <string name="gateway_open_text">Anyone on the local network can read this gateway.</string>
+    <string name="gateway_reading_probes">Reading its probes…</string>
+    <string name="gateway_choose_probe">Choose a probe</string>
+    <string name="gateway_probe_unknown">Not followed by this version</string>
+    <string name="gateway_probe_unknown_note">Update Rotisseur to follow this probe.</string>
+    <string name="gateway_too_old_title">Gateway to update</string>
+    <string name="gateway_too_old_text">It does not say which probes it follows. Update it to the latest Rotisseur release.</string>
+    <string name="gateway_no_probe_title">No probe here</string>
+    <string name="gateway_no_probe_text">This device follows no probe. If it should, update it to the latest Rotisseur release.</string>
+
     <!-- Your probes (B), and Settings. -->
     <string name="probes_title">Your probes</string>
     <string name="action_pair_probe">Pair a probe</string>
@@ -205,8 +255,15 @@
     <string name="presence_today">Last seen at %1$s</string>
     <string name="presence_yesterday">Last seen yesterday %1$s</string>
     <string name="presence_earlier">Last seen %1$s</string>
+    <!-- A probe followed through a gateway: the gateway's name, then when it was last followed, as above. -->
+    <string name="row_gateway">Through %1$s</string>
+    <string name="followed_minutes_ago">Followed %1$s ago</string>
+    <string name="followed_today">Followed at %1$s</string>
+    <string name="followed_yesterday">Followed yesterday %1$s</string>
+    <string name="followed_earlier">Followed %1$s</string>
     <string name="forget_title">Forget %1$s?</string>
     <string name="forget_text">Rotisseur stops following it and releases the Android pairing. You can pair it again later.</string>
+    <string name="forget_gateway_text">Rotisseur stops following it, and erases the gateway\'s password with its last probe. You can choose it again later.</string>
     <string name="action_forget">Forget</string>
     <string name="cd_forget">Forget %1$s</string>
     <string name="settings_title">Settings</string>

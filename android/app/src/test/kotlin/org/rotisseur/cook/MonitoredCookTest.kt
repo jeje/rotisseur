@@ -7,6 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -21,10 +25,12 @@ import org.rotisseur.monitoring.CookStage
 import org.rotisseur.monitoring.CookValues
 import org.rotisseur.monitoring.LinkView
 import org.rotisseur.monitoring.MonitorState
+import org.rotisseur.monitoring.StreamState
 import org.rotisseur.system.MIN_SDK
 import org.rotisseur.system.RECENT_SDK
 import org.rotisseur.system.madeUpAddress
 import org.rotisseur.ui.theme.RotisseurTheme
+import uniffi.rotisseur_uniffi.ScanSignalLevel
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [MIN_SDK, RECENT_SDK])
@@ -51,7 +57,7 @@ class MonitoredCookTest {
         Monitors.publish(readings(first, second))
         var address by mutableStateOf(first.address)
         var left = 0
-        compose.setContent { RotisseurTheme { MonitoredCook(address, bluetooth) { left++ } } }
+        compose.setContent { RotisseurTheme { MonitoredCook(address, bluetooth, onTypePassword = {}) { left++ } } }
         compose.waitForIdle()
 
         address = second.address
@@ -61,6 +67,40 @@ class MonitoredCookTest {
         compose.mainClock.advanceTimeBy(1_000)
 
         assertEquals(1, left)
+    }
+
+    @Test
+    fun `a gateway that refuses the password offers to type it, the cook still monitored`() {
+        val probe = MonitoredProbe("gateway:kitchen/", "Sensor", "thermomix-sensor")
+        val state = MonitorState(
+            CookStage.NoCook, LinkView.Unheard(0), NO_VALUES, null, null, ended = null, stream = StreamState.PASSWORD_REFUSED,
+        )
+        Monitors.publish(mapOf(probe.address to MonitorReading(probe, state, 0)))
+        var typing = 0
+        var left = 0
+        compose.setContent { RotisseurTheme { MonitoredCook(probe.address, bluetooth, onTypePassword = { typing++ }) { left++ } } }
+
+        compose.onNodeWithText("Password refused").assertExists()
+        compose.onNodeWithText("Type the password").performScrollTo().performClick()
+
+        assertEquals(1, typing)
+        assertEquals(0, left)
+    }
+
+    // "Links through a gateway": Spoken description.
+    @Test
+    fun `the three links of a gateway probe are spoken in one sentence`() {
+        val probe = MonitoredProbe("gateway:kitchen/", "Sensor", "thermomix-sensor")
+        val state = MonitorState(
+            CookStage.NoCook, LinkView.Heard, NO_VALUES, null, ScanSignalLevel.GOOD,
+            ended = null, stream = StreamState.OPEN, gatewaySignal = ScanSignalLevel.GOOD,
+        )
+        Monitors.publish(mapOf(probe.address to MonitorReading(probe, state, 0)))
+        compose.setContent { RotisseurTheme { MonitoredCook(probe.address, bluetooth, onTypePassword = {}) {} } }
+
+        compose.onNodeWithContentDescription(
+            "The phone reaches the gateway; signal from the gateway to the charger: Good, from the charger to the probe: Good.",
+        ).assertExists()
     }
 
     private fun readings(vararg probes: MonitoredProbe) = probes.associate {

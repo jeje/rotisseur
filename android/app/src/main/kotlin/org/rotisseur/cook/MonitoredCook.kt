@@ -55,10 +55,11 @@ private const val CODE_COPIED_MILLIS = 4_000L
 /**
  * The cook screen of the probe at [address], while it is monitored. Once monitoring ends, "Done",
  * "Stop following" or the probe back in its charger, [onLeave] goes back to the list. While
- * [bluetooth] is off, the screen says so, with the system's request to turn it on.
+ * [bluetooth] is off, the screen says so, with the system's request to turn it on. [onTypePassword]
+ * asks again for the password its gateway refused (D16), the cook followed all the while.
  */
 @Composable
-fun MonitoredCook(address: String, bluetooth: BluetoothAdapter, onLeave: () -> Unit) {
+fun MonitoredCook(address: String, bluetooth: BluetoothAdapter, onTypePassword: () -> Unit, onLeave: () -> Unit) {
     val context = LocalContext.current
     val probes by Monitors.probes.collectAsStateWithLifecycle()
     val bluetoothOn by remember(context, bluetooth) { context.bluetoothOn(bluetooth) }
@@ -109,6 +110,7 @@ fun MonitoredCook(address: String, bluetooth: BluetoothAdapter, onLeave: () -> U
         onTurnOnNotifications = { context.startActivity(notificationSettings(context)) },
         onIncompleteData = { showingIncompleteData = true },
         codeCopied = codeCopied,
+        onTypePassword = onTypePassword,
     )
     // The sheet closes by itself once the frames arrive whole again: the problem is gone, and a
     // later one shows only its chip until it is tapped.
