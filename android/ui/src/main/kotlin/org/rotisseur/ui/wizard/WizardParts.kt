@@ -23,8 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.rotisseur.ui.components.Card
@@ -186,4 +187,21 @@ internal fun BodyText(text: String, modifier: Modifier = Modifier, color: Color 
 @Composable
 internal fun Caption(text: String, modifier: Modifier = Modifier, color: Color = RotisseurTheme.colors.muted) {
     Text(text, RotisseurTheme.typography.caption, color, modifier)
+}
+
+/** What a list says while it is empty: [icon] large, a title and a sentence, centred. */
+@Composable
+internal fun EmptyState(icon: ImageVector, title: String, text: String) {
+    val colors = RotisseurTheme.colors
+    val typography = RotisseurTheme.typography
+    Column(Modifier.fillMaxWidth().padding(top = 108.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        HeroIcon(icon, colors.accent)
+        Text(
+            title,
+            typography.sheetTitle.copy(textAlign = TextAlign.Center),
+            colors.text,
+            Modifier.padding(top = 22.dp).semantics { heading() },
+        )
+        Text(text, typography.body.copy(textAlign = TextAlign.Center), colors.text2, Modifier.padding(top = 8.dp))
+    }
 }

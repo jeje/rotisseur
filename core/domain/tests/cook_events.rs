@@ -274,6 +274,18 @@ fn probe_never_heard() {
 }
 
 #[test]
+fn cook_reported_before_any_connection() {
+    let mut probe = Probe {
+        snapshot: Snapshot::default(),
+        link: LinkTracker::new(&ThermomixSensor),
+        events: CookEvents::new(),
+    };
+    assert_eq!(probe.unheard(at(0), CookState::Cooking), []);
+    assert_eq!(probe.tick(at(61)), []);
+    assert_eq!(probe.tick(at(600)), []);
+}
+
+#[test]
 fn probe_docked() {
     let mut probe = Probe::connected(T);
     assert_eq!(probe.heard(T, CookState::Cooking, 50.0), []);

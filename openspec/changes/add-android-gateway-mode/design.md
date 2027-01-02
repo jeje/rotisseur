@@ -202,6 +202,20 @@ guards the lost arm as it guards waiting: before any connected, docked or silent
 leaves the link waiting, so a stream that opens on a lost probe raises no probe-lost alert. This is
 the review finding of step 4d on `follow_gateway`.
 
+The guard alone is not enough: such a gateway still publishes the last cook it read, often
+`cooking`, and the cook events would take it for a cook under way and raise the probe lost 60 s
+later. They therefore raise none before the link's first connection, asked from the link tracker
+(`is_before_first_connection`). Dropping the cook from the relay's snapshot until then was rejected:
+the snapshot is what the gateway says, and a resting or ended cook is worth showing.
+
+### Docked at the opening is waited for
+
+In Bluetooth a closed charger is silent, so the app reads `docked` only from a probe it followed. A
+gateway says `docked` from the stream's first state, and ending the monitoring there would close the
+cook screen of a person who opens the probe, then takes it out. The cook monitor therefore ends on
+`docked` only once it read the probe out of its charger, or was handed a cook under way; until then
+the 30 minutes of a probe with nothing to follow apply.
+
 ### The listing in the bindings, the names in the relay
 
 The listing reads JSON fields that `State` drops today, `name` and the `ping`'s `title`, so it
@@ -218,11 +232,12 @@ and at once when the system reports a network again. The monitor keeps the cook 
 its link turns lost on the closing, and the probe-lost alert waits the usual 60 s, so a short
 Wi-Fi drop raises nothing. A `401` during a cook stops the retries, since retrying a refused
 password would only fill the gateway's log; the cook screen offers to type it again, and the cook
-stays monitored.
+stays monitored, beyond the 30 minutes that end a monitoring with nothing to follow.
 
-Alternatives considered: OkHttp's own SSE retry; rejected, since the `retry` field is the server's
-and ESPHome sends none, and the app needs the network callback. A fixed 5 s; rejected, since it
-reconnects late after a blip and often during a long outage.
+Alternatives considered: the `retry` field that the web server sends with its first event;
+rejected, since it asks for 30 s every time, late after a blip, and the app needs the network
+callback. A fixed 5 s; rejected, since it reconnects late after a blip and often during a long
+outage.
 
 ### The cook screen: three links, the first one a state
 
@@ -255,6 +270,10 @@ stage 5 brings a second driver to the same gateway, as step 4d already decided.
 - [Wi-Fi power saving delays or drops the stream while the phone is locked] → the reconnection
   covers a drop; the field check measures the gap on a locked phone, and a Wi-Fi lock is added in a
   follow-up only if it shows.
+- [A locked phone in deep sleep holds back the app's timer: the next attempts, and the 60 s before
+  the alert, and a gateway that loses its power sends nothing that would wake the phone] → as in
+  direct mode, no wake lock is taken before the field check shows one is needed: it unplugs the
+  gateway with the phone locked, and times the alert.
 - [Each client costs the gateway memory; Home Assistant and the phone make two] → one stream per
   gateway per phone; the field check measures the board's free memory with both clients.
 - [Double alerts, the app's and Home Assistant's] → `esphome/README.md` explains how to avoid it;

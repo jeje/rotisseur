@@ -53,7 +53,8 @@ seconds, and at once when the phone joins a network again, keeping the cook wher
 - **GIVEN** a cook monitored through a gateway
 - **WHEN** its web server refuses the stored password
 - **THEN** the app stops asking, the cook screen says that the gateway refused the password and
-  offers to enter it again, and the cook stays monitored until the person enters it or stops
+  offers to enter it again, and the cook stays monitored until the person enters it or stops, even
+  after the 30 minutes that end a monitoring with nothing to follow
 
 ## MODIFIED Requirements
 
@@ -97,3 +98,61 @@ back in its charger. A probe saved through a gateway SHALL start only when the p
 - **GIVEN** a probe saved through a gateway, "Follow automatically" on, and the app closed
 - **WHEN** the gateway reads the probe out of its charger
 - **THEN** the app does not monitor it until the person opens it from the list
+
+### Requirement: Docking ends monitoring
+
+When the driver reports the probe as docked, the app SHALL end the monitoring, without alerting
+a lost probe. The ongoing notification and the probe's alerts SHALL go; the summary of a cook that
+had ended SHALL stay, until the person dismisses it. A probe opened through a gateway while it is
+still in its charger SHALL be waited for, as in Bluetooth: docking ends its monitoring only once it
+was read out of its charger.
+
+#### Scenario: Probe back in its charger
+
+- **GIVEN** a cook monitored after the target was reached
+- **WHEN** the probe is docked and the charger closes the link
+- **THEN** monitoring ends quietly and the notification is removed
+
+#### Scenario: Probe back in its charger after its cook ended
+
+- **GIVEN** a cook that ended, its summary shown, the cool-down followed
+- **WHEN** the probe is docked and the charger closes the link
+- **THEN** monitoring ends quietly, the ongoing notification goes, the summary stays, and the
+  person can dismiss the summary
+
+#### Scenario: Charger seen after docking
+
+- **GIVEN** a probe whose monitoring ended because it was docked
+- **WHEN** the list shows, then its charger is seen later
+- **THEN** its row says it is in its charger until then, and gives the later sighting after
+
+#### Scenario: Probe opened in its charger through a gateway
+
+- **GIVEN** a gateway probe in its charger, which the gateway reads docked
+- **WHEN** the person opens it, takes it out of its charger, then puts it back
+- **THEN** the app waits for it, follows it once it is out, and ends the monitoring once it is back
+
+### Requirement: Nothing to monitor ends monitoring
+
+When for 30 minutes the probe has no cook under way and no target set, or stays unheard, and no
+cook's summary shows, the app SHALL end the monitoring, so that a probe left out of its charger
+without a cook, or lost for good, does not hold the link. A cook whose gateway refuses the password
+SHALL stay monitored until the person enters it or stops.
+
+#### Scenario: Probe out with no cook
+
+- **GIVEN** a probe monitored, out of its charger, with no target set and no cook under way
+- **WHEN** 30 minutes pass
+- **THEN** monitoring ends and the notification is removed
+
+#### Scenario: Probe lost during a cook
+
+- **GIVEN** a cook monitored, and the probe unheard
+- **WHEN** 30 minutes pass without the probe heard again
+- **THEN** monitoring ends and the notification is removed
+
+#### Scenario: Password refused for more than 30 minutes
+
+- **GIVEN** a cook monitored through a gateway, whose web server refuses the stored password
+- **WHEN** an hour passes
+- **THEN** the cook is still monitored, and its screen still offers to enter the password

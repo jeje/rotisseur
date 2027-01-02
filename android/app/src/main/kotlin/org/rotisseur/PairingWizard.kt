@@ -76,7 +76,7 @@ import org.rotisseur.system.AssociationFailedException
 import org.rotisseur.system.BluetoothOffException
 import org.rotisseur.system.CompanionAssociations
 import org.rotisseur.system.ElapsedRealtime
-import org.rotisseur.system.NEARBY_DEVICES
+import org.rotisseur.system.NEARBY_DEVICES_REQUEST
 import org.rotisseur.system.NOTIFICATIONS
 import org.rotisseur.system.PermissionRefusals
 import org.rotisseur.system.ScanFailedException
@@ -108,7 +108,8 @@ private const val TICK_MILLIS = 250L
 
 /**
  * The wizard, opened by [origin]. It ends with [onDone] once a probe is paired, or with [onLeave]
- * when the person goes back out of it. [showsRationale] is the activity's
+ * when the person goes back out of it. At the first launch, [onGateway] opens the gateway's own
+ * wizard instead, without the Bluetooth steps. [showsRationale] is the activity's
  * `shouldShowRequestPermissionRationale`.
  */
 @Composable
@@ -121,6 +122,7 @@ fun PairingWizard(
     manager: CompanionDeviceManager,
     bluetooth: BluetoothAdapter,
     showsRationale: (String) -> Boolean,
+    onGateway: () -> Unit,
     onLeave: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -164,6 +166,8 @@ fun PairingWizard(
                             go(stepAfterWelcome(context.permissionCards(refusals)))
                         },
                         onBack = if (origin == WizardOrigin.FIRST_LAUNCH) null else ({ back(step) }),
+                        // The list, where the wizard opens otherwise, has this action itself.
+                        onGateway = if (origin == WizardOrigin.FIRST_LAUNCH) onGateway else null,
                     )
                     WizardStep.PERMISSIONS -> PermissionsStep(
                         refusals = refusals,
@@ -218,7 +222,7 @@ private fun Context.permissionCards(refusals: PermissionRefusals): List<Permissi
 /** The Android permissions behind [cards]. */
 private fun permissionsOf(cards: List<PermissionCard>): Array<String> = cards.flatMap { card ->
     when (card) {
-        PermissionCard.NEARBY_DEVICES -> NEARBY_DEVICES
+        PermissionCard.NEARBY_DEVICES -> NEARBY_DEVICES_REQUEST
         PermissionCard.NOTIFICATIONS -> listOfNotNull(NOTIFICATIONS)
     }
 }.toTypedArray()

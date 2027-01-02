@@ -291,11 +291,13 @@ The core's Rust crates are under MIT, Apache-2.0 and a few other permissive lice
 that their texts ship with the binary ([decision 0003](decisions/0003-rust-dependencies.md)). The
 app's `gatherCoreLicences` task runs [cargo-about](https://github.com/EmbarkStudios/cargo-about)
 over the dependency graph of the core's Android library, configured in `android/app/core-licences/`,
-and writes `assets/licenses/Rust-crates.txt` into the APK, next to the theme's licences (Sora,
-Lucide). Each licence text follows the list of the crates it covers. It reads only the crates
-Cargo already fetched (`--frozen`), and fails when a crate's licence is missing or not accepted.
+and writes `assets/licenses/Rust-crates.txt` into the APK, next to the licences kept in
+`android/ui/src/main/assets/licenses/`: the theme's (Sora, Lucide) and the HTTP libraries' (OkHttp
+with Okio, `okhttp-digest`), whose jars hold no licence text. In the crates' file, each licence text
+follows the list of the crates it covers. The task reads only the crates Cargo already fetched
+(`--frozen`), and fails when a crate's licence is missing or not accepted.
 
-Settings lists it as "Rust crates", after the theme's licences, and opens its text like theirs.
+Settings lists it as "Rust crates", after the others, and opens its text like theirs.
 
 The Google Play services libraries the watch relay needs are not open source, but contain
 open-source components whose licences ask the same. Each library's archive lists those components

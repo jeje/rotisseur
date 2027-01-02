@@ -1,7 +1,8 @@
 // Monitoring without Android: frames, connections and time into the core's probe monitor, the
 // reconnection, the charger's slots and the end of monitoring, and the cook screen's state
-// (openspec/changes/archive/2026-12-22-add-android-background-following/design.md). Tested on a
-// JDK against the host build of the core and the probe fixtures, like `core` and `pairing`.
+// (openspec/changes/archive/2026-12-22-add-android-background-following/design.md); and the event
+// stream of a gateway that several probes are followed through, whose client `pairing` holds. Tested
+// on a JDK against the host build of the core and the probe fixtures, like `core` and `pairing`.
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -28,8 +29,11 @@ kotlin {
 
 dependencies {
     api(project(":core"))
+    api(project(":pairing"))
+    testImplementation(testFixtures(project(":pairing")))
     testImplementation(libs.jna)
     testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.kotlinx.serialization.json)
 }
 

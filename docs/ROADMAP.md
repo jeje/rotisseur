@@ -53,8 +53,8 @@ of its own: it shows what the phone relays.
   the next real cook.
 - 🚧 **The Wear OS companion**, a bonus outside the stages: built; a whole cook on a watch waits
   for the next real cook.
-- 🚧 **Stage 4, the gateway**: Home Assistant, the package and the event stream built, waiting for
-  a board and a real cook; MQTT and the app's gateway mode to build.
+- 🚧 **Stage 4, the gateway**: Home Assistant, the package, the event stream and the app's gateway
+  mode over it built, waiting for a board and a real cook; MQTT to build.
 - 🔜 **Stage 5**, a second probe, and **stage 6**, macOS.
 - 🚧 **Stage 7, publication**: the repository is public; the rest is to do.
 
@@ -95,14 +95,14 @@ five steps, each its own OpenSpec change. Built: 4a, Home Assistant
   measured with the Bluetooth proxy and the web server on, and a real cook followed on its event
   stream ([Pending checks](#pending-checks)).
 
-### 4e — App gateway mode (`add-android-gateway-mode`)
+### 4e — App gateway mode
 
-- The app reads an MQTT source or the ESPHome event stream, found on the local network.
-- ✅ The core half of the event-stream source, with step 4d: the probe monitor reads a gateway's
-  event stream through the relay, into the same snapshot, link state and cook events as frames
-  give.
-- Exit check: one ESP32 board serves Home Assistant, an MQTT client and the app at the same time
-  during a real cook, with its free memory measured.
+In two halves, one per source. The app's half of the event stream is built: its exit check waits
+on a board ([Pending checks](#pending-checks)).
+
+- **MQTT** (`add-android-mqtt-source`), after step 4c: the same values from a broker.
+- Exit check: one ESP32 board serves Home Assistant and the app at the same time during a real cook,
+  with its free memory measured; an MQTT client joins them with the second half.
 
 ## Pending checks
 
@@ -205,6 +205,13 @@ flashed back afterwards.
   cook; a client on the local network follows the cook on `/events`, the same values as Home
   Assistant's. Seen so far: compiled for the ESP32 with the web server, 48 KB more, 34 % of its app
   partition and 41.8 % of its static RAM left free.
+- [ ] **Step 4e exit check, event-stream half**: [`add-android-gateway-mode`][gateway-mode], with
+  step 4d's board and step 4a's real cook: the board serves Home Assistant and the app at the same
+  time, the phone locked part of the time, its free memory measured and the stream's gaps noted.
+  On the phone, beforehand: the gateway found by its name, the local network permission, the
+  password kept across a restart of the app, and the reconnection once Wi-Fi is back. With the
+  phone locked and the gateway unplugged, when the probe-lost alert comes: in deep sleep, Android
+  may hold the app's timer back. Tested so far on a recorded cook, with a local server.
 - [ ] **Incomplete data on the gateway**: [`surface-link-errors`][link-errors]: the
   `incomplete_data` entity reads `none` in Home Assistant.
 - [ ] **Frames logged during a cook**: [`add-gateway-frame-log`][gateway-frame-log], with the
@@ -332,6 +339,7 @@ The ones that need frames are recorded with the app's raw frame log
 [package]: ../openspec/changes/archive/2026-12-24-add-esphome-package/proposal.md
 [event-stream]: ../openspec/changes/archive/2026-12-29-add-esphome-event-stream/tasks.md
 [wear-companion]: ../openspec/changes/archive/2026-12-31-add-wear-os-companion/proposal.md
+[gateway-mode]: ../openspec/changes/add-android-gateway-mode/tasks.md
 [brioche-cook]: research/2026-12-27-brioche-cook.md
 [duck-cook]: research/2026-12-31-duck-cook.md
 [pr-24]: https://github.com/jeje/rotisseur/pull/24

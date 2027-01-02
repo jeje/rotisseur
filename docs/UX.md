@@ -68,7 +68,25 @@ flowchart TD
     A5 --> B[B Your probes]
     A6 --> B
     B -->|Pair a probe| A1
+    A1 -->|Follow through a gateway| G1[G1 Gateways on this network]
+    B -->|Follow through a gateway| G1
+    G1 -->|gateway picked| ask
+    G1 -->|nothing in 15 s| D13[D13 No gateway found]
+    G1 -->|local network refused| D14[D14 Permission refused]
+    G1 -->|Type an address| G2[G2 Gateway address]
+    D13 -->|Type an address| G2
+    G2 -->|Connect| ask{Password?}
+    ask -->|no address to use| D15[D15 Gateway not reached]
+    D15 -->|address corrected| ask
+    ask -->|basic authentication| D17[D17 Password not protected]
+    ask -->|digest| G3[G3 Password]
+    ask -->|none| G4[G4 Its probes]
+    G3 -->|refused| D16[D16 Password refused]
+    D16 -->|typed again| G3
+    G3 -->|accepted| G4
+    G4 -->|probe picked| B
     B -->|tap a probe| C[C Cook screen]
+    C -->|gateway refuses the password| G3
     out([Probe out of its charger]) -->|Follow automatically| N[Ongoing notification]
     N -->|tap, or an alert's| C
     C -->|back, Stop following, Done, docked| B
@@ -80,7 +98,8 @@ A permission the phone already grants is skipped (A2), and A6 shows only when An
 the app as battery-optimised. Once the last probe is forgotten, B shows its empty state, B1, until
 the app closes; the next start, with no probe saved, opens the wizard. The cook screen's own
 states are in [Cook states](#cook-states). Before the first screen, a cold or warm start shows
-the splash screen, the logo lighting up ([Logo](#logo)).
+the splash screen, the logo lighting up ([Logo](#logo)). The gateway's screens G1 to G4 are in
+[Following through a gateway](#following-through-a-gateway).
 
 ## First launch and pairing
 
@@ -99,6 +118,7 @@ per screen, with the main button at the bottom.
 | A1 steps heading | Pairing takes about a minute | L'association prend environ une minute |
 | A1 steps | Take the probe out of its charger / Keep the charger close to the phone / Approve the pairing when Android asks | Sortez la sonde de son chargeur / Gardez le chargeur près du téléphone / Acceptez l'association quand Android la demande |
 | A1 button | Start | Commencer |
+| A1 second button, first launch | Follow through a gateway | Suivre par une passerelle |
 | A2 title, two cards | Two permissions | Deux autorisations |
 | A2 title, one card | One permission | Une autorisation |
 | A2 body | Rotisseur asks only for what a cook needs. | Rotisseur ne demande que ce qu'une cuisson exige. |
@@ -124,7 +144,9 @@ per screen, with the main button at the bottom.
   the task, and the rest of the screen is the same. The supported probes are the registered
   drivers, each under its type's name, asked to the core and never listed in the app: a new
   driver shows here without a change to the app. The body names Bluetooth before A2 asks for
-  Nearby devices, so the permission comes as no surprise.
+  Nearby devices, so the permission comes as no surprise. On first launch a second button leads to
+  G1, past the Bluetooth steps, for a person whose probe is followed by a gateway; afterwards the
+  list offers it.
 - **A2 Permissions.** Nearby devices (`BLUETOOTH_SCAN`, declared as never used for location, and
   `BLUETOOTH_CONNECT`) and notifications (`POST_NOTIFICATIONS`, Android 13 and later), asked one
   after the other from this screen. Rotisseur never asks for location. A permission the phone
@@ -132,7 +154,8 @@ per screen, with the main button at the bottom.
   and D3, and to D2b once Android no longer asks. Checked on a phone running Android 17: Nearby
   devices comes as one prompt for both permissions, then notifications as a second; the scan
   declared as never used for location still finds the charger. Android's prompt still speaks of
-  the devices' relative position, which the app does not word.
+  the devices' relative position, which the app does not word. From Android 17 the local network
+  permission (`ACCESS_LOCAL_NETWORK`), in the same Nearby devices group, is asked along with them.
 - **A3 Nearby probes.** Rotisseur scans with the drivers' discovery filters and lists each probe
   under its name, numbered as in [Voice](#voice), over the strength at which the scan hears it:
   Good from -70 dBm, Fair from -85 dBm, Weak below. The core holds these thresholds, measured on
@@ -160,15 +183,63 @@ per screen, with the main button at the bottom.
   them, the wizard ends once the app is no longer battery-optimised, and stays on A6 otherwise;
   "Not now" ends the wizard.
 
+## Following through a gateway
+
+Requirements: `gateway-pairing`, `gateway-relay`; built by `add-android-gateway-mode`.
+
+A probe that an ESPHome gateway already follows ([`esphome/README.md`](../esphome/README.md)) is
+chosen on that gateway, over the local network, without pairing it nor using the phone's Bluetooth.
+
+| Screen | English | French |
+| --- | --- | --- |
+| G1 title, and the button that leads to G1 | Follow through a gateway | Suivre par une passerelle |
+| G1 heading, while it searches | On this network · searching… | Sur ce réseau · recherche… |
+| G1 heading, afterwards | On this network | Sur ce réseau |
+| G1 row, ESPHome device without a web server | Web server off, and under the list: Add web_server: to its configuration to follow its probes. | Serveur web désactivé, et sous la liste : Ajoutez web_server: à sa configuration pour suivre ses sondes. |
+| G1 button | Type an address | Saisir une adresse |
+| G2 title | Gateway address | Adresse de la passerelle |
+| G2 field | Address / A name or an IP address, with :port when it is not 80. | Adresse / Un nom ou une adresse IP, avec :port s'il diffère de 80. |
+| G2, G3 button | Connect, then Connecting… | Se connecter, puis Connexion… |
+| G3, D17, G4 title | The gateway's name | Le nom de la passerelle |
+| G3 body | This gateway asks for a password. | Cette passerelle demande un mot de passe. |
+| G3 fields | User name / Password | Nom d'utilisateur / Mot de passe |
+| G3 caption | Kept encrypted on this phone, never in a backup. | Gardé chiffré sur ce téléphone, jamais dans une sauvegarde. |
+| G4 heading | Reading its probes…, then Choose a probe | Lecture de ses sondes…, puis Choisissez une sonde |
+| G4 row | The probe's name over its type's name | Le nom de la sonde, sur celui de son type |
+| G4 row, already saved | Already in your probes | Déjà dans vos sondes |
+| G4 row, driver the app lacks | Not followed by this version, and under the list: Update Rotisseur to follow this probe. | Non suivie par cette version, et sous la liste : Mettez Rotisseur à jour pour suivre cette sonde. |
+| G4 banner, gateway without a password | No password / Anyone on the local network can read this gateway. | Sans mot de passe / Toute personne sur le réseau local peut lire cette passerelle. |
+| G4, gateway that names no driver | Gateway to update / It does not say which probes it follows. Update it to the latest Rotisseur release. | Passerelle à mettre à jour / Elle ne dit pas quelles sondes elle suit. Mettez-la à jour avec la dernière version de Rotisseur. |
+| G4, device with no probe | No probe here / This device follows no probe. If it should, update it to the latest Rotisseur release. | Aucune sonde ici / Cet appareil ne suit aucune sonde. S'il le devrait, mettez-le à jour avec la dernière version de Rotisseur. |
+
+- **G1 Gateways on this network.** Rotisseur browses the local network for ESPHome devices while
+  the screen shows, and lists each under the name it gives once its web server has answered. A
+  device that announces no web server is listed dimmed, "Web server off", and cannot be picked.
+  After 15 seconds without any device, D13; the search goes on behind it. Without the local
+  network permission, D14: nothing is browsed nor reached.
+- **G2 Gateway address** is for a network that hides its devices from one another. A gateway
+  picked in G1 that then fails to answer leads here too, its address filled in and the reason
+  under it. Only an address on the local network is accepted, whatever a name resolves to (D15).
+- **G3 Password** shows only when the gateway asks for one, its user name filled in with
+  "rotisseur", the one the gateway's documentation sets. A refused password is asked again (D16).
+  A gateway whose web server would receive the password in clear is never sent any (D17).
+- **G4 Probes of the gateway** lists the probes as the gateway names them, the probe on the
+  gateway's own device under the gateway's name. Tapping a row saves the probe and goes back to
+  the list. The probe of a gateway without a password can be picked all the same. Android's prompt
+  for notifications follows the first probe saved, for a person who never answered it in A2; refused,
+  the list opens all the same and D3 says it on the cook screen.
+
 ## Your probes
 
 Requirements: `probe-pairing` › Saved probes, List of saved probes, Presence of saved probes, List
-that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
+that cannot scan, and `probe-listing`; built by `add-android-probe-list`. For a probe followed
+through a gateway: `gateway-pairing` › Gateway probes in the list.
 
 | Screen | English | French |
 | --- | --- | --- |
 | Title | Your probes | Vos sondes |
 | Button | Pair a probe | Associer une sonde |
+| Second button | Follow through a gateway | Suivre par une passerelle |
 | B1 empty | No probe yet / Pair a probe to follow your cooks. | Aucune sonde / Associez une sonde pour suivre vos cuissons. |
 | B2 row, nearby | Nearby | À proximité |
 | B2 row | Last seen 2 min ago | Vue il y a 2 min |
@@ -176,9 +247,11 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
 | B3 row, older | Last seen yesterday 20:14 | Vue hier à 20:14 |
 | B3 row, earlier today | Last seen at 09:00 | Vue à 09:00 |
 | B3 row, before yesterday | Last seen 20 Dec | Vue le 20 déc. |
+| B row, through a gateway | Through Rotisseur gateway / Followed 2 min ago, at 18:05, yesterday 20:14, 20 Dec | Par Rotisseur gateway / Suivie il y a 2 min, à 18:05, hier à 20:14, le 20 déc. |
 | B row, Forget icon | Forget Thermomix Sensor, read aloud and on a long press | Oublier Thermomix Sensor, lu à voix haute et à l'appui long |
 | B4 title | Forget Thermomix Sensor? | Oublier Thermomix Sensor ? |
 | B4 body | Rotisseur stops following it and releases the Android pairing. You can pair it again later. | Rotisseur cesse de la suivre et libère l'association Android. Vous pourrez l'associer à nouveau. |
+| B4 body, through a gateway | Rotisseur stops following it, and erases the gateway's password with its last probe. You can choose it again later. | Rotisseur cesse de la suivre, et efface le mot de passe de la passerelle avec sa dernière sonde. Vous pourrez la choisir à nouveau. |
 | B4 buttons | Forget / Cancel | Oublier / Annuler |
 | Settings title | Settings | Réglages |
 | Banner | D1, D2, D2b or D10 when the list cannot scan | D1, D2, D2b ou D10 quand la liste ne peut pas chercher |
@@ -196,6 +269,10 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
   minutes, before Android slows it down, so that a probe in reach never blinks to its last-seen
   time. A row with a cook under way shows the cook and its remaining time instead. A tap opens the
   cook screen.
+- **Rows of a gateway's probes** come after the Bluetooth ones. They name the gateway and say when
+  the probe was last followed, never "Nearby": the phone does not hear the probe itself. The same
+  probe paired over Bluetooth and chosen on a gateway has two rows, each followed from its own
+  source. A list that holds only such probes neither scans nor shows the Bluetooth banners.
 - **Banners**: when the list cannot scan, a banner under the title says why, with its way out:
   Nearby devices refused (D2, or D2b once Android no longer asks), Bluetooth off (D1), or the scan
   refused by Android twice in a row (D10), tried again on its own after 10 s, 30 s, then every
@@ -206,22 +283,24 @@ that cannot scan, and `probe-listing`; built by `add-android-probe-list`.
 - **Last-seen time**: minutes under an hour, the time for earlier today and yesterday, the date
   before, with its year when not this year; times and dates in the phone's own format.
 - **Settings** (gear) holds "Follow automatically", a switch on by default, then the app version
-  and the open-source licences, each opening its text: the theme's typeface and icons, then the
-  Rust crates the core links, whose text lists, before each licence, the crates it covers, then
-  the open-source components inside Google Play services, listed the same way. The language
-  follows the phone.
+  and the open-source licences, each opening its text: the theme's typeface and icons, the HTTP
+  libraries that reach a gateway, then the Rust crates the core links, whose text lists, before
+  each licence, the crates it covers, then the open-source components inside Google Play services,
+  listed the same way. The language follows the phone.
 - **Follow automatically** starts following a saved probe when it is taken out of its charger,
   even with the app closed and the phone locked: Android tells Rotisseur when the charger starts
   advertising. Turned off, a probe is followed only from the list. A probe whose following the
   person ended away from its charger, with "Stop following", "Done" or the cool-down's 2 hours,
   is not followed again on its own until it went back in its charger: Android sees the charger,
   silent while it holds its probe with its lid closed, gone 5 minutes or more, then back.
-  Opening the probe from the list follows it at once.
+  Opening the probe from the list follows it at once. A gateway's probe is followed only from the
+  list: the phone does not hear its charger.
 
 ## Following a cook
 
 Requirements: `cook-monitoring`, `cook-notification` › Readable figures, `cook-alerts`, and
-`cook-progress` for every remaining-time state.
+`cook-progress` for every remaining-time state; `cook-screen` and `cook-monitoring` for a probe
+followed through a gateway.
 
 The cook screen, top to bottom, as C5 shows it:
 
@@ -257,6 +336,11 @@ and D6 the values turn `muted`.
   A link without a connection, or with a strength that could not be read, shows no bars, only
   their base.
   TalkBack reads both links in one sentence, with their level's word.
+- **Signal through a gateway** has three links: the gateway's icon, whole while the phone has the
+  gateway's stream open and crossed out while it does not, with no bars since the gateway reports
+  no level for it; then the charger's icon with the strength at which the gateway hears the
+  charger, and the probe's as above. While the stream is closed, the last two show no signal
+  rather than their last level. Folded, the probe's name may take two lines, and stays whole.
 - **Progress** runs from the core at the start of cooking to the target, the same segment as the
   notification's.
 - **Stop following** ends following and removes the notification, without forgetting the probe.
@@ -337,6 +421,7 @@ the link's state.
 | C7 | Time to target / Peak core / Put the probe back in its charger. / Done | Jusqu'à la cible / Cœur max / Remettez la sonde dans son chargeur. / Terminé |
 | Signal | Good / Fair / Weak / None | Bon / Moyen / Faible / Aucun |
 | Signal, read by TalkBack | Signal from the phone to the charger: Good. From the charger to the probe: Fair. | Signal du téléphone au chargeur : Bon. Du chargeur à la sonde : Moyen. |
+| Signal through a gateway, read by TalkBack | The phone reaches the gateway; signal from the gateway to the charger: Good, from the charger to the probe: Fair. Or: The phone does not reach the gateway; … | Le téléphone joint la passerelle ; signal de la passerelle au chargeur : Bon, du chargeur à la sonde : Moyen. Ou : Le téléphone ne joint pas la passerelle ; … |
 | Button | Stop following | Arrêter le suivi |
 | D12 chip | Incomplete data · F1 | Données incomplètes · F1 |
 | D12 copy, on Android 12L and earlier | Code copied | Code copié |
@@ -355,7 +440,8 @@ the link's state.
   hold the link for good. The TM7 switches itself off a while after its cook; whether the probe
   goes on reporting to the app after that is not known yet (`PROTOCOL.md` § 6, question 12).
   It also ends after 30 minutes with nothing to follow: no cook under way and no target set, or
-  the probe unheard; a target set keeps it going. That ending is told on the list (D11): the
+  the probe unheard; a target set keeps it going, and so does a cook whose gateway refuses the
+  password, until it is typed again. That ending is told on the list (D11): the
   probe's row says so until the probe is followed again or forgotten, and a message says it once,
   the next time the list shows, even after Android ended Rotisseur.
 - **The progress bar** counts from the core the cook started from, kept on the phone with the
@@ -380,6 +466,15 @@ concern; full screens are kept for states that block everything.
 | D10 | The list's scan refused by Android twice in a row | Search interrupted / Android stopped the search for your probes. Rotisseur tries again on its own. | Recherche interrompue / Android a arrêté la recherche de vos sondes. Rotisseur réessaie de lui-même. | Try again, as an icon |
 | D11 | Following ended after 30 min with nothing to follow | Row: Following stopped: no cook for 30 min, or no signal for 30 min when the probe was unheard, until the probe is followed again or forgotten. Snackbar, once, with the same words. | Ligne : Suivi arrêté : aucune cuisson depuis 30 min, ou aucun signal depuis 30 min quand la sonde n'était plus entendue, jusqu'à ce que la sonde soit de nouveau suivie ou oubliée. Message, une fois, avec les mêmes mots. | Open the probe to follow it again |
 | D12 | The core reports a frame problem: three frames of one content in a row rejected | Chip: Incomplete data · F1. Sheet: Incomplete data / Frames from the probe arrive cut short. (F2: damaged.) / Following goes on; the remaining time, the elapsed time and the probe's signal are missing. / Report this code to the developer: / F1 · status · 122 / Copy the code | Chip : Données incomplètes · F1. Feuille : Données incomplètes / Des trames de la sonde arrivent coupées. (F2 : abîmées.) / Le suivi continue ; il manque le temps restant, le temps écoulé et le signal de la sonde. / Signalez ce code au développeur : / F1 · status · 122 / Copier le code | Copy the code, then report it |
+| D5, through a gateway | The gateway not reached, no probe-lost alert out | Waiting for the gateway… / Last reading 18 s ago. | En attente de la passerelle… / Dernière mesure il y a 18 s. | None: values dimmed, no alert |
+| D6, gateway not reached | The same, while alert E7 is out | Gateway unreachable / Rotisseur keeps trying to reach it. Last reading at 19:24 | Passerelle injoignable / Rotisseur essaie toujours de la joindre. Dernière mesure à 19:24 | Keeps reconnecting; alert E7 |
+| D6, gateway reached | The gateway no longer hears the probe, while alert E7 is out | Probe lost / The gateway hears nothing from the probe. Bring the gateway closer to the charger. Last reading at 19:24 | Sonde perdue / La passerelle n'entend plus la sonde. Rapprochez la passerelle du chargeur. Dernière mesure à 19:24 | Keeps listening; alert E7 |
+| D13 | No ESPHome device found on the local network in 15 s | No gateway found / Is it on the same network as this phone? | Aucune passerelle trouvée / Est-elle sur le même réseau que ce téléphone ? | Type an address |
+| D14 | Local network permission refused, from Android 17 | Local network access / Rotisseur needs it to reach a gateway. Nothing is browsed or reached without it. | Accès au réseau local / Rotisseur en a besoin pour joindre une passerelle. Sans cet accès, rien n'est cherché ni contacté. | Open settings |
+| D15 | Address that cannot be used, under the field of G2 | This is neither a name nor an IP address. Or: A gateway must be on the local network. Or: This phone cannot find that name. Type the gateway's IP address. Or: Nothing answers at this address. Is the gateway on, and on this network? Or: What answers at this address is not a gateway. | Ce n'est ni un nom ni une adresse IP. Ou : Une passerelle doit être sur le réseau local. Ou : Ce téléphone ne trouve pas ce nom. Saisissez l'adresse IP de la passerelle. Ou : Rien ne répond à cette adresse. La passerelle est-elle allumée, et sur ce réseau ? Ou : Ce qui répond à cette adresse n'est pas une passerelle. | Correct the address, then Connect |
+| D16 | Password refused, under the field of G3 | The gateway refused this password. | La passerelle a refusé ce mot de passe. | Type it again, then Connect |
+| D16, on the cook screen | The gateway refuses the kept password, or the phone can no longer read it | Password refused / The gateway no longer accepts the password kept on this phone. | Mot de passe refusé / La passerelle n'accepte plus le mot de passe gardé sur ce téléphone. | Type the password: opens G3 |
+| D17 | The gateway's web server asks for basic authentication | Password in clear / This gateway would receive the password in clear. Nothing was sent. / Add type: digest to its web server's auth block, then update the gateway: / the block to copy | Mot de passe en clair / Cette passerelle recevrait le mot de passe en clair. Rien n'a été envoyé. / Ajoutez type: digest au bloc auth de son serveur web, puis mettez la passerelle à jour : / le bloc à recopier | Try again |
 
 - **D1** on the cook screen takes the place of D5, D6 and D8 and dims the values as they do;
   both links show no bars.
@@ -388,9 +483,16 @@ concern; full screens are kept for states that block everything.
 - **D5 and D6** keep the last values on screen, dimmed to the muted colour, with the age of the
   last reading. The remaining time keeps counting (`cook-progress` › Countdown between
   estimates).
+- **D5 and D6 through a gateway** tell the two causes apart: the phone does not reach the gateway,
+  or the gateway does not hear the probe. D1 and D8 never show for such a probe, which needs
+  neither the phone's Bluetooth nor a place on the charger. The phone tries the gateway again
+  after 1, 2, 5 and 10 seconds, then every 30, and at once when the network comes back.
+- **D16 on the cook screen** stops those attempts until the person types the password; the cook
+  stays followed, its values dimmed. Typing it, or going back, returns to the cook.
 - **D7** never raises the probe-lost alert and withdraws one that is out (`cook-events` › Probe
   docked, Probe docked after the loss), and removes the notification (`cook-monitoring` › Docking
-  ends following).
+  ends following). A gateway reads a probe docked before the person takes it out, which Bluetooth
+  never does: opened then, the probe is waited for, and D7 comes only once it was out.
 - **D12** shows over any cook stage and link state, under the state chip, while the core reports
   a frame problem (`frame-problems`): frames of one content rejected three times in a row, across
   connections, until one arrives whole. The chip is a button; it opens a sheet that says how the
@@ -487,6 +589,9 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 | --- | --- | --- | --- |
 | E6 Target reached | Target reached: 65 °C / Cible atteinte : 65 °C | Take the dish out. / Sortez le plat. | Got it / C'est noté |
 | E7 Probe lost | Probe lost / Sonde perdue | No signal from the probe. Bring the phone closer to the charger. / Aucun signal de la sonde. Rapprochez le téléphone du chargeur. | Open / Ouvrir |
+| E7, gateway not reached | Gateway unreachable / Passerelle injoignable | Rotisseur keeps trying to reach it. / Rotisseur essaie toujours de la joindre. | Open / Ouvrir |
+| E7, gateway reached | Probe lost / Sonde perdue | The gateway hears nothing from the probe. Bring the gateway closer to the charger. / La passerelle n'entend plus la sonde. Rapprochez la passerelle du chargeur. | Open / Ouvrir |
+| E7, password refused | Gateway unreachable / Passerelle injoignable | The gateway no longer accepts the password kept on this phone. / La passerelle n'accepte plus le mot de passe gardé sur ce téléphone. | Open / Ouvrir |
 | E8 Cook ended | Cook ended / Cuisson terminée | 65 °C reached in 27 min · peak core 70 °C / 65 °C atteints en 27 min · cœur max 70 °C | Tap opens the cook screen, or the list once following ended |
 | Ongoing, during the cool-down | Cooling / Refroidit | 76 °C, peak 96 °C / 76 °C, max 96 °C; expanded, the outcome: 65 °C reached in 27 min | Tap opens the cook screen |
 | E8, reached with no time to target | Cook ended / Cuisson terminée | 65 °C reached · peak core 70 °C / 65 °C atteints · cœur max 70 °C | Tap opens the cook screen, or the list once following ended |
@@ -500,7 +605,8 @@ Requirements: `cook-notification`, `cook-alerts`, `cook-events`.
 - **E7** fires once the probe has gone unheard for more than 60 seconds during a cook under way,
   whether the link is lost or silent on an open connection, never when the probe is docked.
   Rotisseur keeps reconnecting; the alert is withdrawn once the probe is heard again, docked, or
-  its cook is over (`cook-events` › Probe found).
+  its cook is over (`cook-events` › Probe found). Through a gateway it waits the same 60 seconds,
+  and says whether the gateway or the probe is out of reach.
 - **A touch** on the ongoing notification, E6 or E7, or E7's "Open", opens the probe's cook
   screen; a probe no longer monitored leaves it for the list.
 - **E8** is posted when the cook ends, as a notification of its own on the "Cook ended" channel:
@@ -689,7 +795,8 @@ D5 and D6, and the time of "Ready around 19:42".
 - Content is at most 600 dp wide, centred, so an unfolded phone or a tablet does not stretch
   cards and lines across the screen. Screens are checked at 360 dp, the narrowest common phone;
   at 369 × 905 dp, a folded phone's outer screen; at 411 dp; and at 707 × 823 dp, an unfolded
-  phone, about as tall as wide. Folded, a probe's name holds on one line; unfolded, the cook
+  phone, about as tall as wide. Folded, a probe's name holds on one line, two on the cook screen
+  of a gateway's probe; unfolded, the cook
   screen's tiles show whole with a countdown; everywhere, "Stop following" shows without
   scrolling (`readable-screens`). Comfort on one phone never sets a size for all.
 - Icons from [Lucide](https://github.com/lucide-icons/lucide) (ISC licence), 1.8 stroke.

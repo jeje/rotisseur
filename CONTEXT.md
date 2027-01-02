@@ -34,6 +34,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Frame problem | Three frames in a row of one content that a driver rejected, until it accepts one of that content again; a new connection does not clear it. Read as a code, the content and the count, "F1 · status · 3" (`docs/PROBLEM-CODES.md`). `FrameProblem` in the core |
 | Gateway | An ESP32 running ESPHome with the Rotisseur component. It holds the probe link, as the charger's client for the Thermomix Sensor, and shares values with everyone: Home Assistant over the native API, any client on the local network over its event stream |
 | Gateway mode | The app receives values from a gateway and decodes nothing |
+| Gateway probe | A probe the app keeps and follows through a gateway: the gateway's name and address, the sub-device that carries the probe if it has one, its driver key and its last-followed time. Chosen on the gateway, never paired. The same probe also paired over Bluetooth is a saved probe beside it. `SavedGatewayProbe` in the Android app |
 | Heard | The probe is heard when a frame brings new readings from it: a channel measured by the probe, received again, even at the same value. A damaged frame, or one from the charger alone, does not count. The time it was last heard spans connections |
 | Incomplete data | What the person reads of a frame problem: the cook screen's chip and sheet, and the gateway's `incomplete_data` entity |
 | Last seen | The time a client last heard a saved probe, from its scan or its readings. Kept with the saved probe on the wall clock, since it outlives the app's process |
@@ -71,6 +72,7 @@ The words Rotisseur uses, in code, specs and docs. One meaning each.
 | Spec | What Rotisseur does today, under `openspec/specs/`, as requirements with scenarios |
 | Spike | A short, time-boxed experiment that answers a technical question. Its output is a decision; its code is thrown away |
 | Splash screen | What Android shows while the app starts from cold or from a closed task: the logo lighting up once, 0.8 s, still when animations are removed. The app leaves it once the logo is lit and its first screen is ready |
+| Stream state | Whether the phone holds a gateway's event stream: open or closed, with no strength. In gateway mode it is the phone's own link, the first of the cook screen's three. Not the link state, which for a gateway's probe also says whether the gateway hears it |
 | Target | The core temperature at which the cook is done, set on the Thermomix |
 | Thermomix | The kitchen appliance that sets up and drives a Sensor cook |
 | Time to target | The probe's elapsed cooking time when the cook reached its target, the last time it did. Known only when the change from cooking to target reached was seen, since the count goes on after the target |

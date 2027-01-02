@@ -1,12 +1,15 @@
-// A client test of a probe monitor fed by a gateway's event stream, written in Kotlin: events
-// written as ESPHome's web server writes them cross the bindings as text, as Android reads them
-// (openspec/specs/core-bindings, the event stream's scenarios; the recorded cook is replayed
-// through the stream by the core's own tests).
+// A client test of a probe monitor and of a gateway's listing fed by its event stream, written in
+// Kotlin: events written as ESPHome's web server writes them cross the bindings as text, as
+// Android reads them (openspec/specs/core-bindings, the event stream's scenarios; the whole
+// recorded cook is replayed through the stream by the core's own tests).
 package uniffi.rotisseur_uniffi
 
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val SENSOR = "thermomix-sensor"
 private const val SECOND = "Second probe"
@@ -19,8 +22,22 @@ private fun sensor(name: String, value: Number, device: String? = null): String 
 private fun textSensor(name: String, value: String, device: String? = null): String =
     """{"id":"${id("text_sensor", name, device)}","value":"$value","state":"$value"}"""
 
+/** The data of a state sent on connection, which names the entity. */
+private fun named(data: String): String = data.replaceFirst("{", """{"name":"an entity",""")
+
 private fun id(domain: String, name: String, device: String?): String =
     if (device == null) "$domain/$name" else "$domain/$device/$name"
+
+/** The events of the fixture of a gateway with two probes: each one's type and its data. */
+private fun twoProbes(): List<Pair<String, String>> =
+    File(System.getProperty("rotisseur.probes"), "thermomix-sensor/fixtures/gateway-two-probes.sse")
+        .readText()
+        .split("\r\n\r\n")
+        .filter { it.isNotBlank() }
+        .map { event ->
+            val fields = event.lines().associate { it.substringBefore(": ") to it.substringAfter(": ") }
+            fields.getValue("event") to fields.getValue("data")
+        }
 
 class EventStreamTest {
     @Test
@@ -71,5 +88,62 @@ class EventStreamTest {
     @Test
     fun `no link signal on frames`() {
         ProbeMonitor(SENSOR).use { assertNull(it.linkSignal()) }
+    }
+
+    @Test
+    fun `gateway with two probes`() {
+        GatewayListing().use { listing ->
+            listing.onOpened(1000uL)
+            assertNull(listing.name())
+            for ((event, data) in twoProbes()) listing.onEvent(event, data, 1000uL)
+
+            assertTrue(listing.isComplete())
+            assertEquals("Rotisseur gateway", listing.name())
+            assertEquals(
+                listOf(GatewayProbe(null, SENSOR), GatewayProbe(SECOND, SENSOR)),
+                listing.probes(),
+            )
+            assertEquals(emptyList(), listing.unfollowedDevices())
+        }
+    }
+
+    @Test
+    fun `devices that cannot be followed, once the listing completes`() {
+        GatewayListing().use { listing ->
+            listing.onOpened(1000uL)
+            listing.onEvent("state", named(textSensor("Driver", "unknown-probe", SECOND)), 1000uL)
+            listing.onEvent("state", named(textSensor("Link state", "connected")), 1000uL)
+            listing.tick(15_999uL)
+            assertFalse(listing.isComplete())
+            listing.tick(16_000uL)
+
+            assertTrue(listing.isComplete())
+            assertEquals(emptyList(), listing.probes())
+            assertEquals(
+                listOf(
+                    UnfollowedDevice(SECOND, UnfollowedReason.UnknownDriver("unknown-probe")),
+                    UnfollowedDevice(null, UnfollowedReason.NoDriverEntity),
+                ),
+                listing.unfollowedDevices(),
+            )
+        }
+    }
+
+    @Test
+    fun `each probe of a gateway followed by its monitor`() {
+        ProbeMonitor(SENSOR).use { cooking ->
+            ProbeMonitor(SENSOR).use { second ->
+                cooking.onEventStreamOpened(null, 1000uL)
+                second.onEventStreamOpened(SECOND, 1000uL)
+                val raised = twoProbes().flatMap { (event, data) ->
+                    second.onEventStreamEvent(event, data, 2000uL)
+                    cooking.onEventStreamEvent(event, data, 2000uL)
+                }
+
+                assertEquals(CookState.TargetReached, cooking.snapshot().cook?.state)
+                assertEquals(1, raised.count { it is CookEvent.TargetReached })
+                assertEquals(CookState.Cooking, second.snapshot().cook?.state)
+            }
+        }
     }
 }

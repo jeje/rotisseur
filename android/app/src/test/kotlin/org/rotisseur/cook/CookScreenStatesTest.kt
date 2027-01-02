@@ -8,8 +8,10 @@ import org.rotisseur.monitoring.CookStage
 import org.rotisseur.monitoring.CookValues
 import org.rotisseur.monitoring.LinkView
 import org.rotisseur.monitoring.MonitorState
+import org.rotisseur.monitoring.StreamState
 import org.rotisseur.ui.cook.CookScreenLink
 import org.rotisseur.ui.cook.CookScreenStage
+import org.rotisseur.ui.cook.GatewayLink
 import org.rotisseur.ui.cook.IncompleteData
 import org.rotisseur.ui.cook.MissingData
 import org.rotisseur.ui.cook.SignalLevel
@@ -46,7 +48,7 @@ class CookScreenStatesTest {
         assertEquals(65, screen.targetCelsius)
         assertEquals(6, screen.startCelsius)
         assertEquals(38, screen.elapsedMinutes)
-        assertEquals(SignalLevel.Good, screen.phoneSignal)
+        assertEquals(SignalLevel.Good, screen.linkSignal)
         assertEquals(SignalLevel.Weak, screen.probeSignal)
     }
 
@@ -86,9 +88,44 @@ class CookScreenStatesTest {
         for (view in listOf(LinkView.Heard, LinkView.Unheard(42_000), LinkView.Lost(42_000), LinkView.Busy)) {
             val screen = screen(view)
             assertEquals(CookScreenLink.BluetoothOff, screen.link, "$view")
-            assertEquals(null, screen.phoneSignal, "$view")
+            assertEquals(null, screen.linkSignal, "$view")
             assertEquals(null, screen.probeSignal, "$view")
         }
+    }
+
+    // "Links through a gateway": Gateway heard.
+    @Test
+    fun `through a gateway heard, the three links, whatever the phone's Bluetooth`() {
+        val heard = state(CookStage.NoCook).copy(
+            phoneSignal = null, stream = StreamState.OPEN, gatewaySignal = ScanSignalLevel.GOOD, probeSignal = ScanSignalLevel.GOOD,
+        )
+        for (bluetoothOn in listOf(true, false)) {
+            val screen = heard.toScreen("Probe", "thermomix-sensor", 60_000, bluetoothOn, TIME_OF_DAY)
+            assertEquals(CookScreenLink.Heard, screen.link)
+            assertEquals(GatewayLink.Reached, screen.gateway)
+            assertEquals(SignalLevel.Good, screen.linkSignal)
+            assertEquals(SignalLevel.Good, screen.probeSignal)
+        }
+    }
+
+    // "Links through a gateway": Stream closed.
+    @Test
+    fun `a closed stream, or a refused password, reads on the gateway's link, with no signal`() {
+        fun screen(stream: StreamState) = state(CookStage.NoCook, LinkView.Unheard(42_000))
+            .copy(phoneSignal = null, probeSignal = null, stream = stream)
+            .toScreen("Probe", "thermomix-sensor", 60_000, bluetoothOn = false, TIME_OF_DAY)
+
+        assertEquals(GatewayLink.Unreachable, screen(StreamState.CLOSED).gateway)
+        assertEquals(GatewayLink.PasswordRefused, screen(StreamState.PASSWORD_REFUSED).gateway)
+        for (stream in listOf(StreamState.CLOSED, StreamState.PASSWORD_REFUSED)) {
+            assertEquals(null, screen(stream).linkSignal)
+            assertEquals(null, screen(stream).probeSignal)
+        }
+    }
+
+    @Test
+    fun `a probe the phone connects to has no gateway link`() {
+        assertEquals(null, state(CookStage.NoCook).toScreen("Probe", "thermomix-sensor", 60_000, bluetoothOn = true, TIME_OF_DAY).gateway)
     }
 
     @Test

@@ -24,6 +24,7 @@ import org.rotisseur.monitoring.CookNotification
 import org.rotisseur.monitoring.MonitorState
 import org.rotisseur.monitoring.NotificationLine
 import org.rotisseur.monitoring.NotificationProgress
+import org.rotisseur.monitoring.StreamState
 import org.rotisseur.monitoring.notification
 import org.rotisseur.ui.notification.EndedNotification
 import org.rotisseur.ui.notification.NotificationStage
@@ -146,11 +147,16 @@ internal class CookNotifications(private val context: Context) {
             .apply { flags = flags or Notification.FLAG_INSISTENT }
     }
 
-    /** E7: the probe lost; withdrawn once it is heard again. */
-    fun probeLost(probe: MonitoredProbe): Notification = alert(probe, ProbeNotice.PROBE_LOST, context.resources.probeLostText())
-        .setCategory(NotificationCompat.CATEGORY_STATUS)
-        .addAction(0, context.getString(UiR.string.action_open), cookScreen(probe))
-        .build()
+    /**
+     * E7: the probe lost; withdrawn once it is heard again. Through a gateway, its [stream] tells
+     * which link broke; [reworded] when another one broke since, without ringing again.
+     */
+    fun probeLost(probe: MonitoredProbe, stream: StreamState?, reworded: Boolean = false): Notification =
+        alert(probe, ProbeNotice.PROBE_LOST, context.resources.probeLostText(stream?.toScreen()))
+            .setOnlyAlertOnce(reworded)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .addAction(0, context.getString(UiR.string.action_open), cookScreen(probe))
+            .build()
 
     /**
      * E8: the cook's summary, posted apart from the ongoing notification once the cook ended, so a

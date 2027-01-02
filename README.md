@@ -65,7 +65,8 @@ has to show is in the roadmap's [pending checks][pending].
 | 📴 **Following in the background**, screen off: it reconnects on its own, and starts when you take the probe out of its charger | ✅ · a whole cook with the phone locked: [pending][pending] |
 | 🤝 **Next to your Thermomix**: the charger serves the TM7 and your phone at once | ✅ measured on a real cook |
 | 🏠 **Home Assistant**: an ESPHome board next to your Bluetooth proxy shows the cook as seven entities, imported as a package from a release tag, on an ESP32, ESP32-S3, C3 or C6 | 🚧 compiled for each chip · on a board: [pending][pending] |
-| 📡 **Raw values for every client**: thirteen entities, the battery, both signals and the time since cooking started among them, one Home Assistant device per probe, and the same values on the board's event stream for a client on the local network | ✅ built and tested: the core follows a recorded cook through the stream as through Bluetooth · on a board, and a real cook: [pending][pending] · the app's gateway mode: not yet |
+| 📡 **Raw values for every client**: thirteen entities, the battery, both signals and the time since cooking started among them, one Home Assistant device per probe, and the same values on the board's event stream for a client on the local network | ✅ built and tested: the core follows a recorded cook through the stream as through Bluetooth · on a board, and a real cook: [pending][pending] |
+| 📶 **Through a gateway**: the app finds your ESPHome gateway on the local network and follows its probes without Bluetooth, several phones at once, the gateway's password kept encrypted | ✅ built, tested on a recorded cook · on a phone and a board, and a real cook: [pending][pending] |
 | 🩺 **Problems shown, not hidden**: frames that keep arriving cut short or damaged show as "Incomplete data" with a short code to report, on screen and in Home Assistant | ✅ tested on recorded frames · on a phone and a gateway: [pending][pending] |
 | 🔒 **Read-only**: Rotisseur never changes the probe's settings. No account, no cloud | ✅ by design ([safety rules](docs/PROTOCOL.md#5-safety-rules-for-any-experiment)) |
 | 🌗 **Light and dark, English and French**, following the phone's settings; the watch in English and French too, in its own language, always dark as watches are | ✅ |
@@ -94,8 +95,8 @@ flowchart LR
 
 The charger accepts two Bluetooth clients at once: the Thermomix keeps one, Rotisseur takes the
 other. Your phone passes the cook on to a paired watch, which opens no link of its own. An
-ESPHome gateway can take the phone's place instead and share the cook with Home Assistant; later,
-with every phone and Mac in the house too.
+ESPHome gateway can take the phone's place instead and share the cook with Home Assistant and
+every phone in the house; later, with the Mac too.
 
 ## Get the app
 
@@ -112,8 +113,8 @@ watch, a Wear OS 4 or later watch paired with it.
 1. **Android app and watch**, now: what the next real cook still has to show, on the phone and
    on the watch.
 2. **Gateway**: an ESPHome board monitors the probe: Home Assistant first, released as a package
-   since `esphome-1`, awaiting a trial on a board and a real cook; its event stream, built, for the
-   app's gateway mode next; then MQTT.
+   since `esphome-1`, awaiting a trial on a board and a real cook; its event stream and
+   the app's gateway mode, built, awaiting the same trial; then MQTT.
 3. **Second probe**: the ThermoPro TP90x family, with Rotisseur's own time estimate.
 4. **macOS**: a menu bar app and widget, through the gateway.
 5. **Publication**: the repository is public; Google Play testing comes next. An iOS app waits

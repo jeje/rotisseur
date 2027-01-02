@@ -41,8 +41,9 @@ SHALL say why the app needs it and lead to the app's settings.
 ### Requirement: Gateways found on the local network
 
 While the gateway screen shows, the app SHALL browse the local network for ESPHome devices and list
-each under the name it gives, once its web server has answered. A device found without a web server
-SHALL be listed apart, saying that its web server is off.
+each under the name it gives, once its web server has answered. A device that did not answer SHALL
+be asked again while it is announced. A device found without a web server SHALL be listed apart,
+saying that its web server is off.
 
 #### Scenario: Gateway and device without a web server
 
@@ -51,6 +52,13 @@ SHALL be listed apart, saying that its web server is off.
 - **WHEN** the gateway screen shows
 - **THEN** the first is listed under the name its stream gives, and the second under its name with
   "Web server off"
+
+#### Scenario: Gateway that did not answer at first
+
+- **GIVEN** a gateway announced on the local network, whose web server did not answer the first
+  time, on a deterministic clock
+- **WHEN** 5 seconds pass and its web server answers
+- **THEN** it is listed, without leaving the screen
 
 #### Scenario: Nothing found
 
@@ -219,6 +227,26 @@ does not lose it.
 - **GIVEN** a probe saved over Bluetooth
 - **WHEN** the person chooses the same type of probe on a gateway
 - **THEN** both entries are in the list, and each is followed only from its own source
+
+### Requirement: Notifications asked for with a gateway probe
+
+Once a probe chosen on a gateway is saved, the app SHALL ask for the notification permission when
+the phone asks for one and the person has neither granted nor refused it before, so that the alerts
+of a cook can show. The answer SHALL NOT hold the person back: granted or refused, the list of
+probes follows.
+
+#### Scenario: First probe followed through a gateway
+
+- **GIVEN** a phone on which the app has never asked for notifications
+- **WHEN** the person chooses a probe on a gateway
+- **THEN** the probe is saved, Android asks for notifications, and the list of probes follows
+  whatever the answer
+
+#### Scenario: Notifications refused before
+
+- **GIVEN** a person who refused notifications while pairing a probe over Bluetooth
+- **WHEN** they choose a probe on a gateway
+- **THEN** the app does not ask again, and the cook screen says that notifications are off
 
 ### Requirement: Gateway probes in the list
 

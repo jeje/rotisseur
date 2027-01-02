@@ -17,9 +17,13 @@ extend-exclude = [
 extend-glob = ["UX.md"]
 
 [type.ux.extend-words]
+accepte = "accepte"
+adresse = "adresse"
+appareil = "appareil"
 autorisation = "autorisation"
 chargeur = "chargeur"
 connecte = "connecte"
 cours = "cours"
+entend = "entend"
 mesure = "mesure"
 sur = "sur"

@@ -141,6 +141,13 @@ impl LinkTracker {
         }
     }
 
+    /// Whether no connection with the probe has opened yet. Nothing of the probe can be lost before
+    /// then, whatever a relay already says of its cook.
+    #[must_use]
+    pub const fn is_before_first_connection(&self) -> bool {
+        self.connection.is_none() && self.last_ended.is_none()
+    }
+
     /// When the probe last brought new readings, on any connection; `None` if it never has.
     #[must_use]
     pub const fn last_heard(&self) -> Option<Timestamp> {

@@ -2,13 +2,19 @@
 //! with entity events as a gateway's stream carries them. The round trip of the recorded cook
 //! through a gateway and a relay is in `relay_round_trip.rs`.
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "test code: a failure stops the test, which is how a test fails"
+)]
+
+use rotisseur_core::cook_events::CookEvents;
 use rotisseur_core::cook_progress::{CookProgress, RemainingTime};
 use rotisseur_core::driver::{Driver, FrameContent, FrameError};
 use rotisseur_core::frame_problems::{FrameProblem, THRESHOLD};
 use rotisseur_core::gateway::Entity;
 use rotisseur_core::link::LinkState;
 use rotisseur_core::model::{ChannelKind, CookState, Timestamp};
-use rotisseur_core::relay::{Relay, Value, entity_of, probe_of};
+use rotisseur_core::relay::{ProbeSign, Relay, Value, device_of, entity_of, probe_of};
 
 /// The time each scenario names T.
 const T: Timestamp = Timestamp::from_millis(100_000);
@@ -264,6 +270,19 @@ fn waiting_before_any_connection() {
     assert_eq!(relay.link_state(after(1)), LinkState::Waiting);
 }
 
+#[test]
+fn lost_before_any_connection() {
+    let mut relay = Relay::new();
+    let mut events = CookEvents::new();
+    relay.on_stream_opened();
+    relay.on_entity(Entity::CookState, Value::Text("cooking"), T);
+    relay.on_entity(Entity::LinkState, Value::Text("lost"), T);
+    assert_eq!(relay.link_state(T), LinkState::Waiting);
+    assert_eq!(events.on_snapshot(&relay.snapshot(), T, relay.link_tracker()).count(), 0);
+    assert_eq!(events.tick(after(600), relay.link_tracker()).count(), 0);
+    assert_eq!(relay.link_state(after(600)), LinkState::Waiting);
+}
+
 // Docked through the gateway
 
 #[test]
@@ -385,5 +404,26 @@ fn two_probes_listed() {
 
 #[test]
 fn driver_the_core_does_not_have() {
-    assert!(probe_of("text_sensor/Driver", Value::Text("unknown-probe")).is_none());
+    let (id, value) = ("text_sensor/Second probe/Driver", Value::Text("unknown-probe"));
+    assert!(probe_of(id, value).is_none());
+    let device = device_of(id, value).unwrap();
+    assert_eq!(device.device, Some(SECOND));
+    assert!(matches!(device.sign, ProbeSign::UnknownDriver("unknown-probe")));
+}
+
+#[test]
+fn standard_entities_without_a_driver_entity() {
+    let states = [
+        ("sensor/Core temperature", Value::Number(54.5)),
+        ("sensor/Ambient temperature", Value::Number(181.25)),
+        ("text_sensor/Cook state", Value::Text("cooking")),
+        ("text_sensor/Link state", Value::Text("connected")),
+        ("sensor/Grill temperature", Value::Number(210.0)),
+        ("sensor/Driver", Value::Number(1.0)),
+    ];
+    assert!(states.iter().all(|(id, value)| probe_of(id, *value).is_none()));
+    let devices: Vec<_> = states.iter().filter_map(|(id, value)| device_of(id, *value)).collect();
+    assert_eq!(devices.len(), 4);
+    assert!(devices.iter().all(|found| found.device.is_none()));
+    assert!(devices.iter().all(|found| matches!(found.sign, ProbeSign::StandardEntity)));
 }

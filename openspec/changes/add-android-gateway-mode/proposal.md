@@ -69,6 +69,8 @@ raises a lost alert as soon as the stream opens.
 - `core-bindings`: "Probe monitor fed by a gateway's event stream" enforces one source, and a
   fresh start on another device; a new requirement, "Probes of a gateway's stream listed", for the
   listing and when it is complete.
+- `cook-events`: a new requirement, "No probe lost before the first connection", whatever cook the
+  gateway still gives.
 - `gateway-relay`: "Lost with the gateway or the stream" leaves the link waiting when the gateway
   reads lost before any connection; "Probes of a gateway listed" also names the probes a client
   cannot follow, and why.

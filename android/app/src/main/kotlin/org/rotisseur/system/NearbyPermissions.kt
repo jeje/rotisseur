@@ -1,5 +1,6 @@
 // The permissions pairing needs, and the refusals Android does not tell the app about
-// (`probe-pairing` › Permissions without location, docs/UX.md A2, D2 and D2b).
+// (`probe-pairing` › Permissions without location, `gateway-pairing` › Local network permission,
+// docs/UX.md A2, D2, D2b and G1).
 package org.rotisseur.system
 
 import android.Manifest
@@ -16,6 +17,19 @@ val NEARBY_DEVICES: List<String> = listOf(
     Manifest.permission.BLUETOOTH_CONNECT,
 )
 
+/**
+ * The local network, where a gateway is: a permission of its own from API 37 on; null below, where
+ * Android asks nothing for it.
+ */
+val LOCAL_NETWORK: String? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) Manifest.permission.ACCESS_LOCAL_NETWORK else null
+
+/**
+ * What a request for Nearby devices asks: Android counts the local network among them, so that
+ * one dialog grants both.
+ */
+val NEARBY_DEVICES_REQUEST: List<String> = NEARBY_DEVICES + listOfNotNull(LOCAL_NETWORK)
+
 /** Notifications, a permission from API 33 on; null below, where Android grants them unasked. */
 val NOTIFICATIONS: String? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.POST_NOTIFICATIONS else null
@@ -24,8 +38,14 @@ val NOTIFICATIONS: String? =
 fun Context.holds(permission: String): Boolean =
     checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-/** The Nearby devices permissions the app does not hold. */
+/**
+ * The Nearby devices permissions a probe in Bluetooth range needs and the app does not hold. The
+ * local network is not one of them: a phone that refuses it still pairs over Bluetooth.
+ */
 fun Context.missingNearbyDevices(): List<String> = NEARBY_DEVICES.filterNot(::holds)
+
+/** The local network permission when a gateway needs it and the app does not hold it, or nothing. */
+fun Context.missingLocalNetwork(): List<String> = listOfNotNull(LOCAL_NETWORK).filterNot(::holds)
 
 /**
  * The permissions the person refused before. Android tells only whether to show a rationale,
@@ -59,7 +79,7 @@ class PermissionRefusals(context: Context) {
         if (allowed.isNotEmpty()) preferences.edit { allowed.forEach(::remove) }
     }
 
-    /** Where to lead the person for the [missing] Nearby devices permissions. */
+    /** Where to lead the person for the [missing] permissions, Nearby devices or the local network. */
     fun route(missing: List<String>, showsRationale: (String) -> Boolean): PermissionRoute =
         permissionRoute(missing, ::deniedBefore, showsRationale)
 }

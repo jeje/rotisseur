@@ -1,13 +1,15 @@
-// The foreground service of type `connectedDevice` that holds the probes' connections while their
-// cooks are monitored, screen off and app in the background (`cook-monitoring` › Background
-// monitoring). It runs the timer that calls the core every second, shows each cook's ongoing
-// notification, the one Android requires among them, raises and withdraws the alerts of the core's
-// cook events (`cook-notification`, `cook-alerts`), and stops once no probe is monitored. It keeps its probes on disk: a service Android killed comes
-// back with them, `START_STICKY`, and monitors them again; so does the app's process when it starts,
-// or when a watched probe's charger appears, since Android does not always restart the service.
-// When Bluetooth comes back on, it has its links connect again.
+// The foreground service of type `connectedDevice` that holds the probes' connections, over Bluetooth
+// or through their gateways, while their cooks are monitored, screen off and app in the background
+// (`cook-monitoring` › Background monitoring). It runs the timer that calls the core every second,
+// shows each cook's ongoing notification, the one Android requires among them, raises and withdraws
+// the alerts of the core's cook events (`cook-notification`, `cook-alerts`), and stops once no probe
+// is monitored. It keeps its probes on disk: a service Android killed comes back with them,
+// `START_STICKY`, and monitors them again; so does the app's process when it starts, or when a
+// watched probe's charger appears, since Android does not always restart the service. When Bluetooth
+// comes back on, it has its links connect again.
 package org.rotisseur.cook
 
+import android.Manifest
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.Service
@@ -30,6 +32,7 @@ import org.rotisseur.monitoring.CookStage
 import org.rotisseur.monitoring.Ending
 import org.rotisseur.monitoring.LinkView
 import org.rotisseur.monitoring.MonitorState
+import org.rotisseur.monitoring.StreamState
 import org.rotisseur.monitoring.notification
 import org.rotisseur.monitoring.sameAs
 import org.rotisseur.system.EndedProbesFile
@@ -38,6 +41,9 @@ import org.rotisseur.system.KeptProbe
 import org.rotisseur.system.MonitoredProbesFile
 import org.rotisseur.system.NothingToMonitor
 import org.rotisseur.system.NothingToMonitorFile
+import org.rotisseur.system.StreamProbeLink
+import org.rotisseur.system.holds
+import org.rotisseur.system.missingLocalNetwork
 import org.rotisseur.ui.R as UiR
 import uniffi.rotisseur_uniffi.BindingException
 
@@ -58,6 +64,9 @@ class MonitorService : Service() {
 
     /** The probes whose cook ended and whose summary, E8, was posted while monitoring goes on. */
     private val summarized = mutableSetOf<String>()
+
+    /** The gateway's stream that the lost alert of each probe was posted with, while it is out. */
+    private val lostThrough = mutableMapOf<String, StreamState?>()
     private lateinit var notifications: CookNotifications
     private val kept = mutableMapOf<String, KeptProbe>()
     private val file by lazy { MonitoredProbesFile(this) }
@@ -173,11 +182,9 @@ class MonitorService : Service() {
 
     /** Monitors again the probes kept on disk that this service does not monitor yet. */
     private fun monitorKept() {
-        val probes = file.read().filter { it.probe.address !in links }
-        // Without the permission to connect, or with Android refusing the foreground, the probes
+        // Without the permission a probe needs, or with Android refusing the foreground, the probes
         // stay on disk: the person opens them again, as before the service was killed.
-        if (probes.isEmpty() || !canConnect(this)) return
-        monitorAll(probes)
+        monitorAll(file.read().filter { it.probe.address !in links && canMonitor(this, it.probe) })
     }
 
     /**
@@ -205,7 +212,7 @@ class MonitorService : Service() {
             val ending = state.ended ?: return link.wake()
             end(link, state, ending)
         }
-        if (!canConnect(this)) return
+        if (!canMonitor(this, probe)) return
         val link = try {
             factory.link(this, kept)
         } catch (unknown: BindingException) {
@@ -261,7 +268,7 @@ class MonitorService : Service() {
             val ending = state.ended
             if (ending == null) {
                 // Not once monitoring ends: an alert raised then would ring, then go at once.
-                alert(link.probe, link.takeAlerts())
+                alert(link.probe, link.takeAlerts(), state.stream)
                 summarize(link.probe, state)
                 shown[link.probe.address] = MonitorReading(link.probe, state, now)
                 keepCook(link.probe, state)
@@ -320,18 +327,32 @@ class MonitorService : Service() {
         notifications.post(id, notifications.ongoing(probe, state, several))
     }
 
-    /** E6 and E7, raised or withdrawn as the core's cook events say; "Got it" also withdraws E6. */
-    private fun alert(probe: MonitoredProbe, changes: List<AlertChange>) {
+    /**
+     * E6 and E7, raised or withdrawn as the core's cook events say; "Got it" also withdraws E6.
+     * Through a gateway, its [stream] gives E7 its words, which change in silence with the link that
+     * is broken. Swiped away, E7 stays away.
+     */
+    private fun alert(probe: MonitoredProbe, changes: List<AlertChange>, stream: StreamState?) {
         if (probe.address !in notified) return
         for (change in changes) {
             when (change) {
                 is AlertChange.TargetReached ->
                     notifications.post(probe, ProbeNotice.TARGET_REACHED, notifications.targetReached(probe, change.targetCelsius))
-                AlertChange.ProbeLost -> notifications.post(probe, ProbeNotice.PROBE_LOST, notifications.probeLost(probe))
-                AlertChange.ProbeLostWithdrawn -> notifications.cancel(probe.address, ProbeNotice.PROBE_LOST)
+                AlertChange.ProbeLost -> {
+                    lostThrough[probe.address] = stream
+                    notifications.post(probe, ProbeNotice.PROBE_LOST, notifications.probeLost(probe, stream))
+                }
+                AlertChange.ProbeLostWithdrawn -> {
+                    lostThrough.remove(probe.address)
+                    notifications.cancel(probe.address, ProbeNotice.PROBE_LOST)
+                }
                 AlertChange.TargetReachedWithdrawn -> notifications.cancel(probe.address, ProbeNotice.TARGET_REACHED)
             }
         }
+        if (probe.address !in lostThrough || lostThrough[probe.address] == stream) return
+        lostThrough[probe.address] = stream
+        if (!notifications.isShown(probe.address, ProbeNotice.PROBE_LOST)) return
+        notifications.post(probe, ProbeNotice.PROBE_LOST, notifications.probeLost(probe, stream, reworded = true))
     }
 
     /**
@@ -358,13 +379,15 @@ class MonitorService : Service() {
         links.remove(address)
         posted.remove(address)
         named.remove(address)
+        lostThrough.remove(address)
         link.close()
         kept.remove(address)
         file.forget(address)
         // Ended away from its charger, the probe waits to be back in it to start on its own again;
-        // unheard, its charger may already be out of sight, and Android says so no more.
+        // unheard, its charger may already be out of sight, and Android says so no more. A probe
+        // followed through its gateway never starts on its own.
         when {
-            forgetting.remove(address) || ending !in AWAY_FROM_CHARGER -> ended.clear(address)
+            forgetting.remove(address) || probe.throughGateway || ending !in AWAY_FROM_CHARGER -> ended.clear(address)
             heard -> ended.ended(address)
             else -> ended.ended(address, chargerGoneSinceMillis = System.currentTimeMillis())
         }
@@ -457,18 +480,22 @@ class MonitorService : Service() {
         /** The endings that leave a cook's summary behind them, once its cook ended. */
         private val SUMMARY_KEPT = setOf(Ending.DOCKED, Ending.COOL_DOWN_OVER)
 
-        /** How the service builds its links: over Bluetooth, or a test's. */
+        /** How the service builds its links: over Bluetooth, through a gateway, or a test's. */
         internal var factory: ProbeLinkFactory = ProbeLinkFactory { context, kept ->
-            GattProbeLink(context, kept.probe, kept.acknowledged, kept.startCoreCelsius)
+            if (kept.probe.throughGateway) {
+                StreamProbeLink(StreamProbeLink.streams(context), kept.probe, kept.acknowledged, kept.startCoreCelsius)
+            } else {
+                GattProbeLink(context, kept.probe, kept.acknowledged, kept.startCoreCelsius)
+            }
         }
 
         /**
          * Monitors [probe], from a screen the person sees: Android lets it start the service then.
-         * Returns false without the permission to connect, which a connected-device service needs,
-         * or when Android refuses the start.
+         * Returns false without the permission the probe needs, see [canMonitor], or when Android
+         * refuses the start.
          */
         fun monitor(context: Context, probe: MonitoredProbe): Boolean {
-            if (!canConnect(context)) return false
+            if (!canMonitor(context, probe)) return false
             val intent = Intent(context, MonitorService::class.java)
                 .setAction(ACTION_MONITOR)
                 .putExtra(EXTRA_ADDRESS, probe.address)
@@ -488,13 +515,13 @@ class MonitorService : Service() {
         /**
          * Monitors again the probes kept on disk that no service monitors, when the app's process
          * starts or a watched probe's charger appears: Android does not always restart the service
-         * it killed. Nothing kept, nothing left to monitor or no permission to connect: it starts
+         * it killed. Nothing kept, nothing left to monitor or no permission for it: it starts
          * nothing. A start Android refuses leaves the probes on disk, for the next chance.
          */
         fun resume(context: Context) {
-            if (!canConnect(context)) return
             val monitored = Monitors.probes.value.keys
-            if (MonitoredProbesFile(context).read().all { it.probe.address in monitored }) return
+            val waiting = MonitoredProbesFile(context).read().map(KeptProbe::probe).filter { it.address !in monitored }
+            if (waiting.none { canMonitor(context, it) }) return
             try {
                 ContextCompat.startForegroundService(context, Intent(context, MonitorService::class.java).setAction(ACTION_RESUME))
             } catch (refused: IllegalStateException) {
@@ -503,9 +530,18 @@ class MonitorService : Service() {
             }
         }
 
-        private fun canConnect(context: Context): Boolean =
-            ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
+        /**
+         * Whether the person allowed what following [probe] takes: connecting to its charger, or
+         * reaching its gateway on the local network, which needs no Bluetooth. Android also wants
+         * one of them for a service of type `connectedDevice`; `CHANGE_NETWORK_STATE`, granted at
+         * installation, satisfies it for a person who never allowed Bluetooth.
+         */
+        private fun canMonitor(context: Context, probe: MonitoredProbe): Boolean =
+            if (probe.throughGateway) {
+                context.missingLocalNetwork().isEmpty()
+            } else {
+                context.holds(Manifest.permission.BLUETOOTH_CONNECT)
+            }
 
         /**
          * "Got it" on C6 or E6 for the probe at [address]. With no service monitoring it, as when

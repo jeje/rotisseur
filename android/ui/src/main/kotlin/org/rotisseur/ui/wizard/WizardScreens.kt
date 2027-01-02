@@ -82,6 +82,7 @@ enum class NearbyRefusal { AskAgain, ForGood }
 /**
  * A1, the welcome: the title by who opened the wizard, the supported [probes], what pairing takes.
  * From "Pair a probe" the screen has a way back, [onBack]; on first launch there is nowhere to go.
+ * "Follow through a gateway" shows under Start when [onGateway] is given.
  */
 @Composable
 fun WelcomeScreen(
@@ -90,6 +91,7 @@ fun WelcomeScreen(
     onStart: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onGateway: (() -> Unit)? = null,
 ) {
     WizardScaffold(modifier) {
         TopBar(null, onBack = onBack)
@@ -116,7 +118,12 @@ fun WelcomeScreen(
                 }
             }
         }
-        PrimaryButton(stringResource(R.string.action_start), onStart, Modifier.bottomAction())
+        Column(Modifier.bottomAction(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PrimaryButton(stringResource(R.string.action_start), onStart, Modifier.fillMaxWidth())
+            if (onGateway != null) {
+                TextButton(stringResource(R.string.gateway_title), onGateway, Modifier.align(Alignment.CenterHorizontally))
+            }
+        }
     }
 }
 

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything the app keeps may be backed up and moved to another phone, save the gateways'
+     passwords, whose key never leaves this phone's Keystore (`gateway-pairing` ›
+     Password kept encrypted). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude
+            domain="file"
+            path="datastore/gateway-passwords.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude
+            domain="file"
+            path="datastore/gateway-passwords.json" />
+    </device-transfer>
+</data-extraction-rules>

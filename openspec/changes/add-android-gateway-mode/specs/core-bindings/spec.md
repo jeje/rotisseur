@@ -121,7 +121,7 @@ has sent every entity it sends on connection, or at the latest 15 s after the st
 
 #### Scenario: Probes found before the listing completes
 
-- **GIVEN** a listing given the opening of a stream and the first half of the states that a gateway
-  following two probes sends on connection, the first probe's driver entity among them
+- **GIVEN** a listing given the opening of a stream and the states that a gateway following two
+  probes sends on connection, up to the first probe's driver entity
 - **WHEN** the client reads it
 - **THEN** it is not complete, and gives the first probe

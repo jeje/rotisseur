@@ -160,14 +160,15 @@ fun savedProbeRows(saved: List<SavedProbe>, nowMillis: Long, zone: ZoneId): List
  * and when the clock moves a row's presence, looked at every [PRESENCE_REFRESH]. [wallClock] gives
  * the wall clock in milliseconds since the epoch, [zone] the phone's time zone.
  */
-fun savedProbeRows(saved: Flow<List<SavedProbe>>, wallClock: () -> Long, zone: () -> ZoneId): Flow<List<SavedProbeRow>> {
-    val ticks = flow {
-        while (true) {
-            emit(Unit)
-            delay(PRESENCE_REFRESH)
-        }
+fun savedProbeRows(saved: Flow<List<SavedProbe>>, wallClock: () -> Long, zone: () -> ZoneId): Flow<List<SavedProbeRow>> =
+    combine(saved, presenceTicks()) { probes, _ -> savedProbeRows(probes, wallClock(), zone()) }.distinctUntilChanged()
+
+/** A turn every [PRESENCE_REFRESH], the first one at once. */
+internal fun presenceTicks(): Flow<Unit> = flow {
+    while (true) {
+        emit(Unit)
+        delay(PRESENCE_REFRESH)
     }
-    return combine(saved, ticks) { probes, _ -> savedProbeRows(probes, wallClock(), zone()) }.distinctUntilChanged()
 }
 
 /**

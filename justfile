@@ -103,6 +103,12 @@ core-test:
 c-header:
     cbindgen --quiet --config c/cbindgen.toml --crate rotisseur-c --output ../esphome/components/rotisseur/rotisseur.h c
 
+# Write the fixture of a gateway's event stream again, from the recorded cook (core/uniffi/tests/).
+# The core's tests compare it byte for byte; a fixture changes only with the maintainer's review.
+[working-directory('core')]
+gateway-stream-fixture:
+    ROTISSEUR_WRITE_FIXTURES=1 cargo test --quiet --locked -p rotisseur-uniffi --test event_stream fixture_of_a_gateway_with_two_probes
+
 # The Rust for the Xtensa chips (ESP32, ESP32-S3), which espup installs as the `esp` toolchain.
 esp_toolchain := "1.100.0.0"
 

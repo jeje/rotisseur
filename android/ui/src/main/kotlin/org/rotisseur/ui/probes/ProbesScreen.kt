@@ -6,8 +6,10 @@ package org.rotisseur.ui.probes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -23,17 +25,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.rotisseur.ui.R
 import org.rotisseur.ui.components.Banner
 import org.rotisseur.ui.components.Card
+import org.rotisseur.ui.components.Icon
 import org.rotisseur.ui.components.IconButton
 import org.rotisseur.ui.components.PrimaryButton
 import org.rotisseur.ui.components.Snackbar
 import org.rotisseur.ui.components.StateTone
 import org.rotisseur.ui.components.Text
 import org.rotisseur.ui.components.TextButton
+import org.rotisseur.ui.components.TonalButton
 import org.rotisseur.ui.components.TopBar
 import org.rotisseur.ui.cook.CookScreenStage
 import org.rotisseur.ui.cook.chipText
@@ -43,6 +46,7 @@ import org.rotisseur.ui.icons.BluetoothOff
 import org.rotisseur.ui.icons.LinkOff
 import org.rotisseur.ui.icons.RotateCw
 import org.rotisseur.ui.icons.RotisseurIcons
+import org.rotisseur.ui.icons.Router
 import org.rotisseur.ui.icons.Settings
 import org.rotisseur.ui.icons.Thermometer
 import org.rotisseur.ui.icons.TriangleExclamationPoint
@@ -50,7 +54,7 @@ import org.rotisseur.ui.theme.RotisseurDimensions
 import org.rotisseur.ui.theme.RotisseurTheme
 import org.rotisseur.ui.wizard.BodyText
 import org.rotisseur.ui.wizard.Caption
-import org.rotisseur.ui.wizard.HeroIcon
+import org.rotisseur.ui.wizard.EmptyState
 import org.rotisseur.ui.wizard.ProbeRow
 import org.rotisseur.ui.wizard.StepBody
 import org.rotisseur.ui.wizard.WizardScaffold
@@ -102,7 +106,8 @@ sealed interface ProbesNotice {
 /**
  * A row of B2: a saved probe's [label], numbered when two share a driver, drawn by its
  * [driverKey], with its [presence], none for a probe never heard, or, while it is monitored, its
- * [cook] instead (B3).
+ * [cook] instead (B3). A probe followed through a [gateway] says so by the gateway's name, and its
+ * [presence] is when it was last followed, as the phone does not listen for it.
  */
 data class ProbeListRow(
     val address: String,
@@ -110,6 +115,7 @@ data class ProbeListRow(
     val driverKey: String,
     val presence: ProbePresence?,
     val cook: RowCook? = null,
+    val gateway: String? = null,
 )
 
 /** Why the list cannot hear its probes, which its banner says, with one way out. */
@@ -132,7 +138,7 @@ enum class ListNotice {
  * shows in the list while [rows] is null, until the saved probes are read, so that B1 does not
  * flash. A tap on a row opens its cook screen; the gear opens Settings. A [notice] shows as a
  * banner under the title, its action calling [onNoticeAction]; a [message] shows over "Pair a
- * probe".
+ * probe". "Follow through a gateway" shows under it when [onGateway] is given.
  */
 @Composable
 fun ProbesScreen(
@@ -145,6 +151,7 @@ fun ProbesScreen(
     notice: ListNotice? = null,
     onNoticeAction: () -> Unit = {},
     message: ProbesNotice? = null,
+    onGateway: (() -> Unit)? = null,
 ) {
     WizardScaffold(modifier) {
         TopBar(null) {
@@ -177,7 +184,12 @@ fun ProbesScreen(
                 Modifier.padding(start = RotisseurDimensions.margin, end = RotisseurDimensions.margin, top = 8.dp),
             )
         }
-        PrimaryButton(stringResource(R.string.action_pair_probe), onPair, Modifier.bottomAction())
+        Column(Modifier.bottomAction(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryButton(stringResource(R.string.action_pair_probe), onPair, Modifier.fillMaxWidth())
+            if (onGateway != null) {
+                TonalButton(stringResource(R.string.gateway_title), onGateway, Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 
@@ -218,14 +230,22 @@ private fun ListBanner(notice: ListNotice, onAction: () -> Unit) {
 
 /**
  * A saved probe's row: its drawing, its label over its cook or its presence, and Forget at the
- * end.
+ * end. The gateway it is followed through, if any, shows right under its label.
  */
 @Composable
 private fun SavedProbeRow(row: ProbeListRow, onForget: () -> Unit) {
-    val below: (@Composable () -> Unit)? = when {
-        row.cook != null -> { { RowCookLines(row.cook) } }
-        row.presence != null -> { { Caption(presenceText(row.presence)) } }
-        else -> null
+    val below: (@Composable () -> Unit)? = if (row.gateway == null && row.cook == null && row.presence == null) {
+        null
+    } else {
+        {
+            if (row.gateway != null) ThroughGateway(row.gateway)
+            when {
+                row.cook != null -> RowCookLines(row.cook)
+                row.presence != null -> Caption(
+                    if (row.gateway != null) followedText(row.presence) else presenceText(row.presence),
+                )
+            }
+        }
     }
     ProbeRow(probeIllustration(row.driverKey), row.label, iconSize = 40.dp, below = below) {
         IconButton(
@@ -255,6 +275,28 @@ private fun presenceText(presence: ProbePresence): String = when (presence) {
     )
 }
 
+/** When a probe was last followed through its gateway; how its monitoring ended reads as for any probe. */
+@Composable
+private fun followedText(presence: ProbePresence): String = when (presence) {
+    is ProbePresence.MinutesAgo -> stringResource(
+        R.string.followed_minutes_ago,
+        stringResource(R.string.duration_minutes, presence.minutes),
+    )
+    is ProbePresence.Today -> stringResource(R.string.followed_today, presence.time)
+    is ProbePresence.Yesterday -> stringResource(R.string.followed_yesterday, presence.time)
+    is ProbePresence.Earlier -> stringResource(R.string.followed_earlier, presence.date)
+    ProbePresence.Nearby, ProbePresence.InCharger, is ProbePresence.NothingToMonitor -> presenceText(presence)
+}
+
+/** "Through Rotisseur gateway", after a router. */
+@Composable
+private fun ThroughGateway(gateway: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(RotisseurIcons.Router, null, tint = RotisseurTheme.colors.muted, size = 14.dp)
+        Caption(stringResource(R.string.row_gateway, gateway))
+    }
+}
+
 /** B3: "Cooking · 52 °C", then the time left when the core gives one. */
 @Composable
 private fun RowCookLines(cook: RowCook) {
@@ -275,21 +317,7 @@ private fun RowCookLines(cook: RowCook) {
 /** No saved probe (B1): the probe's icon, then what to do, centred under the screen's title. */
 @Composable
 private fun NoProbes() {
-    Column(Modifier.fillMaxWidth().padding(top = 108.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        HeroIcon(RotisseurIcons.Thermometer, RotisseurTheme.colors.accent)
-        Text(
-            stringResource(R.string.probes_empty_title),
-            RotisseurTheme.typography.sheetTitle.copy(textAlign = TextAlign.Center),
-            RotisseurTheme.colors.text,
-            Modifier.padding(top = 22.dp).semantics { heading() },
-        )
-        Text(
-            stringResource(R.string.probes_empty_text),
-            RotisseurTheme.typography.body.copy(textAlign = TextAlign.Center),
-            RotisseurTheme.colors.text2,
-            Modifier.padding(top = 8.dp),
-        )
-    }
+    EmptyState(RotisseurIcons.Thermometer, stringResource(R.string.probes_empty_title), stringResource(R.string.probes_empty_text))
 }
 
 /** A screen's title, at the top of its content, in the display style (B, Settings). */
@@ -301,10 +329,17 @@ internal fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
 /**
  * B4, Forget, as a bottom sheet: its handle, "Forget [label]?", what forgetting does, then Forget
  * and Cancel. It draws its own surface, sheet-shaped, so that the app hands it to a modal bottom
- * sheet with no container of its own, and the screenshot tests draw it as it shows.
+ * sheet with no container of its own, and the screenshot tests draw it as it shows. For a probe
+ * followed [throughGateway], it speaks of the gateway rather than of an Android pairing.
  */
 @Composable
-fun ForgetSheet(label: String, onForget: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+fun ForgetSheet(
+    label: String,
+    onForget: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    throughGateway: Boolean = false,
+) {
     Column(
         modifier
             .fillMaxWidth()
@@ -329,7 +364,10 @@ fun ForgetSheet(label: String, onForget: () -> Unit, onCancel: () -> Unit, modif
             RotisseurTheme.colors.text,
             Modifier.padding(top = 8.dp).semantics { heading() },
         )
-        BodyText(stringResource(R.string.forget_text), Modifier.padding(top = 8.dp, bottom = 20.dp))
+        BodyText(
+            stringResource(if (throughGateway) R.string.forget_gateway_text else R.string.forget_text),
+            Modifier.padding(top = 8.dp, bottom = 20.dp),
+        )
         PrimaryButton(stringResource(R.string.action_forget), onForget, Modifier.fillMaxWidth())
         TextButton(stringResource(R.string.action_cancel), onCancel, Modifier.fillMaxWidth().padding(top = 4.dp))
     }

@@ -1,6 +1,7 @@
 // The list of saved probes (`probe-pairing` › List of saved probes, Presence of saved probes, List
 // that cannot scan, docs/UX.md B1 to B4, with the banners D1, D2, D2b and D10, and D7 once a
-// monitored probe is back in its charger): the screen of `:ui` over the rows of `:pairing`, and
+// monitored probe is back in its charger; `gateway-pairing` › Gateway reached from the app, Gateway
+// probes in the list): the screen of `:ui` over the rows of `:pairing`, and
 // what only Android does, the scan that keeps the last-seen times current, the permission and
 // Bluetooth it needs, the clock's format and Forget's bottom sheet.
 package org.rotisseur
@@ -48,17 +49,20 @@ import org.rotisseur.cook.Monitors
 import org.rotisseur.cook.rememberTimeOfDay
 import org.rotisseur.cook.toRow
 import org.rotisseur.monitoring.CookMonitor
+import org.rotisseur.pairing.GatewayProbeRow
+import org.rotisseur.pairing.GatewayProbeStore
 import org.rotisseur.pairing.LastSeen
 import org.rotisseur.pairing.ListScanBlock
 import org.rotisseur.pairing.PermissionRoute
 import org.rotisseur.pairing.SavedProbeRow
 import org.rotisseur.pairing.SavedProbeStore
+import org.rotisseur.pairing.gatewayProbeRows
 import org.rotisseur.pairing.listScanBlock
 import org.rotisseur.pairing.recordSightings
 import org.rotisseur.pairing.restartedScan
 import org.rotisseur.pairing.savedProbeRows
 import org.rotisseur.system.BluetoothOffException
-import org.rotisseur.system.NEARBY_DEVICES
+import org.rotisseur.system.NEARBY_DEVICES_REQUEST
 import org.rotisseur.system.NothingToMonitor
 import org.rotisseur.system.NothingToMonitorFile
 import org.rotisseur.system.PermissionRefusals
@@ -79,7 +83,9 @@ import uniffi.rotisseur_uniffi.DriverInfo
  * The saved probes, each with its presence. While the list shows, Bluetooth on and the permission
  * held, it scans for them, the scan started again every few minutes, and records when it hears
  * each. When it cannot scan, a banner says why and how to fix it, and the scan starts again as
- * soon as it can. "Pair a probe" calls [onPair], the gear [onSettings], a tap on a row [onOpen].
+ * soon as it can. "Pair a probe" calls [onPair], "Follow through a gateway" [onGateway], the gear
+ * [onSettings], a tap on a row [onOpen]. The probes saved through a gateway, of [gatewayStore], come
+ * after the others; with them alone, the list neither scans nor says what a scan would need.
  * A monitored probe's row shows its cook (B3); one whose monitoring ended in its charger shows so,
  * with D7's message; one whose monitoring ended with nothing to monitor shows so until monitored
  * again, with a message the first time the list shows after it, kept on disk so that a later
@@ -89,17 +95,22 @@ import uniffi.rotisseur_uniffi.DriverInfo
 @Composable
 fun SavedProbesList(
     store: SavedProbeStore,
+    gatewayStore: GatewayProbeStore,
     drivers: List<DriverInfo>,
     bluetooth: BluetoothAdapter,
     refusals: PermissionRefusals,
     showsRationale: (String) -> Boolean,
     onPair: () -> Unit,
+    onGateway: () -> Unit,
     onOpen: (ProbeListRow) -> Unit,
     onSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val rows by remember(store) { savedProbeRows(store.probes, System::currentTimeMillis, ZoneId::systemDefault) }
         .collectAsStateWithLifecycle<List<SavedProbeRow>?>(null)
+    val gatewayRows by remember(gatewayStore) {
+        gatewayProbeRows(gatewayStore.probes, System::currentTimeMillis, ZoneId::systemDefault)
+    }.collectAsStateWithLifecycle<List<GatewayProbeRow>?>(null)
     val bluetoothOn by remember(context, bluetooth) { context.bluetoothOn(bluetooth) }
         .collectAsStateWithLifecycle(bluetooth.isEnabled)
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -129,7 +140,9 @@ fun SavedProbesList(
     // stays until a scan runs.
     var failures by remember { mutableIntStateOf(0) }
     var attempt by remember { mutableIntStateOf(0) }
-    val canScan = foreground && bluetoothOn && missing.isEmpty()
+    // A list of gateway probes alone has nothing to hear over Bluetooth, nor to ask for it.
+    val scans = !rows.isNullOrEmpty() || gatewayRows.isNullOrEmpty()
+    val canScan = scans && foreground && bluetoothOn && missing.isEmpty()
     LaunchedEffect(attempt, canScan) {
         if (!canScan) {
             failures = 0
@@ -147,7 +160,7 @@ fun SavedProbesList(
         }
         store.recordSightings(scan, System::currentTimeMillis)
     }
-    val block = listScanBlock(missing.isNotEmpty(), route, bluetoothOn, failures)
+    val block = if (scans) listScanBlock(missing.isNotEmpty(), route, bluetoothOn, failures) else null
 
     val locale = LocalConfiguration.current.locales[0]
     val formats = remember(locale, DateFormat.is24HourFormat(context)) {
@@ -159,20 +172,42 @@ fun SavedProbesList(
     val idleFile = remember(context) { NothingToMonitorFile(context) }
     val idle by remember(idleFile) { idleFile.changes() }.collectAsStateWithLifecycle(null)
     val timeOfDay = rememberTimeOfDay()
-    // A probe the list cannot hear is not said to be nearby.
-    val shown = rows?.map { if (block != null) it.unheard() else it }?.map { row ->
-        val address = row.probe.address
+
+    fun presenceOf(address: String, lastHeardMillis: Long?, lastSeen: LastSeen?): ProbePresence? {
         // Back in its charger, until a later sighting says more recent news (lid open, or out again).
         val ended = idle?.get(address)
-        val presence = if (Monitors.stillInCharger(inCharger[address], row.probe.lastSeenMillis)) {
+        return if (Monitors.stillInCharger(inCharger[address], lastHeardMillis)) {
             ProbePresence.InCharger
         } else if (ended != null) {
             ProbePresence.NothingToMonitor(NOTHING_TO_MONITOR_MINUTES, ended == NothingToMonitor.Cause.NO_SIGNAL)
         } else {
-            row.lastSeen?.let(formats::presence)
+            lastSeen?.let(formats::presence)
         }
-        ProbeListRow(address, row.label, row.probe.driverKey, presence, monitored[address]?.state?.toRow(timeOfDay))
     }
+    // A probe the list cannot hear is not said to be nearby.
+    val direct = rows?.map { if (block != null) it.unheard() else it }?.map { row ->
+        val address = row.probe.address
+        ProbeListRow(
+            address,
+            row.label,
+            row.probe.driverKey,
+            presenceOf(address, row.probe.lastSeenMillis, row.lastSeen),
+            monitored[address]?.state?.toRow(timeOfDay),
+        )
+    }
+    val throughGateways = gatewayRows?.map { row ->
+        val key = row.probe.key
+        ProbeListRow(
+            key,
+            row.probe.label,
+            row.probe.driverKey,
+            presenceOf(key, row.probe.lastFollowedMillis, row.lastFollowed),
+            monitored[key]?.state?.toRow(timeOfDay),
+            gateway = row.probe.gatewayName,
+        )
+    }
+    // Null until both files are read, so that the list does not show half of itself.
+    val shown = if (direct != null && throughGateways != null) direct + throughGateways else null
     // D7's message shows a few seconds, as a snackbar does.
     LaunchedEffect(docked) {
         if (docked) {
@@ -190,7 +225,7 @@ fun SavedProbesList(
         }
     }
 
-    // The probe whose Forget sheet shows, by its address, kept across a configuration change.
+    // The probe whose Forget sheet shows, by its address or its key, kept across a configuration change.
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     // Out of the sheet's block, which leaves as the sheet closes: Forget outlives the sheet.
     val scope = rememberCoroutineScope()
@@ -210,7 +245,7 @@ fun SavedProbesList(
         onNoticeAction = {
             when (block) {
                 null -> Unit
-                ListScanBlock.NEARBY_REFUSED -> request.launch(NEARBY_DEVICES.toTypedArray())
+                ListScanBlock.NEARBY_REFUSED -> request.launch(NEARBY_DEVICES_REQUEST.toTypedArray())
                 ListScanBlock.NEARBY_REFUSED_FOR_GOOD -> settings.launch(context.appSettings())
                 ListScanBlock.BLUETOOTH_OFF -> enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
                 ListScanBlock.SEARCH_INTERRUPTED -> attempt++
@@ -224,10 +259,13 @@ fun SavedProbesList(
             )
             else -> null
         },
+        onGateway = onGateway,
     )
 
     val row = rows?.firstOrNull { it.probe.address == forgetting }
-    if (row != null) {
+    val gatewayRow = gatewayRows?.firstOrNull { it.probe.key == forgetting }
+    val forgettable = row?.label ?: gatewayRow?.probe?.label
+    if (forgettable != null) {
         val sheet = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
@@ -252,23 +290,30 @@ fun SavedProbesList(
             contentWindowInsets = { WindowInsets(0) },
         ) {
             ForgetSheet(
-                row.label,
+                forgettable,
                 onForget = {
                     close {
                         try {
-                            store.forget(row.probe)
-                            MonitorService.forgotten(context, row.probe.address)
+                            if (row != null) {
+                                store.forget(row.probe)
+                                MonitorService.forgotten(context, row.probe.address)
+                            } else if (gatewayRow != null) {
+                                gatewayStore.forget(gatewayRow.probe)
+                                MonitorService.forgotten(context, gatewayRow.probe.key)
+                            }
                         } catch (_: IOException) {
                             // The file is full or unreadable: the probe stays listed, to forget again.
                         }
                     }
                 },
                 onCancel = { close() },
+                throughGateway = gatewayRow != null,
             )
         }
     }
     // The probe went while its sheet showed, forgotten outside the app: the sheet closes.
-    LaunchedEffect(row == null && rows != null) { if (row == null && rows != null) forgetting = null }
+    val gone = forgettable == null && shown != null
+    LaunchedEffect(gone) { if (gone) forgetting = null }
 }
 
 /** How long D7's message, or the one of monitoring ended with nothing to monitor, shows, as a short snackbar. */

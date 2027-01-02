@@ -23,6 +23,8 @@
     <string name="cd_more">Plus d\'options</string>
     <string name="cd_signal">Signal : %1$s</string>
     <string name="cd_signal_links">Signal du téléphone au chargeur : %1$s. Du chargeur à la sonde : %2$s.</string>
+    <string name="cd_signal_links_gateway">Le téléphone joint la passerelle ; signal de la passerelle au chargeur : %1$s, du chargeur à la sonde : %2$s.</string>
+    <string name="cd_signal_links_gateway_unreachable">Le téléphone ne joint pas la passerelle ; signal de la passerelle au chargeur : %1$s, du chargeur à la sonde : %2$s.</string>
 
     <string name="remaining_ready_around">Prêt vers %1$s</string>
     <string name="progress_target">Cible %1$s</string>
@@ -88,6 +90,13 @@
     <string name="probe_lost_title">Sonde perdue</string>
     <string name="probe_lost_text">Aucun signal de la sonde. Rapprochez le téléphone du chargeur ; Rotisseur réessaie.</string>
     <string name="probe_lost_last_reading">Dernière mesure à %1$s</string>
+    <string name="probe_lost_gateway_text">La passerelle n\'entend plus la sonde. Rapprochez la passerelle du chargeur.</string>
+    <string name="gateway_waiting_title">En attente de la passerelle…</string>
+    <string name="gateway_unreachable_title">Passerelle injoignable</string>
+    <string name="gateway_unreachable_text">Rotisseur essaie toujours de la joindre.</string>
+    <string name="password_refused_title">Mot de passe refusé</string>
+    <string name="password_refused_text">La passerelle n\'accepte plus le mot de passe gardé sur ce téléphone.</string>
+    <string name="action_type_password">Saisir le mot de passe</string>
     <string name="charger_busy_title">Le chargeur est occupé</string>
     <string name="charger_busy_text">Il sert deux appareils à la fois. Un Thermomix et un autre téléphone occupent peut-être les deux places. Déconnectez l\'un d\'eux et réessayez.</string>
     <string name="no_probe_title">Aucune sonde trouvée</string>
@@ -144,6 +153,46 @@
     <string name="action_not_now">Plus tard</string>
     <string name="action_open_settings">Ouvrir les réglages</string>
 
+    <!-- Suivre par une passerelle (G1 et G2, avec D13, D14 et D15). -->
+    <string name="gateway_title">Suivre par une passerelle</string>
+    <string name="gateway_searching">Sur ce réseau · recherche…</string>
+    <string name="gateway_on_network">Sur ce réseau</string>
+    <string name="gateway_web_server_off">Serveur web désactivé</string>
+    <string name="gateway_web_server_off_note">Ajoutez web_server: à sa configuration pour suivre ses sondes.</string>
+    <string name="gateway_none_title">Aucune passerelle trouvée</string>
+    <string name="gateway_none_text">Est-elle sur le même réseau que ce téléphone ?</string>
+    <string name="local_network_title">Accès au réseau local</string>
+    <string name="local_network_text">Rotisseur en a besoin pour joindre une passerelle. Sans cet accès, rien n\'est cherché ni contacté.</string>
+    <string name="action_type_address">Saisir une adresse</string>
+    <string name="gateway_address_title">Adresse de la passerelle</string>
+    <string name="gateway_address_label">Adresse</string>
+    <string name="gateway_address_hint">Un nom ou une adresse IP, avec :port s\'il diffère de 80.</string>
+    <string name="gateway_address_not_one">Ce n\'est ni un nom ni une adresse IP.</string>
+    <string name="gateway_address_outside">Une passerelle doit être sur le réseau local.</string>
+    <string name="gateway_address_name_not_found">Ce téléphone ne trouve pas ce nom. Saisissez l\'adresse IP de la passerelle.</string>
+    <string name="gateway_address_unreachable">Rien ne répond à cette adresse. La passerelle est-elle allumée, et sur ce réseau ?</string>
+    <string name="gateway_address_no_gateway">Ce qui répond à cette adresse n\'est pas une passerelle.</string>
+    <string name="action_connect">Se connecter</string>
+    <string name="gateway_connecting">Connexion…</string>
+    <string name="gateway_password_label">Mot de passe</string>
+    <string name="gateway_password_asked">Cette passerelle demande un mot de passe.</string>
+    <string name="gateway_user_label">Nom d\'utilisateur</string>
+    <string name="gateway_password_refused">La passerelle a refusé ce mot de passe.</string>
+    <string name="gateway_password_kept">Gardé chiffré sur ce téléphone, jamais dans une sauvegarde.</string>
+    <string name="gateway_basic_title">Mot de passe en clair</string>
+    <string name="gateway_basic_text">Cette passerelle recevrait le mot de passe en clair. Rien n\'a été envoyé.</string>
+    <string name="gateway_basic_fix">Ajoutez type: digest au bloc auth de son serveur web, puis mettez la passerelle à jour :</string>
+    <string name="gateway_open_title">Sans mot de passe</string>
+    <string name="gateway_open_text">Toute personne sur le réseau local peut lire cette passerelle.</string>
+    <string name="gateway_reading_probes">Lecture de ses sondes…</string>
+    <string name="gateway_choose_probe">Choisissez une sonde</string>
+    <string name="gateway_probe_unknown">Non suivie par cette version</string>
+    <string name="gateway_probe_unknown_note">Mettez Rotisseur à jour pour suivre cette sonde.</string>
+    <string name="gateway_too_old_title">Passerelle à mettre à jour</string>
+    <string name="gateway_too_old_text">Elle ne dit pas quelles sondes elle suit. Mettez-la à jour avec la dernière version de Rotisseur.</string>
+    <string name="gateway_no_probe_title">Aucune sonde ici</string>
+    <string name="gateway_no_probe_text">Cet appareil ne suit aucune sonde. S\'il le devrait, mettez-le à jour avec la dernière version de Rotisseur.</string>
+
     <!-- Vos sondes (B), et les réglages. -->
     <string name="probes_title">Vos sondes</string>
     <string name="action_pair_probe">Associer une sonde</string>
@@ -159,8 +208,14 @@
     <string name="presence_today">Vue à %1$s</string>
     <string name="presence_yesterday">Vue hier à %1$s</string>
     <string name="presence_earlier">Vue le %1$s</string>
+    <string name="row_gateway">Par %1$s</string>
+    <string name="followed_minutes_ago">Suivie il y a %1$s</string>
+    <string name="followed_today">Suivie à %1$s</string>
+    <string name="followed_yesterday">Suivie hier à %1$s</string>
+    <string name="followed_earlier">Suivie le %1$s</string>
     <string name="forget_title">Oublier %1$s ?</string>
     <string name="forget_text">Rotisseur cesse de la suivre et libère l\'association Android. Vous pourrez l\'associer à nouveau.</string>
+    <string name="forget_gateway_text">Rotisseur cesse de la suivre, et efface le mot de passe de la passerelle avec sa dernière sonde. Vous pourrez la choisir à nouveau.</string>
     <string name="action_forget">Oublier</string>
     <string name="cd_forget">Oublier %1$s</string>
     <string name="settings_title">Réglages</string>

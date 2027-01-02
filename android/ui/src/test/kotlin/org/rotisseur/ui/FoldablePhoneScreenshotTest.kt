@@ -10,6 +10,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.rotisseur.ui.cook.CookScreen
+import org.rotisseur.ui.cook.CookScreenLink
+import org.rotisseur.ui.cook.CookScreenState
+import org.rotisseur.ui.cook.GatewayLink
 import org.rotisseur.ui.theme.RotisseurTheme
 
 /** A folded phone's outer screen: narrow and tall. */
@@ -19,10 +22,10 @@ private const val FOLDED = "w369dp-h905dp-420dpi"
 private const val UNFOLDED = "w707dp-h823dp-420dpi"
 
 /**
- * The list while probes are monitored (docs/UX.md B3) and the cook screen (C5, and D3 with its
- * banner) on a foldable phone, folded and unfolded (`readable-screens`), in the light and the
- * dark theme. French only: its strings are the longest. References are recorded on CI only, as
- * for [ScreenshotTest].
+ * The list while probes are monitored (docs/UX.md B3) and the cook screen (C5, D3 with its banner,
+ * and C5 and D6 through a gateway) on a foldable phone, folded and unfolded (`readable-screens`),
+ * in the light and the dark theme. French only: its strings are the longest. References are
+ * recorded on CI only, as for [ScreenshotTest].
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -44,6 +47,22 @@ class FoldablePhoneScreenshotTest(private val theme: String) {
     @Test
     @Config(qualifiers = FOLDED)
     fun foldedNotificationsOff() = capture("folded-following-d3") { Cook(notificationsOff = true) }
+
+    /** The three links of a gateway beside the probe's name, whole. */
+    @Test
+    @Config(qualifiers = FOLDED)
+    fun foldedGatewayHeard() = capture("folded-following-c5-gateway") {
+        Cook(notificationsOff = false, COOK_UNDER_WAY.copy(gateway = GatewayLink.Reached))
+    }
+
+    @Test
+    @Config(qualifiers = FOLDED)
+    fun foldedGatewayUnreachable() = capture("folded-following-d6-gateway-unreachable") {
+        Cook(
+            notificationsOff = false,
+            COOK_UNDER_WAY.throughGateway(GatewayLink.Unreachable, CookScreenLink.Lost(lastReadingAt = "19:31")),
+        )
+    }
 
     @Test
     @Config(qualifiers = UNFOLDED)
@@ -68,8 +87,8 @@ class FoldablePhoneScreenshotTest(private val theme: String) {
 }
 
 @Composable
-private fun Cook(notificationsOff: Boolean) = CookScreen(
-    COOK_UNDER_WAY,
+private fun Cook(notificationsOff: Boolean, state: CookScreenState = COOK_UNDER_WAY) = CookScreen(
+    state,
     onBack = {},
     onGotIt = {},
     onDone = {},
