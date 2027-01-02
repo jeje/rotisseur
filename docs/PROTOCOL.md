@@ -1,6 +1,6 @@
 # Thermomix® Sensor BLE protocol
 
-> **Version 0.6, 2026-12-31.** Everything was observed **read-only** (no characteristic write)
+> **Version 0.6, 2026-12-31.** The original observations were **read-only**. They came
 > from a Mac with `bleak`, the advertising also from ESPHome Bluetooth proxies, and two real cooks
 > through what the Android app decoded and showed. Hardware: TSNP probe, firmware "1.3.17_5";
 > TSNC charger, firmware "03|00.01.05.02", hardware "01|00"; Thermomix TM7 as the other central.
@@ -14,6 +14,10 @@
 > [`research/2026-12-27-brioche-cook.md`](research/2026-12-27-brioche-cook.md) and
 > [`research/2026-12-31-duck-cook.md`](research/2026-12-31-duck-cook.md) (real oven cooks driven
 > by the TM7, followed by the Android app; no frame recorded).
+>
+> **TM6 addendum, 2027-01-01 and 2027-01-02.** An ESP32 read the charger while a TM6 set
+> targets before heating (§ 4.7). Both the [initial comparison](research/2027-01-01-tm6-profiles.md)
+> and [follow-up](research/2027-01-02-tm6-profiles.md) were read-only.
 >
 > Each line says whether it is **established** (measured and cross-checked) or a **hypothesis**.
 
@@ -235,7 +239,22 @@ state changed):
 | --- | --- | --- | --- |
 | 0 | u8 | **cook state**, same value as byte 1 of `EstimatorCookStatus` | established |
 | 1-2 | i16, 1/32 °C | **target core temperature**: `0x0820` = 2080 / 32 = **65.0 °C** | established (target set to 65 °C on the TM7) |
-| 3-6 | — | zeros for a fish target | unknown (resting time? cook profile?) |
+| 3-6 | 4 bytes | all zero for the manual TM6 and TM7 targets, varying with the tested TM6 meat and baking profiles | differences established, meanings open |
+
+In the [first TM6 comparison](research/2027-01-01-tm6-profiles.md), two medium beef cuts at
+60 °C differed only at byte 4. A [second comparison](research/2027-01-02-tm6-profiles.md)
+covered all six levels for beef rump roast. Byte 5 ran from `01` to `05` for the first five,
+then jumped to `13` (decimal 19) for fall-apart. Medium gave `03` for lamb, pork and beef.
+
+At 96 °C, the TM6 gave different values in bytes 3–4 for bread and cake. Both had zeros in
+bytes 5–6. Only manual mode gave four zeros in this comparison. The TM7 fish target was
+[also set manually](research/2026-12-16-tm7-cook.md#setup).
+
+**Hypotheses for state `01`.** Bytes 3, 4 and 5 may identify the food category, profile
+and doneness respectively. Four zero bytes may mean no food profile is selected. The
+meaning of byte 6 is open.
+
+The following timeline is from the TM7 cook.
 
 | State | When | Seen at |
 | --- | --- | --- |
@@ -277,7 +296,8 @@ explained. Rotisseur does not use it until it is: open question 7 (§ 6) says wh
 
 ## 6. Open questions
 
-1. Meat profiles: states `03`-`05`, bytes 14-17 (resting time?), bytes 3-6 of `EstimatorCookSetup`.
+1. What do states `03`-`05` and bytes 14-17 (resting time?) mean for meat profiles? What do bytes
+   3-6 of `EstimatorCookSetup` mean? Do the TM6 differences (§ 4.7) also occur on the TM7?
 2. Meaning of bytes 6-9 of `EstimatorCookStatus`, and of values `03` and `05` of byte 0 (§ 4.2).
 3. What happens without a TM7: does a cook set up from a phone (Cooking Center) use the same characteristics?
 4. What the charger sends about a running cook while it has lost the probe: neither out-of-reach
