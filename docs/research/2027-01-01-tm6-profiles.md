@@ -35,8 +35,9 @@ little-endian integer in 1/32 °C, matched the selected target. For example, 60 
 - **Byte 3** was `05` for all beef selections and `03` for the one pork selection.
   More cuts and species are needed to test whether it identifies a food category.
 - **Byte 6** was `01` for every meat selection and `00` for the manual target. Its meaning
-  is open. The TM7 fish example in [§ 4.7](../PROTOCOL.md) also had zeros
-  in bytes 3–6, so four zeros alone cannot identify a manual target.
+  is open. The TM7 fish cook in § 4.7 also had zeros in bytes 3–6. Its target was
+  [set manually on the TM7](2026-12-16-tm7-cook.md#setup) too. One hypothesis is that four
+  zeros mean no meat profile is selected.
 
 These comparisons cover one charger before heating. They leave the resting states and
 the meaning of the profile values on other models open.

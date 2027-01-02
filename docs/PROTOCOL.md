@@ -14,8 +14,9 @@
 > [`research/2026-12-27-brioche-cook.md`](research/2026-12-27-brioche-cook.md) (real oven cook
 > driven by the TM7, followed by the Android app; no frame recorded).
 >
-> **TM6 addendum, 2027-01-01.** An ESP32 [read the charger](research/2027-01-01-tm6-profiles.md)
-> while a TM6 set targets before heating (§ 4.7). This comparison was also read-only.
+> **TM6 addendum, 2027-01-01 and 2027-01-02.** An ESP32 read the charger while a TM6 set
+> targets before heating (§ 4.7). Both the [initial comparison](research/2027-01-01-tm6-profiles.md)
+> and [follow-up](research/2027-01-02-tm6-profiles.md) were read-only.
 >
 > Each line says whether it is **established** (measured and cross-checked) or a **hypothesis**.
 
@@ -237,11 +238,20 @@ state changed):
 | --- | --- | --- | --- |
 | 0 | u8 | **cook state**, same value as byte 1 of `EstimatorCookStatus` | established |
 | 1-2 | i16, 1/32 °C | **target core temperature**: `0x0820` = 2080 / 32 = **65.0 °C** | established (target set to 65 °C on the TM7) |
-| 3-6 | 4 bytes | all zero for the TM7 fish and TM6 manual targets, nonzero for the TM6 meat profiles tested | differences established, meanings open |
+| 3-6 | 4 bytes | all zero for the manual TM6 and TM7 targets, varying with the tested TM6 meat and baking profiles | differences established, meanings open |
 
-In the [TM6 comparison](research/2027-01-01-tm6-profiles.md), two medium beef cuts at 60 °C
-differed only at byte 4. For the same cut at two doneness levels, only byte 5 changed alongside
-the target. A cut or profile code at byte 4 and a doneness code at byte 5 are **hypotheses**.
+In the [first TM6 comparison](research/2027-01-01-tm6-profiles.md), two medium beef cuts at
+60 °C differed only at byte 4. A [second comparison](research/2027-01-02-tm6-profiles.md)
+covered all six levels for beef rump roast. Byte 5 ran from `01` to `05` for the first five,
+then jumped to `13` (decimal 19) for fall-apart. Medium gave `03` for lamb, pork and beef.
+
+At 96 °C, the TM6 gave different values in bytes 3–4 for bread and cake. Both had zeros in
+bytes 5–6. Only manual mode gave four zeros in this comparison. The TM7 fish target was
+[also set manually](research/2026-12-16-tm7-cook.md#setup).
+
+**Hypotheses for state `01`.** Bytes 3, 4 and 5 may identify the food category, profile
+and doneness respectively. Four zero bytes may mean no food profile is selected. The
+meaning of byte 6 is open.
 
 The following timeline is from the TM7 cook.
 
