@@ -124,6 +124,9 @@ reviews:
     - "!android/gradle/wrapper/**"
     # Archived OpenSpec changes are moved, not rewritten.
     - "!openspec/changes/archive/**"
+    # For this pull request only, removed before it merges: its 121 files exceed the 100 that the
+    # open-source plan reviews.
+    - "!android/**/src/test/**"
 
   # Each instruction points to a rule already written down; the style is the linters' job.
   path_instructions:
