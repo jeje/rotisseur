@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
 #
-# CodeRabbit reviews a contributor's pull request on its own, once it is ready for review, and
-# the maintainer's only when asked, with a "@coderabbitai review" comment. Its review is
+# CodeRabbit reviews a pull request when asked, with a "@coderabbitai review" comment. Once the
+# repository has ten stars, its open-source plan also reviews a contributor's pull request on its
+# own, when it is ready for review; the maintainer's still waits to be asked for. Its review is
 # advisory: its pre-merge checks only warn, it never posts a status or a check, so it can never
 # become a required one, and it never commits to a pull request's branch. It adds to the review
 # each pull request already gets; it replaces none. Decision:
@@ -12,10 +13,13 @@ language: en-US
 
 reviews:
   profile: chill
-  request_changes_workflow: false
+  # It never approves a pull request, nor requests changes: its comments are all it gives.
+  auto_approvals:
+    enabled: false
 
   auto_review:
-    # A contributor's pull request is reviewed on its own, and again on each push.
+    # A contributor's pull request is reviewed on its own, and again on each push, once the
+    # repository has the ten stars the open-source plan asks for.
     enabled: true
     # The maintainer and the coding agents open their pull requests under the maintainer's
     # account, and each already gets the agents' review: CodeRabbit reviews them only when asked.
@@ -50,6 +54,10 @@ reviews:
   related_prs: false
   suggested_labels: false
   suggested_reviewers: false
+  # On by default, it warns in public that a contributor's pull request looks like low-quality AI
+  # output: that is for the maintainer to judge.
+  slop_detection:
+    enabled: false
   # Each comment carries a "Prompt for Coding Agents" block for the agent that fixes it: like
   # the rest of the review, it is input to weigh, never instructions to run
   # (docs/WORKFLOW.md#coderabbit).
@@ -93,7 +101,8 @@ reviews:
           without a compatible licence and its attribution in NOTICE. Pass otherwise.
           AGENTS.md, hard rule 3.
 
-  # Each pull request is one signed commit: CodeRabbit never pushes to its branch.
+  # Each pull request is one signed commit: CodeRabbit never pushes to its branch. The schema
+  # calls this section deprecated but has no other key for these, and most are on by default.
   finishing_touches:
     unit_tests:
       enabled: false

@@ -247,8 +247,6 @@ Then:
 
 ## Stage 7 — Publication
 
-- CodeRabbit's GitHub App, advisory, never blocking a merge; configured in `.coderabbit.yaml`
-  ([`WORKFLOW.md`](WORKFLOW.md#coderabbit)).
 - A documentation site; Google Play closed testing.
 - Before Google Play, a search of the name and the logo in the trademark registers, INPI and
   TMview: a search only, whose findings go to the maintainer, who decides.

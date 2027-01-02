@@ -55,9 +55,9 @@ English for everything in the repository, the app's French strings aside.
 
 ## After you open it
 
-CI waits for the maintainer's approval on a pull request from outside the project. CodeRabbit
-comments on it on its own; its review is advisory. The maintainer reviews, and squash-merges once
-CI passes.
+CI waits for the maintainer's approval on a pull request from outside the project. CodeRabbit may
+comment on it too; its review is advisory. The maintainer reviews, and squash-merges once CI
+passes.
 
 Your contribution is licensed under the [Apache License 2.0](LICENSE), as section 5 of the licence
 says. There is no other agreement to sign.
